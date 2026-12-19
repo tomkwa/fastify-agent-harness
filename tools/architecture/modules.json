@@ -1,0 +1,14 @@
+{
+  "modules": {
+    "orders": {
+      "dependsOn": ["billing"],
+      "schema": "orders",
+      "exports": ["Orders", "createOrders"]
+    },
+    "billing": {
+      "dependsOn": [],
+      "schema": "billing",
+      "exports": ["Billing", "createBilling"]
+    }
+  }
+}

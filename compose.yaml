@@ -1,0 +1,22 @@
+# Local development only. Generate fresh secrets as described in docs/database.md.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: starter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local Postgres password}
+      ORDERS_PASSWORD: ${ORDERS_PASSWORD:?Set a local orders password}
+      BILLING_PASSWORD: ${BILLING_PASSWORD:?Set a local billing password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db:/opt/starter-db:ro
+      - ./db/compose-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "starter"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata:

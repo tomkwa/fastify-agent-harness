@@ -1,0 +1,406 @@
+Local verification on Linux. Absolute paths normalized and terminal colors removed.
+
+v24.24.0
+11.25.0
+uv 0.13.15 (x86_64-unknown-linux-gnu)
+Scope: all 4 workspace projects
+✓ Lockfile passes supply-chain policies (verified 8m ago)
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +344
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: <pnpm-store>
+  Virtual store is at:             node_modules/.pnpm
+Progress: resolved 344, reused 344, downloaded 0, added 344, done
+
+devDependencies:
++ @cloudflare/oxlint-config 0.3.0
++ @stryker-mutator/core 10.2.0
++ @stryker-mutator/vitest-runner 10.2.0
++ @types/node 24.19.5
++ dependency-cruiser 18.9.1
++ embedded-postgres 18.7.0-beta.19
++ jscpd 5.4.4
++ knip 6.56.2
++ lefthook 2.3.3
++ oxlint 1.98.0
++ pg 8.23.1
++ tsrs 7.1.0
++ typescript 6.0.3
++ vitest 4.1.12
++ zod 4.6.7
+
+Done in 932ms using pnpm v11.25.0
+$ lefthook install
+› sync hooks: pre-commit · pre-push
+$ node tools/graph/build.mjs status
+Graphify 0.9.131 | starter | 64 nodes | 112 edges
+$ node tools/flow/cli.mjs
+POST /orders
+$ node tools/flow/cli.mjs POST /orders
+Fastify | TypeScript Compiler API | static call sites and possible SQL branches
+Read across modules for impact only. Keep imports on public contracts. Verify actual writes with pnpm test:http.
+[0] POST /orders at apps/api/src/app.ts:77 
+[1 from 0] Orders.place at apps/api/src/app.ts:78 -> packages/orders/src/infrastructure/createOrders.ts:47 | contract packages/orders/src/contracts/Orders.ts:11 | wired createOrders at apps/api/src/app.ts:52
+[2 from 1] placeOrder at packages/orders/src/infrastructure/createOrders.ts:47 -> packages/orders/src/application/placeOrder.ts:8 | + Graphify AST
+[3 from 2] validateOrder at packages/orders/src/application/placeOrder.ts:13 -> packages/orders/src/domain/validateOrder.ts:3 | + Graphify AST
+[4 from 2] save at packages/orders/src/application/placeOrder.ts:14 -> packages/orders/src/infrastructure/createOrders.ts:21
+[5 from 4] INSERT orders.orders at packages/orders/src/infrastructure/createOrders.ts:23 schema packages/orders/src/infrastructure/createOrders.ts:19
+[6 from 4] SELECT orders.orders at packages/orders/src/infrastructure/createOrders.ts:34 schema packages/orders/src/infrastructure/createOrders.ts:19
+[7 from 2] Billing.issue at packages/orders/src/application/placeOrder.ts:16 -> packages/billing/src/infrastructure/createBilling.ts:37 | contract packages/billing/src/contracts/Billing.ts:7 | wired createBilling at apps/api/src/app.ts:51
+[8 from 7] issueInvoice at packages/billing/src/infrastructure/createBilling.ts:37 -> packages/billing/src/application/issueInvoice.ts:6 | + Graphify AST
+[9 from 8] validateInvoice at packages/billing/src/application/issueInvoice.ts:10 -> packages/billing/src/domain/validateInvoice.ts:3 | + Graphify AST
+[10 from 8] record at packages/billing/src/application/issueInvoice.ts:11 -> packages/billing/src/infrastructure/createBilling.ts:17
+[11 from 10] INSERT billing.invoices at packages/billing/src/infrastructure/createBilling.ts:19 schema packages/billing/src/infrastructure/createBilling.ts:15
+[12 from 10] SELECT billing.invoices at packages/billing/src/infrastructure/createBilling.ts:29 schema packages/billing/src/infrastructure/createBilling.ts:15
+Graphify starter | 4 native calls confirmed separately from the TS overlay.
+Related test imports: packages/billing/tests/issueInvoice.test.ts, packages/orders/tests/placeOrder.test.ts
+Inspect source before editing. For changes, run pnpm brief for each owner and follow implement-feature.
+$ tsc -b && node tools/db/demo.mjs
+{"orderId":"demo-001","amountCents":12990,"status":"invoiced"}
+$ vitest run
+
+ RUN  v4.1.12 <repo>
+
+
+ Test Files  2 passed (2)
+      Tests  24 passed (24)
+   Start at  14:16:43
+   Duration  382ms (transform 73ms, setup 0ms, import 112ms, tests 21ms, environment 0ms)
+
+$ node --run check && node --run test:harness && node --run test:db && node --run test:http && node --run test:mutation
+PASS pnpm check:skills (91 ms)
+PASS pnpm check:policy (476 ms)
+PASS pnpm check:graph (778 ms)
+PASS pnpm check:types (3576 ms)
+PASS pnpm check:duplicates (92 ms)
+PASS pnpm check:lint (615 ms)
+PASS pnpm test (684 ms)
+PASS pnpm check:dead (1660 ms)
+PASS pnpm check:flow (2036 ms)
+✔ new provider method gets the owner contract and an existing example without consumer internals (22.6041ms)
+✔ existing method suggests reuse within its owner and from a dependent module (8.886327ms)
+✔ provider before caller, with only the public surface of the provider (7.458064ms)
+✔ unknown, self and reverse dependencies cannot produce a normal implementation brief (2.187386ms)
+✔ the exact reference and section chosen for each task exist in the pinned snapshot (21.30225ms)
+✔ fresh checker ties both contracts to instantiated factories and follows both injected persistence callbacks (2067.992684ms)
+✔ .codex/hooks.json injects the route, both ports, both writes and the HTTP test, without the prompt body (2398.114754ms)
+✔ .claude/settings.json injects the route, both ports, both writes and the HTTP test, without the prompt body (2589.967442ms)
+✔ a renamed endpoint and SQL table are traced from edited sources without dist or a matching graph (4024.323366ms)
+✔ unbound service cannot be connected to a same-named method by guessing (2214.828699ms)
+✔ static flow gate rejects the missing billing call even when the response is unchanged (2242.95529ms)
+✔ graph path overrides alphabetical pairing and separates test imports from calls (281.362307ms)
+✔ registry veto has priority, including when a graph suggests a cross-module call (32.583393ms)
+✔ untrusted graph values and inferred links cannot inject instructions or advice (16.605104ms)
+✔ rejects stale snapshot after edit and preserves contract search (12.630667ms)
+✔ rejects stale snapshot after create and preserves contract search (17.940526ms)
+✔ rejects stale snapshot after delete and preserves contract search (22.299026ms)
+✔ rejects stale snapshot after rename and preserves contract search (13.968572ms)
+✔ rejects stale snapshot after registry and preserves contract search (16.092972ms)
+✔ corrupt local result never falls through to a misleading starter snapshot (11.503339ms)
+✔ linked snapshots and linked input files are rejected (12.090324ms)
+✔ prompt hook consults the current graph without any external executable (1008.828016ms)
+✔ positive control: real workspace API, local imports, graph and lint are clean (3937.998115ms)
+✔ native Node ESM refuses a private subpath of an installed sibling (57.665125ms)
+✔ deep package path (433.492843ms)
+✔ relative path to a private adapter (385.939062ms)
+✔ relative path even to a public facade (487.288971ms)
+✔ type-only deep import (595.062593ms)
+✔ inline import type (445.563145ms)
+✔ dynamic literal import (408.211309ms)
+✔ computed dynamic import (435.927345ms)
+✔ CJS require (723.157833ms)
+✔ undeclared alias (563.804851ms)
+✔ reverse dependency creates module cycle without a file cycle (451.290328ms)
+✔ reverse dependency not on allowlist (446.574566ms)
+✔ domain cannot reach a public sibling API (990.023875ms)
+✔ HTTP framework belongs in the API only (416.653744ms)
+✔ endpoint may not reach a private module file (417.648326ms)
+✔ database in application layer (370.698723ms)
+✔ database import in API bootstrap (362.274032ms)
+✔ reading credentials in a module (626.419617ms)
+✔ unknown layer (397.783202ms)
+✔ JS outside TS classification (374.05683ms)
+✔ unreviewed private re-export (389.487452ms)
+✔ wildcard barrel (399.748059ms)
+✔ disguised public export (381.306603ms)
+✔ package exports wildcard (634.677794ms)
+✔ workspace dependency drift (371.984717ms)
+✔ declared cycle even without source imports (372.439923ms)
+✔ reuse of sibling factory outside the composition root (422.139758ms)
+✔ domain reaches own package facade (693.582201ms)
+✔ shadow a workspace via paths (434.064076ms)
+✔ weaken compiler settings (497.706108ms)
+✔ wrong DDL role (421.824323ms)
+✔ silent fallback (426.868032ms)
+✔ disable a rule (862.825631ms)
+✔ suppress compilation error (457.924172ms)
+✔ unregistered shared workspace cannot bridge modules (462.106894ms)
+✔ dependency-cruiser resolves type-only imports to private TS source (1132.750398ms)
+✔ dependency-cruiser sees ESM .js pointing to TS infrastructure (665.785827ms)
+✔ application to infrastructure (604.21679ms)
+✔ file cycle within allowed module (900.696123ms)
+✔ unresolved import (657.209432ms)
+✔ silent numeric fallback (489.276143ms)
+✔ swallowed promise rejection (434.455619ms)
+✔ double cast (624.831908ms)
+✔ explicit any (471.078836ms)
+✔ floating promise (458.554725ms)
+✔ type-proven redundant fallback (479.141464ms)
+✔ strict indexed access (1282.272414ms)
+✔ unused helper (607.457466ms)
+✔ copy of existing code (94.219355ms)
+✔ skill drift (65.118709ms)
+✔ helper used only by tests must fail production scan (1585.102567ms)
+✔ weak green tests must fail the mutation threshold (4555.167332ms)
+✔ Postgres regression check rejects an accidental cross-schema grant (2184.383597ms)
+✔ a leaked table grant is detected even if schema USAGE is still revoked (2102.950403ms)
+✔ .codex/hooks.json ignores ordinary text, non-leading markers and malformed input (297.157181ms)
+✔ .codex/hooks.json injects only the brief for a single module or a valid dependency (1260.211663ms)
+✔ .codex/hooks.json reports a forbidden reverse dependency before implementation (415.206539ms)
+✔ .claude/settings.json ignores ordinary text, non-leading markers and malformed input (263.749075ms)
+✔ .claude/settings.json injects only the brief for a single module or a valid dependency (980.49571ms)
+✔ .claude/settings.json reports a forbidden reverse dependency before implementation (586.402281ms)
+✔ codex post-edit passes a clean file and reports a real lint error (519.210866ms)
+✔ codex stop on dirty repository accepts success and requests exactly one repair (1749.992361ms)
+✔ claude post-edit passes a clean file and reports a real lint error (387.972064ms)
+✔ claude stop on dirty repository accepts success and requests exactly one repair (1928.947065ms)
+✔ cursor post-edit passes a clean file and reports a real lint error (301.575294ms)
+✔ cursor stop on dirty repository accepts success and requests exactly one repair (1635.016844ms)
+✔ Ignore linked targets outside source directories, deleted files and unknown stop states (228.624571ms)
+✔ A clean working tree does not trigger a retry, even when a check would fail (88.911168ms)
+✔ Git pre-commit rejects lint and pre-push propagates the project result (2417.244668ms)
+ℹ tests 92
+ℹ suites 0
+ℹ pass 92
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 46446.736645
+PostgreSQL 18.7
+PASS demo    concurrent and repeated runs with the same ID
+PASS demo    conflicting amount rejected on orders.orders
+PASS demo    conflicting amount rejected on billing.invoices
+PASS read    orders_app → orders.orders
+PASS 42501  orders_app · foreign SELECT
+PASS 42501  orders_app · cross JOIN
+PASS 42501  orders_app · foreign UPDATE
+PASS 42501  orders_app · foreign INSERT
+PASS 42501  orders_app · foreign DELETE
+PASS 42501  orders_app · immutable ledger UPDATE
+PASS 42501  orders_app · immutable ledger DELETE
+PASS 42501  orders_app · switch module
+PASS 42501  orders_app · elevate to migration owner
+PASS 42501  orders_app · DDL on own schema
+PASS 42501  orders_app · DDL on public
+PASS 42501  orders_app · changed search_path
+PASS 42501  orders_app · foreign SELECT even with schema USAGE
+PASS grants  orders_app can use a newly migrated table and sequence
+PASS read    billing_app → billing.invoices
+PASS 42501  billing_app · foreign SELECT
+PASS 42501  billing_app · cross JOIN
+PASS 42501  billing_app · foreign UPDATE
+PASS 42501  billing_app · foreign INSERT
+PASS 42501  billing_app · foreign DELETE
+PASS 42501  billing_app · immutable ledger UPDATE
+PASS 42501  billing_app · immutable ledger DELETE
+PASS 42501  billing_app · switch module
+PASS 42501  billing_app · elevate to migration owner
+PASS 42501  billing_app · DDL on own schema
+PASS 42501  billing_app · DDL on public
+PASS 42501  billing_app · changed search_path
+PASS 42501  billing_app · foreign SELECT even with schema USAGE
+PASS grants  billing_app can use a newly migrated table and sequence
+PASS DB      26 forbidden operations rejected with SQLSTATE 42501
+✔ HTTP audit detects reversed writes despite an invoiced response (1279.133915ms)
+✔ HTTP audit detects a missing invoice despite an invoiced response (1106.709169ms)
+▶ Fastify POST /orders over TCP and both PostgreSQL logins
+  ✔ rejects malformed or coerced input before either write (65.635335ms)
+  ✔ inserts the order before its invoice under separate logins (48.053115ms)
+  ℹ POST /orders 200 — [{"login":"orders_app","target":"orders.orders","id":"http-001","amount":12990},{"login":"billing_app","target":"billing.invoices","id":"http-001","amount":12990}]
+  ✔ concurrent submissions and a repeat produce exactly one order and one invoice (35.839737ms)
+  ✔ rejects a changed amount for the same order without overwriting data (20.701941ms)
+  ✔ rejects inconsistent billing data on retry (13.30632ms)
+  ✔ a denied order INSERT prevents both writes (7.329442ms)
+  ✔ a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice (37.924049ms)
+✔ Fastify POST /orders over TCP and both PostgreSQL logins (981.788376ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2478.187238
+14:17:43 (3993) INFO ProjectReader No incremental result file found at reports/stryker-incremental.json, a full mutation testing run will be performed.
+14:17:43 (3993) INFO ProjectReader Found 4 of 177 file(s) to be mutated.
+14:17:43 (3993) INFO Instrumenter Instrumented 4 source file(s) with 59 mutant(s)
+14:17:43 (3993) INFO ConcurrencyTokenProvider Creating 2 test runner process(es).
+14:17:44 (3993) INFO DryRunExecutor Starting initial test run (vitest test runner with "perTest" coverage analysis). This may take a while.
+14:17:44 (3993) INFO DryRunExecutor Initial test run succeeded. Ran 24 tests in 0 seconds (net 18.168915000000197 ms, overhead 498.8310849999998 ms).
+
+All tests
+  billing/tests/issueInvoice.test.ts
+    ✓ invoice validation accepts boundary total 1 [line 7] (killed 6)
+    ✓ invoice validation accepts boundary total 2147483647 [line 7] (killed 1)
+    ✓ invoice validation rejects invalid total 0 [line 11] (killed 9)
+    ~ invoice validation rejects invalid total -5 [line 11] (covered 17)
+    ~ invoice validation rejects invalid total 1.5 [line 11] (covered 14)
+    ✓ invoice validation rejects invalid total 2147483648 [line 11] (killed 1)
+    ~ invoice validation rejects invalid total Infinity [line 11] (covered 14)
+    ~ invoice validation rejects invalid total NaN [line 11] (covered 14)
+    ✓ invoice validation requires an invoice reference [line 18] (killed 5)
+    ✓ billing boundary accepts an invoice already recorded at the same amount [line 26] (killed 4)
+    ✓ billing boundary refuses reuse of a reference with a different total [line 32] (killed 5)
+    ✓ billing boundary validates data even when called independently of orders [line 39] (killed 1)
+  orders/tests/placeOrder.test.ts
+    ✓ order invariants accepts 1 cents [line 7] (killed 7)
+    ✓ order invariants accepts 2147483647 cents [line 7] (killed 1)
+    ✓ order invariants rejects 0 cents [line 11] (killed 8)
+    ~ order invariants rejects -1 cents [line 11] (covered 16)
+    ~ order invariants rejects 1.1 cents [line 11] (covered 13)
+    ✓ order invariants rejects 2147483648 cents [line 11] (killed 1)
+    ~ order invariants rejects NaN cents [line 11] (covered 13)
+    ✓ order invariants rejects a whitespace id [line 15] (killed 4)
+    ✓ order coordination writes before billing, then acknowledges the invoice [line 23] (killed 5)
+    ✓ order coordination never sends an invalid amount to storage or billing [line 34] (killed 1)
+    ~ order coordination does not invoice a failed save [line 43] (covered 20)
+    ~ order coordination propagates billing failures and retries with the original id [line 51] (covered 23)
+
+Ran 2.25 tests per mutant on average.
+-----------------------|------------------|----------|-----------|------------|----------|----------|
+                       | % Mutation score |          |           |            |          |          |
+File                   |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+-----------------------|--------|---------|----------|-----------|------------|----------|----------|
+All files              | 100.00 |  100.00 |       59 |         0 |          0 |        0 |        0 |
+ billing               | 100.00 |  100.00 |       32 |         0 |          0 |        0 |        0 |
+  src                  | 100.00 |  100.00 |       32 |         0 |          0 |        0 |        0 |
+   application         | 100.00 |  100.00 |       10 |         0 |          0 |        0 |        0 |
+    issueInvoice.ts    | 100.00 |  100.00 |       10 |         0 |          0 |        0 |        0 |
+   domain              | 100.00 |  100.00 |       22 |         0 |          0 |        0 |        0 |
+    validateInvoice.ts | 100.00 |  100.00 |       22 |         0 |          0 |        0 |        0 |
+ orders                | 100.00 |  100.00 |       27 |         0 |          0 |        0 |        0 |
+  src                  | 100.00 |  100.00 |       27 |         0 |          0 |        0 |        0 |
+   application         | 100.00 |  100.00 |        6 |         0 |          0 |        0 |        0 |
+    placeOrder.ts      | 100.00 |  100.00 |        6 |         0 |          0 |        0 |        0 |
+   domain              | 100.00 |  100.00 |       21 |         0 |          0 |        0 |        0 |
+    validateOrder.ts   | 100.00 |  100.00 |       21 |         0 |          0 |        0 |        0 |
+-----------------------|--------|---------|----------|-----------|------------|----------|----------|
+14:17:49 (3993) INFO MutationTestReportHelper Final mutation score of 100.00 is greater than or equal to break threshold 80
+14:17:49 (3993) INFO JsonReporter Your report can be found at: <repo>/reports/mutation/mutation.json
+14:17:49 (3993) INFO HtmlReporter Your report can be found at: <repo>/reports/mutation/mutation.html
+14:17:49 (3993) INFO MutationTestExecutor Done in 6 seconds.
+$ node tools/graph/build.mjs setup
+Using CPython 3.12.16 interpreter at: <python-bin>/python3.12
+Creating virtual environment at: node_modules/.cache/graphify-venv
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 59 packages in 421ms
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + cffi==2.1.1
+ + click==8.5.1
+ + cryptography==51.0.1
+ + graphifyy==0.9.131
+ + h11==0.16.0
+ + httpcore2==2.18.1
+ + httpx2==2.18.1
+ + idna==3.22
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + mcp==2.4.0
+ + mcp-types==2.4.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + opentelemetry-api==1.46.2
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pyjwt==2.15.1
+ + python-multipart==0.0.37
+ + pyyaml==6.0.5
+ + rapidfuzz==4.0.1
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + sse-starlette==4.0.1
+ + starlette==1.11.1
+ + tree-sitter==0.25.2
+ + tree-sitter-bash==0.25.1
+ + tree-sitter-c==0.24.2
+ + tree-sitter-c-sharp==0.24.0
+ + tree-sitter-cpp==0.23.4
+ + tree-sitter-elixir==0.3.5
+ + tree-sitter-fortran==0.6.0
+ + tree-sitter-go==0.25.0
+ + tree-sitter-groovy==0.1.2
+ + tree-sitter-java==0.23.5
+ + tree-sitter-javascript==0.25.0
+ + tree-sitter-json==0.24.8
+ + tree-sitter-julia==0.23.1
+ + tree-sitter-kotlin==1.1.0
+ + tree-sitter-lua==0.5.0
+ + tree-sitter-objc==3.0.2
+ + tree-sitter-php==0.24.1
+ + tree-sitter-powershell==0.26.4
+ + tree-sitter-python==0.25.0
+ + tree-sitter-ruby==0.23.1
+ + tree-sitter-rust==0.24.2
+ + tree-sitter-scala==0.26.15
+ + tree-sitter-swift==0.7.4
+ + tree-sitter-typescript==0.23.2
+ + tree-sitter-verilog==1.0.3
+ + tree-sitter-zig==1.1.2
+ + truststore==0.10.5
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + uvicorn==0.58.0
+Graphify 0.9.131 | 15 TS files | 64 nodes | 112 edges | graphify-out/graph.json
+$ node tools/graph/build.mjs query 'POST /orders'
+Graph: graphify-out/graph.json (64 nodes) | Traversal: BFS depth=6 | Start (given): ['POST /orders'] | 13 nodes found
+
+NODE POST /orders [src=apps/api/src/app.ts loc=L77 community=]
+NODE TS Orders.place [src=packages/orders/src/infrastructure/createOrders.ts loc=L47 community=]
+NODE TS placeOrder [src=packages/orders/src/application/placeOrder.ts loc=L8 community=]
+NODE TS save [src=packages/orders/src/infrastructure/createOrders.ts loc=L21 community=]
+NODE TS Billing.issue [src=packages/billing/src/infrastructure/createBilling.ts loc=L37 community=]
+NODE TS validateOrder [src=packages/orders/src/domain/validateOrder.ts loc=L3 community=]
+NODE TS issueInvoice [src=packages/billing/src/application/issueInvoice.ts loc=L6 community=]
+NODE INSERT orders.orders [src=packages/orders/src/infrastructure/createOrders.ts loc=L23 community=]
+NODE SELECT orders.orders [src=packages/orders/src/infrastructure/createOrders.ts loc=L34 community=]
+NODE TS record [src=packages/billing/src/infrastructure/createBilling.ts loc=L17 community=]
+NODE TS validateInvoice [src=packages/billing/src/domain/validateInvoice.ts loc=L3 community=]
+NODE INSERT billing.invoices [src=packages/billing/src/infrastructure/createBilling.ts loc=L19 community=]
+NODE SELECT billing.invoices [src=packages/billing/src/infrastructure/createBilling.ts loc=L29 community=]
+EDGE POST /orders --flow_step [INFERRED]--> TS Orders.place at=apps/api/src/app.ts:L78
+EDGE TS Orders.place --flow_step [INFERRED]--> TS placeOrder at=packages/orders/src/infrastructure/createOrders.ts:L47
+EDGE TS placeOrder --flow_step [INFERRED]--> TS validateOrder at=packages/orders/src/application/placeOrder.ts:L13
+EDGE TS placeOrder --flow_step [INFERRED]--> TS save at=packages/orders/src/application/placeOrder.ts:L14
+EDGE TS placeOrder --flow_step [INFERRED]--> TS Billing.issue at=packages/orders/src/application/placeOrder.ts:L16
+EDGE TS save --flow_step [INFERRED]--> INSERT orders.orders at=packages/orders/src/infrastructure/createOrders.ts:L23
+EDGE TS save --flow_step [INFERRED]--> SELECT orders.orders at=packages/orders/src/infrastructure/createOrders.ts:L34
+EDGE TS Billing.issue --flow_step [INFERRED]--> TS issueInvoice at=packages/billing/src/infrastructure/createBilling.ts:L37
+EDGE TS issueInvoice --flow_step [INFERRED]--> TS validateInvoice at=packages/billing/src/application/issueInvoice.ts:L10
+EDGE TS issueInvoice --flow_step [INFERRED]--> TS record at=packages/billing/src/application/issueInvoice.ts:L11
+EDGE TS record --flow_step [INFERRED]--> INSERT billing.invoices at=packages/billing/src/infrastructure/createBilling.ts:L19
+EDGE TS record --flow_step [INFERRED]--> SELECT billing.invoices at=packages/billing/src/infrastructure/createBilling.ts:L29
+$ node tools/graph/build.mjs refresh
+Graphify 0.9.131 | 15 TS files | 64 nodes | 112 edges | graphify-out/graph.json
+$ node --test tools/graph/*.integration.mjs tools/flow/*.integration.mjs
+✔ native Graphify follows the typed route to INSERT orders.orders (235.577727ms)
+✔ native Graphify follows the typed route to INSERT billing.invoices (182.395683ms)
+✔ real graphifyy extraction resolves pnpm facades, excludes secrets and yields a stable traversal (2654.513436ms)
+✔ watcher refreshes after edits while a stale graph stays out of the brief (2119.849689ms)
+✔ Graphify MCP negotiates stdio, lists tools and traces the actual invoice validator (1713.834585ms)
+✔ Graphify MCP rejects stale context before starting the server (160.3383ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4959.73183

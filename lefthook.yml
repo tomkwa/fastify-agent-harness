@@ -1,0 +1,8 @@
+pre-commit:
+  jobs:
+    - name: lint-staged
+      run: node tools/hooks/staged.mjs
+pre-push:
+  jobs:
+    - name: verify-project
+      run: pnpm check

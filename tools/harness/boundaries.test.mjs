@@ -1,0 +1,419 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+// Change only an isolated copy. The dependency store is read-only to the tests.
+const root = resolve(import.meta.dirname, '../..');
+const dir = mkdtempSync(join(tmpdir(), 'module boundary '));
+const raw = (f) => readFileSync(join(dir, f), 'utf8');
+const put = (f, body) => {
+  mkdirSync(dirname(join(dir, f)), { recursive: true });
+  writeFileSync(join(dir, f), body);
+};
+const O = 'packages/orders/src/';
+const B = 'packages/billing/src/';
+const A = O + 'application/';
+const clean = { ...process.env, NO_COLOR: '1' };
+for (const key of Object.keys(clean)) {
+  if (key.startsWith('GIT_') || key === 'FORCE_COLOR') {
+    delete clean[key];
+  }
+}
+function exec(args, expected) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: dir,
+    timeout: 60_000,
+    encoding: 'utf8',
+    env: clean,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.ifError(result.error);
+  const output = result.stdout + result.stderr;
+  assert.notEqual(result.status, null, output);
+  assert.equal(result.status === 0, !expected, args.join(' ') + '\n' + output);
+  if (expected) {
+    assert.match(output, expected);
+  }
+  return output;
+}
+const run = (name, pattern) => exec(['--run', name], pattern);
+
+before(() => {
+  for (const f of [
+    'apps',
+    'packages',
+    'tools',
+    'db',
+    '.agents',
+    '.claude',
+    'AGENTS.md',
+    '.cursor',
+    '.codex',
+    'package.json',
+    'pnpm-workspace.yaml',
+    'pnpm-lock.yaml',
+    'tsconfig.base.json',
+    'tsconfig.tests.json',
+    'tsconfig.json',
+    'knip.json',
+    '.gitignore',
+    'lefthook.yml',
+    'vitest.config.ts',
+    'stryker.config.json',
+    'oxlint.config.ts',
+    '.jscpd.json',
+    '.dependency-cruiser.cjs',
+  ]) {
+    cpSync(join(root, f), join(dir, f), {
+      recursive: true,
+      filter: (file) => !/(^|\/)(node_modules|dist|\.git)$/.test(file),
+    });
+  }
+  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  for (const workspace of ['packages/billing', 'packages/orders', 'apps/api']) {
+    const deps = JSON.parse(raw(workspace + '/package.json'));
+    for (const name of Object.keys({ ...deps.dependencies, ...deps.devDependencies })) {
+      const target = name.startsWith('@app/')
+        ? join(dir, 'packages', name.slice(5))
+        : join(root, workspace, 'node_modules', name);
+      const link = join(dir, workspace, 'node_modules', name);
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(target, link, 'dir');
+    }
+  }
+  // Keep the copied TS test project's build cache out of the linked dependencies.
+  put('tsconfig.tests.json', raw('tsconfig.tests.json').replace('./node_modules/.cache/', './'));
+  exec(['--run', 'build']);
+});
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+function probe(label, file, body, gate, expected) {
+  void test(label, () => {
+    const path = join(dir, file);
+    let initial;
+    try {
+      initial = raw(file);
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw error;
+      }
+    }
+    try {
+      put(file, typeof body === 'function' ? body(initial) : body);
+      run(gate, expected);
+      if (gate === 'check:duplicates') {
+        assert.ok(JSON.parse(raw('reports/duplicates/jscpd-report.json')).duplicates.length > 0);
+      }
+    } finally {
+      if (initial !== undefined) {
+        put(file, initial);
+      } else {
+        rmSync(path, { force: true });
+      }
+    }
+  });
+}
+const policy = (label, file, body, id) => probe(label, file, body, 'check:policy', new RegExp(id));
+const src = A + 'probe.ts';
+void test('positive control: real workspace API, local imports, graph and lint are clean', () => {
+  run('check:architecture');
+  run('check:lint');
+  run('check:dead');
+  run('check:duplicates');
+  exec([
+    '--input-type=module',
+    '-e',
+    "import('./packages/orders/dist/index.js').then(m=>{if(typeof m.createOrders!=='function')process.exit(1)})",
+  ]);
+});
+
+void test('native Node ESM refuses a private subpath of an installed sibling', () => {
+  put('apps/api/probe.mjs', "import '@app/billing/dist/infrastructure/createBilling.js';");
+  try {
+    exec(['apps/api/probe.mjs'], /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+  } finally {
+    rmSync(join(dir, 'apps/api/probe.mjs'));
+  }
+});
+
+policy('deep package path', src, "import '@app/billing/src/contracts/Billing.js';", 'ARCH-001');
+policy(
+  'relative path to a private adapter',
+  src,
+  "import '../../../billing/src/infrastructure/createBilling.js';",
+  'ARCH-001',
+);
+policy('relative path even to a public facade', src, "import '../../../billing/src/index.js';", 'ARCH-001');
+policy(
+  'type-only deep import',
+  src,
+  "import type { Billing } from '@app/billing/src/contracts/Billing';",
+  'ARCH-001',
+);
+policy(
+  'inline import type',
+  src,
+  "type B = import('../../../billing/src/contracts/Billing.js').Billing;",
+  'ARCH-001',
+);
+policy('dynamic literal import', src, "void import('@app/billing');", 'ARCH-011');
+policy('computed dynamic import', src, "const mod='billing'; void import('@app/'+mod);", 'ARCH-011');
+policy('CJS require', src, "const b = require('@app/billing/private');", 'ARCH-011');
+policy('undeclared alias', src, "import '#backdoor';", 'ARCH-007');
+policy(
+  'reverse dependency creates module cycle without a file cycle',
+  B + 'application/reverse.ts',
+  "import type { Orders } from '@app/orders';",
+  'ARCH-003.*actual module imports',
+);
+policy(
+  'reverse dependency not on allowlist',
+  B + 'application/reverse.ts',
+  "import '@app/orders';",
+  'ARCH-002',
+);
+policy(
+  'domain cannot reach a public sibling API',
+  O + 'domain/reverse.ts',
+  "import '@app/billing';",
+  'ARCH-002',
+);
+policy('HTTP framework belongs in the API only', src, "import {fastify} from 'fastify';", 'ARCH-007');
+policy(
+  'endpoint may not reach a private module file',
+  'apps/api/src/probe.ts',
+  "import {placeOrder} from '../../../packages/orders/src/application/placeOrder.js';",
+  'ARCH-001',
+);
+policy('database in application layer', src, "import pg from 'pg';", 'ARCH-010');
+policy(
+  'database import in API bootstrap',
+  'apps/api/src/probe.ts',
+  "import { Kysely } from 'kysely';",
+  'ARCH-010',
+);
+policy('reading credentials in a module', src, 'const d = process.env.BILLING_DATABASE_URL;', 'ARCH-012');
+policy('unknown layer', O + 'helper.ts', 'export const x = 1;', 'ARCH-008');
+policy('JS outside TS classification', A + 'sneak.mjs', 'export const x = 1;', 'ARCH-008');
+policy(
+  'unreviewed private re-export',
+  O + 'index.ts',
+  (s) => s + "\nexport { repo } from './infrastructure/Repo.js';",
+  'ARCH-009',
+);
+policy(
+  'wildcard barrel',
+  B + 'index.ts',
+  (s) => s + "\nexport * from './infrastructure/createBilling.js';",
+  'ARCH-009',
+);
+policy(
+  'disguised public export',
+  B + 'index.ts',
+  (s) => s.replace('{ createBilling }', '{ repo as createBilling }'),
+  'ARCH-009',
+);
+policy(
+  'package exports wildcard',
+  'packages/orders/package.json',
+  (s) => {
+    const pkg = JSON.parse(s);
+    pkg.exports['./*'] = './dist/*';
+    return JSON.stringify(pkg);
+  },
+  'ARCH-009',
+);
+policy(
+  'workspace dependency drift',
+  'packages/orders/package.json',
+  (s) => s.replace('workspace:*', '*'),
+  'ARCH-002',
+);
+policy(
+  'declared cycle even without source imports',
+  'tools/architecture/modules.json',
+  (s) => {
+    const registry = JSON.parse(s);
+    registry.modules.billing.dependsOn = ['orders'];
+    return JSON.stringify(registry);
+  },
+  'ARCH-003.*modules.json',
+);
+policy(
+  'reuse of sibling factory outside the composition root',
+  src,
+  "import {createBilling} from '@app/billing';",
+  'ARCH-002',
+);
+policy('domain reaches own package facade', O + 'domain/bad.ts', "import '../index.js';", 'ARCH-005');
+policy(
+  'shadow a workspace via paths',
+  'packages/orders/tsconfig.json',
+  (s) => {
+    const config = JSON.parse(s);
+    config.compilerOptions.paths = { '@app/billing': ['../billing/src/*'] };
+    return JSON.stringify(config);
+  },
+  'HARNESS-001',
+);
+policy(
+  'weaken compiler settings',
+  'tsconfig.base.json',
+  (s) => s.replace('"strict": true', '"strict": false'),
+  'HARNESS-001',
+);
+policy(
+  'wrong DDL role',
+  'db/migrations/orders/001-orders.sql',
+  (s) => s.replace('orders_owner', 'billing_owner'),
+  'DB-002',
+);
+policy(
+  'silent fallback',
+  src,
+  'export function execute() { try { task(); } catch { return null; } }',
+  'QUALITY-003',
+);
+policy('disable a rule', src, '// oxlint-disable-next-line\nconst x = 2;', 'TS-004');
+policy('suppress compilation error', src, '// @ts-ignore\nconst x = 2;', 'TS-004');
+void test('unregistered shared workspace cannot bridge modules', () => {
+  put('packages/shared/src/index.ts', "export * from '@app/billing';");
+  try {
+    run('check:policy', /ARCH-008/);
+  } finally {
+    rmSync(join(dir, 'packages/shared'), { recursive: true, force: true });
+  }
+});
+
+probe(
+  'dependency-cruiser resolves type-only imports to private TS source',
+  src,
+  "import type { Billing } from '../../../billing/src/contracts/Billing.js';",
+  'check:graph',
+  /ARCH-001-private/,
+);
+probe(
+  'dependency-cruiser sees ESM .js pointing to TS infrastructure',
+  O + 'domain/bad.ts',
+  "import '../infrastructure/createOrders.js';",
+  'check:graph',
+  /ARCH-005-domain/,
+);
+probe(
+  'application to infrastructure',
+  src,
+  "import '../infrastructure/createOrders.js';",
+  'check:graph',
+  /ARCH-006-application/,
+);
+probe(
+  'file cycle within allowed module',
+  O + 'domain/validateOrder.ts',
+  (s) => s + "\nimport '../application/placeOrder.js';",
+  'check:graph',
+  /ARCH-003-file-cycle/,
+);
+probe('unresolved import', src, "import './not-real.js';", 'check:graph', /ARCH-004-unresolved/);
+probe(
+  'silent numeric fallback',
+  src,
+  'export const cost = (s: string) => Number(s) || 0;',
+  'check:lint',
+  /QUALITY-004/,
+);
+probe(
+  'swallowed promise rejection',
+  src,
+  'export const read = Promise.reject(new Error()).catch(() => null);',
+  'check:lint',
+  /QUALITY-003/,
+);
+probe('double cast', src, 'export const s = 4 as unknown as string;', 'check:lint', /TS-005/);
+probe('explicit any', src, 'export const x: any = 1;', 'check:lint', /no-explicit-any/);
+probe('floating promise', src, 'Promise.resolve(2);', 'check:lint', /no-floating-promises/);
+probe(
+  'type-proven redundant fallback',
+  src,
+  'export const total = (n: number) => n ?? 0;',
+  'check:lint',
+  /no-unnecessary-condition/,
+);
+probe('strict indexed access', src, 'export const x: string = Array<string>()[2];', 'build', /TS2322/);
+probe('unused helper', src, 'export const obsoleteHelper = () => true;', 'check:dead', /probe\.ts/);
+probe(
+  'copy of existing code',
+  src,
+  () => raw(O + 'infrastructure/createOrders.ts'),
+  'check:duplicates',
+  /clone|duplicat/i,
+);
+probe(
+  'skill drift',
+  '.claude/skills/refactor/SKILL.md',
+  (s) => s + 'changed\n',
+  'check:skills',
+  /Outdated Claude Code copy/,
+);
+
+void test('helper used only by tests must fail production scan', () => {
+  put(src, 'export const obsoleteHelper = () => true;');
+  const spec = 'packages/orders/tests/probe.test.ts';
+  put(spec, "import {obsoleteHelper} from '../src/application/probe.js'; obsoleteHelper();");
+  try {
+    exec(['node_modules/knip/bin/knip.js']);
+    exec(['node_modules/knip/bin/knip.js', '--production'], /probe\.ts/);
+  } finally {
+    rmSync(join(dir, src));
+    rmSync(join(dir, spec));
+  }
+});
+
+void test('weak green tests must fail the mutation threshold', () => {
+  const spec = 'packages/orders/tests/placeOrder.test.ts';
+  const original = raw(spec);
+  try {
+    put(
+      spec,
+      [
+        "import {it, expect} from 'vitest';",
+        "import {validateOrder} from '../src/domain/validateOrder.js';",
+        "it('only checks one valid case', () => { expect(() => validateOrder('id', 42)).not.toThrow(); });",
+      ].join('\n'),
+    );
+    run('test');
+    exec(
+      ['--run', 'test:mutation', '--', '--force', '--mutate', 'packages/orders/src/domain/validateOrder.ts'],
+      /below|lower than|less than|under.*threshold/i,
+    );
+    const report = JSON.parse(raw('reports/mutation/mutation.json'));
+    const mutants = Object.values(report.files).flatMap((f) => f.mutants);
+    assert.ok(mutants.some((m) => m.status === 'Survived'));
+  } finally {
+    put(spec, original);
+  }
+});
+
+void test('Postgres regression check rejects an accidental cross-schema grant', () => {
+  const sql = 'db/00-roles.sql';
+  const original = raw(sql);
+  try {
+    put(sql, original + '\nGRANT USAGE ON SCHEMA billing TO orders_app;\n');
+    exec(['tools/db/test.mjs'], /Foreign schema leaked USAGE/);
+  } finally {
+    put(sql, original);
+  }
+});
+
+void test('a leaked table grant is detected even if schema USAGE is still revoked', () => {
+  const sql = 'db/migrations/billing/001-invoices.sql';
+  const original = raw(sql);
+  try {
+    put(sql, original + '\nGRANT SELECT ON billing.invoices TO orders_app;\n');
+    exec(['tools/db/test.mjs'], /foreign SELECT even with schema USAGE/);
+  } finally {
+    put(sql, original);
+  }
+});

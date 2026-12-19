@@ -1,0 +1,10 @@
+{
+  "extends":"./tsconfig.base.json",
+  "compilerOptions":{
+    "noEmit":true,
+    "rootDir":".",
+    "tsBuildInfoFile":"./node_modules/.cache/tests.tsbuildinfo"
+  },
+  "include":["packages/*/tests/**/*.ts","apps/*/tests/**/*.ts"],
+  "references":[{"path":"./packages/orders"},{"path":"./packages/billing"},{"path":"./apps/api"}]
+}

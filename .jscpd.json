@@ -1,0 +1,9 @@
+{
+  "minLines": 8,
+  "minTokens": 70,
+  "mode": "weak",
+  "threshold": 0,
+  "reporters": ["console", "json"],
+  "output": "reports/duplicates",
+  "ignore": ["**/dist/**", "**/node_modules/**", "**/tests/**"]
+}

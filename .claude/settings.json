@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{
+      "hooks": [{
+        "type": "command",
+        "command": "node \"$CLAUDE_PROJECT_DIR/tools/hooks/brief.mjs\"",
+        "timeout": 15
+      }]
+    }],
+    "PostToolUse": [{
+      "matcher": "^(Edit|Write|MultiEdit)$",
+      "hooks": [{
+        "type": "command",
+        "command": "node \"$CLAUDE_PROJECT_DIR/tools/hooks/run.mjs\" claude edit",
+        "timeout": 12
+      }]
+    }],
+    "Stop": [{
+      "hooks": [{
+        "type": "command",
+        "command": "node \"$CLAUDE_PROJECT_DIR/tools/hooks/run.mjs\" claude stop",
+        "timeout": 100
+      }]
+    }]
+  }
+}
