@@ -1,0 +1,22 @@
+{
+  "name": "@app/orders",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "exports": {
+    ".": {
+      "harness-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@app/billing": "workspace:*",
+    "kysely": "0.29.10",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1"
+  }
+}

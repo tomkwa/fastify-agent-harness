@@ -1,0 +1,95 @@
+{
+  "kind": "deterministic scenarios, no production data",
+  "amounts": [
+    {
+      "name": "whole-unit prices, cycling 0..40 percent",
+      "n": 100000,
+      "domainWrong": 0,
+      "halfEvenWrong": 0,
+      "discountFirstWrong": 0,
+      "int32Wrong": 0
+    },
+    {
+      "name": "1..100 cents, 0..40 percent",
+      "n": 4100,
+      "domainWrong": 0,
+      "halfEvenWrong": 46,
+      "discountFirstWrong": 92,
+      "int32Wrong": 0
+    },
+    {
+      "name": "last 100 int4 prices, 0..40 percent",
+      "n": 4100,
+      "domainWrong": 0,
+      "halfEvenWrong": 46,
+      "discountFirstWrong": 92,
+      "int32Wrong": 4100
+    },
+    {
+      "name": "1..100 cents, 0..50 percent",
+      "n": 5100,
+      "domainWrong": 0,
+      "halfEvenWrong": 77,
+      "discountFirstWrong": 155,
+      "int32Wrong": 0
+    },
+    {
+      "name": "all .99 endings, 50 percent",
+      "n": 100000,
+      "domainWrong": 0,
+      "halfEvenWrong": 0,
+      "discountFirstWrong": 100000,
+      "int32Wrong": 0
+    }
+  ],
+  "orders": [
+    {
+      "total": 100000,
+      "forced": 0,
+      "mutant": false,
+      "reportedFailures": 0,
+      "responsesWithoutInvoice": 0,
+      "retries": 0
+    },
+    {
+      "total": 100000,
+      "forced": 0,
+      "mutant": true,
+      "reportedFailures": 0,
+      "responsesWithoutInvoice": 0,
+      "retries": 0
+    },
+    {
+      "total": 100000,
+      "forced": 5,
+      "mutant": false,
+      "reportedFailures": 5,
+      "responsesWithoutInvoice": 0,
+      "retries": 5
+    },
+    {
+      "total": 100000,
+      "forced": 5,
+      "mutant": true,
+      "reportedFailures": 5,
+      "responsesWithoutInvoice": 5,
+      "retries": 5
+    },
+    {
+      "total": 100000,
+      "forced": 500,
+      "mutant": false,
+      "reportedFailures": 500,
+      "responsesWithoutInvoice": 0,
+      "retries": 500
+    },
+    {
+      "total": 100000,
+      "forced": 500,
+      "mutant": true,
+      "reportedFailures": 500,
+      "responsesWithoutInvoice": 500,
+      "retries": 500
+    }
+  ]
+}

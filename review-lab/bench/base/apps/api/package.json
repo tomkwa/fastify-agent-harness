@@ -1,0 +1,14 @@
+{
+  "name": "@app/api",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "dependencies": {
+    "@app/billing": "workspace:*",
+    "@app/orders": "workspace:*",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}

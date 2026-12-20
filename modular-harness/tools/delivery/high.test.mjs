@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+const id = 'member-prices';
+const folder = '.features/' + id + '/';
+const source = 'packages/orders/src/price.ts';
+const unit = 'packages/orders/tests/price.test.ts';
+const http = 'tools/db/http.test.mjs';
+const silver = 'AC1 [silver] pays 90';
+const gold = 'AC2 [gold] pays 80';
+const baseline = 'export const price = (tier: string) => 100;\n';
+const first = "export const price = (tier: string) => tier === 'silver' ? 90 : 100;\n";
+const second = "export const price = (tier: string) => tier === 'gold' ? 80 : tier === 'silver' ? 90 : 100;\n";
+const control = (module) => `import assert from 'node:assert/strict';
+import test from 'node:test';
+import { price } from '${module}';
+test('regular price', () => assert.equal(price('regular'), 100));
+`;
+const httpControl = control('../../' + source);
+const cases = httpControl + `test('${silver}', () => assert.equal(price('silver'), 90));
+test('${gold}', () => assert.equal(price('gold'), 80));
+`;
+const plan = `| AC | Tier | List price | Charge |
+| --- | --- | --- | --- |
+| AC1 | silver | 100 | 90 |
+| AC2 | gold | 100 | 80 |
+
+## T1 AC1 Apply silver pricing
+## T2 AC2 Apply gold pricing
+`;
+const evidence = silver + ' RED 100 GREEN 90. ' + gold + ' RED 100 GREEN 80.';
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'high risk factory '));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const options = {
+    cwd,
+    env: {
+      PATH: process.env.PATH,
+      HOME: cwd,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      FACTORY_HEAD_REF: 'feature/' + id,
+    },
+    encoding: 'utf8',
+    stdio: 'pipe',
+    timeout: 15_000,
+  };
+  const git = (...args) => execFileSync('git', args, options).trim();
+  const read = (file) => readFileSync(join(cwd, file), 'utf8');
+  const write = (file, value) => writeFileSync(join(cwd, file), value);
+  const invoke = (args, input = '') =>
+    execFileSync(process.execPath, ['tools/delivery/cli.mjs', ...args], { ...options, input });
+  const call = (command, ...args) => invoke([command, id, ...args]);
+  function stage(file, value) {
+    write(file, value);
+    git('add', '--', file);
+  }
+  function patch(...paths) {
+    const headers = paths.map((path) => '*** Update File: ' + path);
+    const command = ['*** Begin Patch', ...headers, '*** End Patch'].join('\n');
+    const input = JSON.stringify({ cwd, tool_name: 'apply_patch', tool_input: { command } });
+    const result = execFileSync(process.execPath, ['tools/hooks/factory.mjs', 'codex'], { ...options, input });
+    return JSON.parse(result).hookSpecificOutput?.permissionDecision;
+  }
+  function run(step, action) {
+    const task = JSON.parse(call('run'));
+    assert.equal(task.stage, step);
+    assert.equal(task.action, action);
+    return task;
+  }
+  function submit({ stage, ticket }) {
+    const answer = { stage, verdict: 'APPROVE', summary: 'Checked tier pricing.', findings: [], resolved: [] };
+    invoke(['submit', id, ticket, '-'], JSON.stringify(answer));
+  }
+  function review(step, body) {
+    write(folder + step.toUpperCase() + '.md', body);
+    submit(run(step, 'spawn'));
+    if (step === 'spec' || step === 'plan') {
+      call('approve', run(step, 'wait-for-user').ticket);
+    }
+  }
+
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Factory test');
+  git('config', 'user.email', 'test@example.invalid');
+  for (const dir of ['packages/orders/src', 'packages/orders/tests', 'tools/db']) {
+    mkdirSync(join(cwd, dir), { recursive: true });
+  }
+  // The hook discovers its repository from its own path.
+  for (const path of ['delivery', 'hooks/files.mjs', 'hooks/factory.mjs']) {
+    cpSync(join(import.meta.dirname, '..', path), join(cwd, 'tools', path), { recursive: true });
+  }
+  const scripts = {
+    build: 'node --check ' + source,
+    'check:fast': 'node --check ' + http,
+    test: 'node --test ' + unit,
+    'test:http': 'node --test ' + http,
+    verify: 'node --run check:fast && node --run build && node --run test && node --run test:http',
+  };
+  write('package.json', JSON.stringify({ type: 'module', scripts }));
+  write(source, baseline);
+  write(unit, control('../src/price.ts'));
+  write(http, httpControl);
+  git('add', '.');
+  git('commit', '-qm', 'Baseline');
+  call('new', 'high');
+  return { call, git, patch, read, review, run, stage, submit, write };
+}
+
+void test('high risk requires reviewed failing cases and ordered passing slices through CI', (t) => {
+  const { call, git, patch, read, review, run, stage, submit, write } = fixture(t);
+  const slice = (task, name) => call('slice', task, 'http', name);
+  review('idea', 'Discounts for members.');
+  review('refine', 'Set member prices for silver and gold tiers only.');
+  review('spec', 'AC1 Silver pays 90. AC2 Gold pays 80. Regular price is 100.');
+  assert.equal(patch(http), 'deny');
+  write(folder + 'PLAN.md', '## T1 AC1 Silver\n## T2 AC2 Gold');
+  assert.throws(() => call('run'), /table/i);
+  write(folder + 'PLAN.md', plan.replace('T2 AC2', 'T2 AC1'));
+  assert.throws(() => call('run'), /AC2|cover/i);
+  review('plan', plan);
+  run('cases', 'author');
+  assert.equal(patch(http), undefined);
+  assert.equal(patch(unit), undefined);
+  assert.equal(patch(source), 'deny');
+  assert.equal(patch(http, source), 'deny');
+
+  const config = read(folder + 'config.json');
+  write(folder + 'config.json', config.replace('high', 'standard'));
+  assert.throws(() => call('run'), /history|risk/i);
+  write(folder + 'config.json', config);
+  write(folder + 'CASES.md', evidence);
+  stage(http, cases);
+  assert.match(run('cases', 'author').todo, /red/i);
+  stage(source, first);
+  assert.throws(() => call('red'), /only stage acceptance tests/i);
+  stage(source, baseline);
+  call('red');
+  const stale = run('cases', 'spawn');
+  assert.equal(patch(source), 'deny');
+  assert.throws(() => call('approve', stale.ticket), /Wrong role/);
+  write(folder + 'CASES.md', evidence + ' Keep the regular price unchanged.');
+  assert.throws(() => submit(stale), /Stale/);
+  const task = run('cases', 'spawn');
+  assert.notEqual(task.ticket, stale.ticket);
+  const { payload } = JSON.parse(read(task.packet));
+  assert.deepEqual(payload.files, [http]);
+  assert.equal(payload.red.http.failed, 2);
+  assert.equal(payload.red.http.passed, 1);
+  assert.match(payload.diff, /price\('silver'\)/);
+  submit(task);
+  run('build', 'author');
+  assert.equal(patch(source), undefined);
+
+  stage(source, first);
+  stage(http, cases.replace("price('gold'), 80", "price('gold'), 100"));
+  assert.throws(() => slice('T1', silver), /cases|red/i);
+  assert.equal(patch(source), 'deny');
+  stage(http, cases);
+  assert.throws(() => slice('T2', gold), /T1/);
+  assert.throws(() => slice('T1', 'AC1.*'), /No matching passing test/);
+  assert.throws(() => slice('T1', gold), /Slice failed/);
+  slice('T1', silver);
+  assert.throws(() => slice('T2', gold), /distinct/i);
+  stage(source, second);
+  assert.throws(() => call('prove'), /slice.*T2/i);
+  slice('T2', gold);
+
+  // Both slices now pass in this checkout. Only a replay on the baseline can observe RED.
+  stage(http, cases + "test('unknown tier', () => assert.equal(price('trial'), 100));\n");
+  assert.throws(() => call('prove'), /CASES|RED/i);
+  const before = git('diff', '--cached');
+  call('red');
+  assert.equal(read(source), second);
+  assert.equal(git('diff', '--cached'), before);
+  const revised = run('cases', 'spawn');
+  assert.notEqual(revised.ticket, task.ticket);
+  const replay = JSON.parse(read(revised.packet)).payload;
+  assert.deepEqual(replay.files, [http]);
+  assert.equal(replay.red.http.failed, 2);
+  assert.equal(replay.red.http.passed, 2);
+  submit(revised);
+  assert.throws(() => slice('T2', gold), /T1/);
+  slice('T1', silver);
+  slice('T2', gold);
+  assert.equal(git('diff', '--cached'), before);
+  call('prove');
+  write(folder + 'BUILD.md', evidence);
+  const build = run('build', 'spawn');
+  const { slices } = JSON.parse(read(build.packet)).payload;
+  assert.deepEqual(
+    slices.map(({ task, result }) => [task, result.pattern, result.passed]),
+    [
+      ['T1', silver, 1],
+      ['T2', gold, 1],
+    ],
+  );
+  submit(build);
+  review('review', 'Verified both tiers and the regular price.');
+  review('pr', '# Set member prices\nChecked both tiers and the regular price.');
+  run('ready', 'ready');
+  git('add', '.features');
+  const stages = ['idea', 'refine', 'spec', 'plan', 'cases', 'build', 'review', 'pr'];
+  assert.deepEqual(JSON.parse(call('check')).passed, stages);
+  git('commit', '-qm', 'Member prices');
+  assert.equal(JSON.parse(call('ci', git('rev-parse', 'main'))).stage, 'ready');
+  stage(http, httpControl);
+  git('commit', '-qm', 'Remove approved cases');
+  assert.throws(() => call('ci', git('rev-parse', 'main')), /cases|red/i);
+});

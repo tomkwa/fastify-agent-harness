@@ -1,0 +1,18 @@
+---
+name: write-tests
+description: Prepare executable examples in high-risk CASES or add approved behavior tests in standard BUILD.
+---
+
+# Test behavior
+
+A request only to investigate a mutant ends with findings. Adding or changing product tests is product work even when production code stays unchanged. For product edits, follow `.agents/skills/factory/SKILL.md` first. Wait for separate chat approvals of SPEC and PLAN. For standard changes follow these steps in BUILD.
+
+For high risk prepare all planned examples in CASES. Give each a distinct literal test name and map it to an AC and slice in CASES.md. Keep production and test infrastructure unchanged. Stage only intended tests under `packages/<module>/tests/*.test.ts` or `tools/db/http.test.mjs`. Run `pnpm factory red <id>`, inspect the failure and follow factory for independent review before implementation. Keep approved tests unchanged in BUILD. Reopen CASES if a reviewed test needs correction.
+
+1. Write down an observable contract and the defect the test should catch. Select domain tests for pure rules, application tests with a small fake for orchestration, and the disposable PostgreSQL suite for actual grants and constraints.
+2. Cover the boundary below, at and above each threshold. For these monetary inputs, exercise 0, 1, 2_147_483_647, 2_147_483_648, a fractional value and an unsafe integer. Assert exact outputs or a specific failure.
+3. For an order retry, compare the amounts and identifiers sent to billing and the final record counts. Check the case where a reused identifier carries a different amount.
+4. Demonstrate that the test fails for the intended defect. Confirm the green result during BUILD. Prevent test doubles from replacing the behavior being verified.
+5. For a surviving mutant, inspect the precise changed expression. Add an input and assertion that distinguishes the behavior. Record equivalent mutations separately without lowering a threshold.
+
+After implementation run `pnpm test`, `pnpm test:db` for persistence, and `pnpm test:mutation` when evaluating domain mutation coverage.

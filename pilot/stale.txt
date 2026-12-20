@@ -1,0 +1,1 @@
+[FACTORY] Stale or missing ticket. Present the current revision again.

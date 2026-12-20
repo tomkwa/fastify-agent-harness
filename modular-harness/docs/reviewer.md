@@ -1,0 +1,46 @@
+# Recenzent w bieżącym kliencie
+
+Mechanizm korzysta z delegowania w kliencie, w którym zaczynasz rozmowę. Nie uruchamia drugiego klienta. Subagenci zużywają zasoby bieżącego konta według zasad dostawcy. SOL Loop oznacza tu sposób prowadzenia kolejnych recenzji. Profil dziedziczy model sesji, nie wymusza konkretnego modelu GPT ani dostępu Claude Code do OpenAI.
+
+| Klient | Opcjonalny skrót w samodzielnym kliencie | Jak odbywa się delegowanie |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/subagents) | `$factory` z [katalogu projektu](../.agents/skills/factory/SKILL.md) | Natywny subagent z [profilem TOML](../.codex/agents/sol-reviewer.toml). Tryb odczytu jest instrukcją, uprawnienia zależą od sesji nadrzędnej. |
+| [Claude Code](https://code.claude.com/docs/en/sub-agents) | `/factory` w głównym wątku | `Agent` z `subagent_type: sol-reviewer`. [Profil](../.claude/agents/sol-reviewer.md) ogranicza narzędzia do Read, Grep i Glob. |
+
+W [T3 Code](https://t3.codes/docs/subagents) zacznij zwykłą wiadomością. W pierwszej kolejności agent używa narzędzia dostawcy. Jeśli dostępne jest tylko `delegate_task` T3, przekazuje tą drogą instrukcje recenzenta oraz materiał z bieżącego katalogu. Zgody produktowe zbiera główny wątek.
+
+Przy braku wyboru nazwanego profilu agent może przekazać pełne instrukcje świeżemu subagentowi ogólnemu. Jeżeli delegowanie jest niedostępne, praca zatrzymuje się z otwartą recenzją. Nie ma automatycznego przełączenia na zewnętrzną usługę ani zastępowania recenzenta autorem.
+
+## Jedna runda
+
+1. `pnpm factory run <id>` przygotowuje pakiet w lokalnym katalogu Git `factory-session`. Zawiera dokumenty do tego etapu i wcześniejsze uwagi. Na etapie CASES dochodzą zmiany testów i RED. Od BUILD recenzent dostaje wynik pełnej weryfikacji, listę plików i zmiany w indeksie względem wersji bazowej. W trybie `high` widzi też wyniki kolejnych zadań.
+2. Dla `spawn` główny agent przekazuje dokładne zlecenie jednemu nowemu recenzentowi i czeka. Jeśli recenzent nie może odczytać ścieżki z pakietem, agent przekazuje cały pakiet narzędziem delegowania. Recenzent tylko czyta. Brak dostępu do wymaganego dowodu zgłasza z podaniem lokalizacji.
+3. Recenzent zwraca dwie linie. Pierwsza zawiera pełny identyfikator zlecenia (`ticket`), druga jeden zwarty obiekt JSON. Główny agent porównuje pierwszą linię z wysłanym identyfikatorem i podaje wyłącznie drugą, bez zmian, na standardowym wejściu `pnpm factory submit <id> <ticket> -`. Przy niezgodności lub nieaktualnej odpowiedzi sprawdza stan i ponawia zlecenie.
+4. Dla `CHANGES` autor odtwarza problem. Wprowadza najmniejszą wystarczającą poprawkę i uruchamia test dotyczący zmiany albo przedstawia kontrdowód w pliku takim jak `SPEC.reply.md`. Odświeża wymagane wyniki i wraca do `run` po niezależną ocenę.
+5. Limit wynosi trzy rundy na cykl danego etapu, a dla `high` pięć. Po jego wyczerpaniu użytkownik może otworzyć kolejny cykl. Zgoda na wznowienie dotyczy tylko dodatkowych rund. `APPROVE` dla SPEC i PLAN uruchamia osobne oczekiwanie na decyzję użytkownika. Przy CASES pozytywna ocena recenzenta wystarcza do rozpoczęcia wdrożenia.
+
+## Co sprawdzić po poprawce
+
+Pole `scope` zwracane przez `run` odpowiada `focus.mode` w pakiecie. Tryb `full` oznacza sprawdzenie całego materiału dla danego etapu. Jest używany przy pierwszej ocenie, gdy w bieżącym katalogu Git brakuje wiarygodnej wersji do porównania oraz po wykryciu zmian wcześniejszych wymagań, publicznych kontraktów, bazy lub reguł projektu. [Mechanizm porównania](../tools/delivery/focus.mjs) rozpoznaje wybrane pliki i ścieżki.
+
+W trybie `delta` recenzent sprawdza każdą otwartą uwagę, różnice względem poprzedniej oceny, usunięte pliki, zależności i miejsca wywołań dotknięte zmianą. Pełny materiał pozostaje dostępny do weryfikacji kontekstu. Nowo wykazane P0 lub P1 trzeba zgłosić także w takiej rundzie. Nie wracaj do niezwiązanych z poprawką decyzji projektowych.
+
+Powtórzenie tego samego zarzutu wymaga przykładu możliwego do uruchomienia na bieżącej wersji, z wynikiem oczekiwanym i faktycznym. Recenzent wskazuje dowód lub sposób odtworzenia. Polecenia wykonuje autor. Wcześniejszy błąd musi pozostać otwarty pod tym samym identyfikatorem albo trafić do `resolved` z uzasadnieniem w `summary`. Nie można obniżyć wagi otwartego `blocker`. Niezależnie od poprawek pierwsza recenzja etapu REVIEW obejmuje cały zakres wdrożenia.
+
+## Format odpowiedzi
+
+Pola główne JSON to `stage`, `verdict`, `summary`, `findings` i `resolved`. Każda uwaga zawiera `id`, `severity`, `where`, `evidence` i `fix`. Profile recenzentów proszą także o [priorytet](review.md). Pole `priority` jest opcjonalne w protokole i musi odpowiadać `severity`, jeśli występuje. Przykład samej drugiej linii odpowiedzi dla CASES wygląda tak.
+
+```json
+{"stage":"cases","verdict":"CHANGES","summary":"Test pomija zapis po odmowie.","findings":[{"id":"C1","priority":"P2","severity":"should","where":"AC1, nowe ID i rabat 41%","evidence":"Zapis przed zwróceniem 400 przeszedłby test sprawdzający wyłącznie status.","fix":"Sprawdź brak zamówienia i faktury po odpowiedzi."}],"resolved":[]}
+```
+
+Dopuszczalne identyfikatory mają jedną wielką literę i od jednej do trzech cyfr. Użyj różnych identyfikatorów w obu listach. `resolved` może zawierać tylko wcześniejsze otwarte uwagi. Obecność `blocker` lub `should` wymaga `CHANGES`. Przy samych `nit` albo braku uwag obowiązuje `APPROVE`.
+
+## Granice oceny
+
+Program pomija wygenerowany plik `tools/graph/starter/graph.json` w tekście zmian dla modelu. Pełna weryfikacja obejmuje go w indeksie Git. Dokumenty zadania są osobną częścią pakietu. Git może pokazać jedynie informację o zmianie pliku binarnego. Przejrzyj potrzebne pliki źródłowe i sprawdź stan katalogu. Limit tekstu różnic wynosi 180 000 znaków dla CASES i 360 000 dla wdrożenia. Większy zakres podziel przed kolejną recenzją. Lokalny zapis nie poświadcza wykonania pracy przez konkretny model.
+
+Jeśli w interfejsie nie widzisz uruchomienia, sprawdź listę subagentów, zaufanie do projektu, wybór katalogu głównego i politykę narzędzi w kliencie. Sprawdź `pnpm factory status <id>`. Po przerwaniu wróć w czacie do tego samego identyfikatora. Zobacz [przebieg rozmowy](factory-loop.md).
+
+Projekt adaptuje [SOL Loop tstack](https://github.com/t3dotgg/tstack/tree/main/skills/sol-loop) do siedmiu etapów standardowych i dodatkowej [recenzji testów](high-risk.md) w trybie `high`. Wykorzystuje też rozdzielenie dopracowania pomysłu i przeglądu planu inspirowane [pstack](https://github.com/poteto/plugins/tree/main/pstack) oraz [procedury projektowania i testów](addy/README.md).

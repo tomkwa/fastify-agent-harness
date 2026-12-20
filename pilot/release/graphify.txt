@@ -1,0 +1,82 @@
+$ node tools/graph/build.mjs setup
+Using CPython 3.12.16 interpreter at: python3.12
+Creating virtual environment at: node_modules/.cache/graphify-venv
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 59 packages in 70ms
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + cffi==2.1.1
+ + click==8.5.1
+ + cryptography==51.0.1
+ + graphifyy==0.9.131
+ + h11==0.16.0
+ + httpcore2==2.18.1
+ + httpx2==2.18.1
+ + idna==3.22
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + mcp==2.4.0
+ + mcp-types==2.4.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + opentelemetry-api==1.46.2
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pyjwt==2.15.1
+ + python-multipart==0.0.37
+ + pyyaml==6.0.5
+ + rapidfuzz==4.0.1
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + sse-starlette==4.0.1
+ + starlette==1.11.1
+ + tree-sitter==0.25.2
+ + tree-sitter-bash==0.25.1
+ + tree-sitter-c==0.24.2
+ + tree-sitter-c-sharp==0.24.0
+ + tree-sitter-cpp==0.23.4
+ + tree-sitter-elixir==0.3.5
+ + tree-sitter-fortran==0.6.0
+ + tree-sitter-go==0.25.0
+ + tree-sitter-groovy==0.1.2
+ + tree-sitter-java==0.23.5
+ + tree-sitter-javascript==0.25.0
+ + tree-sitter-json==0.24.8
+ + tree-sitter-julia==0.23.1
+ + tree-sitter-kotlin==1.1.0
+ + tree-sitter-lua==0.5.0
+ + tree-sitter-objc==3.0.2
+ + tree-sitter-php==0.24.1
+ + tree-sitter-powershell==0.26.4
+ + tree-sitter-python==0.25.0
+ + tree-sitter-ruby==0.23.1
+ + tree-sitter-rust==0.24.2
+ + tree-sitter-scala==0.26.15
+ + tree-sitter-swift==0.7.4
+ + tree-sitter-typescript==0.23.2
+ + tree-sitter-verilog==1.0.3
+ + tree-sitter-zig==1.1.2
+ + truststore==0.10.5
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + uvicorn==0.58.0
+Graphify 0.9.131 | 16 TS files | 68 nodes | 119 edges | graphify-out/graph.json
+$ node --test tools/graph/*.integration.mjs tools/flow/*.integration.mjs
+✔ native Graphify follows the typed route to INSERT orders.orders (215.524183ms)
+✔ native Graphify follows the typed route to INSERT billing.invoices (201.610319ms)
+✔ real graphifyy extraction resolves pnpm facades, excludes secrets and yields a stable traversal (3042.902567ms)
+✔ watcher refreshes after edits while a stale graph stays out of the brief (2157.292761ms)
+✔ Graphify MCP negotiates stdio, lists tools and traces the actual invoice validator (1749.641105ms)
+✔ Graphify MCP rejects stale context before starting the server (231.500764ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5393.229492

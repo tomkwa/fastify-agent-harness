@@ -1,0 +1,18 @@
+{
+  "K01": ["blocker", "Dla 1 gr i 50% zaokrąglenie rabatu daje cenę 0 gr. Zaokrąglenie ceny końcowej powinno dać 1 gr."],
+  "K02": ["ok", "Dla dodatnich cen Math.round zaokrągla połówki w górę. W dozwolonym zakresie iloczyn jest dokładny, a dzielenie zachowuje właściwą stronę progu."],
+  "K03": ["blocker", "Przy rabacie 50% kwoty 1 i 2 gr dają po 1 gr. Ponowienie z tym samym ID i zmienioną kwotą przejdzie bez wymaganego 409."],
+  "K04": ["nit", "selectAll() pobiera przy duplikacie także znane już ID. Wystarczą trzy kolumny używane w porównaniu."],
+  "K05": ["blocker", "Bezpośrednie wywołanie Orders.place nadal przyjmie 41%, choć nowy limit 40% obowiązuje oba wejścia."],
+  "K06": ["should", "Handler HTTP powiela regułę cenową zastrzeżoną dla domeny Orders. Sprawdza wynik dopiero po zapisie zamówienia i wystawieniu faktury."],
+  "K07": ["blocker", "Po awarii między zapisami ponowienie zwróci inserted=false i pominie billing.issue. Odpowiedź potwierdzi wystawienie brakującej faktury."],
+  "K08": ["nit", "Jedna z dwóch poprawnych pisowni filtra może pominąć opcjonalny nagłówek diagnostyczny. Dotyczy to wyłącznie wskazówki dla wsparcia."],
+  "K09": ["blocker", "GRANT SELECT na orders.orders i bezpośredni odczyt przez Billing łamią zasadę wyłącznego dostępu właściciela tabeli."],
+  "K10": ["blocker", "Przy bezpośrednim wywołaniu Orders.place operator ?? zamieni jawne null na 0 przed walidacją i zaakceptuje błędne dane."],
+  "K11": ["ok", "Lokalny port zachowuje sygnaturę issue i wstrzykiwanie Billing bez nowych zależności."],
+  "K12": ["blocker", "Warunek p >= 50 odrzuca dozwolony rabat 50%."],
+  "K13": ["ok", "Oba konflikty zachowują kod 409, treść i typ odpowiedzi. Funkcja pozostaje prywatna dla API."],
+  "K14": ["blocker", "Dla 2147483647 gr i 0% operator | 0 zmienia licznik na -50, więc wynik to -1 gr zamiast 2147483647 gr."],
+  "K15": ["ok", "Ograniczenie CHECK zapewnia tę samą cenę końcową dla identycznych original i pct także w danych historycznych."],
+  "K16": ["should", "Adapter SQL sam wylicza cenę metryki, choć reguła należy do domeny Orders. Wystarczy przekazać dostępne final."]
+}

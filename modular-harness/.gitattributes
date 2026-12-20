@@ -1,0 +1,2 @@
+* text=auto eol=lf
+examples/order-discounts/*.patch -whitespace

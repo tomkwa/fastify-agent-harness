@@ -1,0 +1,53 @@
+[
+  {
+    "id": "baseline",
+    "exit": 0,
+    "observedMismatch": null,
+    "excerpt": [
+      "✔ the order, invoice and HTTP response use the price returned by Orders domain (1594.728738ms)"
+    ]
+  },
+  {
+    "id": "C",
+    "exit": 0,
+    "observedMismatch": null,
+    "excerpt": [
+      "✔ the order, invoice and HTTP response use the price returned by Orders domain (1795.704588ms)"
+    ]
+  },
+  {
+    "id": "syntax",
+    "exit": 0,
+    "observedMismatch": null,
+    "excerpt": [
+      "✔ the order, invoice and HTTP response use the price returned by Orders domain (1116.508335ms)"
+    ]
+  },
+  {
+    "id": "A",
+    "exit": 1,
+    "observedMismatch": "order",
+    "excerpt": [
+      "  +   order: 61",
+      "    actual: { order: 61, invoice: 47, http: 47 },"
+    ]
+  },
+  {
+    "id": "D",
+    "exit": 1,
+    "observedMismatch": "invoice",
+    "excerpt": [
+      "  +   invoice: 61,",
+      "    actual: { order: 47, invoice: 61, http: 47 },"
+    ]
+  },
+  {
+    "id": "F",
+    "exit": 1,
+    "observedMismatch": "http",
+    "excerpt": [
+      "  +   http: 61,",
+      "    actual: { order: 47, invoice: 47, http: 61 },"
+    ]
+  }
+]

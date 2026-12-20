@@ -1,0 +1,23 @@
+[
+  {
+    "stage": "idea",
+    "verdict": "APPROVE",
+    "summary": "Opis wskazuje potrzebę sprzedawcy i wynik widoczny dla klienta API. Rabat 40% obniża kwotę z 1000 do 600 centów. Wyższy rabat skutkuje HTTP 400 bez zapisu także przy ponowieniu historycznego zamówienia. Dane historyczne, zaokrąglanie, fakturowanie i ponowienia z dopuszczalnym rabatem pozostają bez zmian.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "refine",
+    "verdict": "APPROVE",
+    "summary": "Zmiana dwóch istniejących granic w Fastify i Orders to najmniejszy wariant obejmujący HTTP i bezpośrednie wywołania. Sam Fastify pozostawiłby możliwość złożenia zamówienia z rabatem 41% w module, a sama domena spowodowałaby HTTP 500. Zakładamy całkowite procenty i domyślne 0%. Decyzja produktowa obejmuje odrzucenie ponowienia powyżej 40% kodem 400 przed wykryciem konfliktu, także gdy staremu zamówieniu brakuje faktury. Zmiana rabatu na 40% pod tym samym identyfikatorem pozostaje konfliktem 409. Wyłączono bezpośrednie zapisy SQL, zmiany danych, schematu, uprawnień, zaokrąglania i fakturowania.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "spec",
+    "verdict": "APPROVE",
+    "summary": "AC1–AC5 jednoznacznie określają granicę, zaokrąglenie i skutki ponowień. Dla 2 centów przy 25% należność wynosi 2 centy. Po odmowie zapisu faktury dla 1000 centów przy 40% pozostaje zamówienie na 600 centów. Próba z 41% daje 400 bez faktury, a powtórzenie z 40% po przywróceniu zapisu uzupełnia tylko fakturę. Dawne 50% przy ponowieniu daje 400, a zmiana na 40% pod tym samym identyfikatorem daje 409 bez zmiany historii.",
+    "findings": [],
+    "resolved": []
+  }
+]

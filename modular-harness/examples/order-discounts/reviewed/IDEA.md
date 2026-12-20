@@ -1,0 +1,2 @@
+# Rabat procentowy dla pojedynczego zamówienia
+Klient sklepu potrzebuje obniżyć kwotę podaną dla POST /orders o jawny procent. Ta sama należność ma trafić na fakturę. Celem jest przetestowanie fabryki od pomysłu do PR na niepublicznym API demonstracyjnym. Wejście pochodzi z zaufanego systemu sprzedaży. Brak uprawnienia do samodzielnego rabatu dla anonimowego klienta sklepu. Warunek sukcesu to zgodność odpowiedzi HTTP i zapisów w obu schematach, także po ponowieniu. Bez kodów promocyjnych i bez nowych usług.

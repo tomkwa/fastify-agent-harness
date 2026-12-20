@@ -1,0 +1,30 @@
+[
+  {
+    "stage": "idea",
+    "verdict": "APPROVE",
+    "summary": "Opis wskazuje osobę odpowiedzialną za sprzedaż i ryzyko zaniżenia kwoty faktury. Wynik można sprawdzić w POST /orders. Rabat 40% pozostaje dozwolony, a 41–50% skutkuje odpowiedzią 400 bez zapisu i fakturowania, także przy ponowieniu. Wyłączenia jasno chronią dane historyczne i dotychczasowe zasady rozliczeń.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "refine",
+    "verdict": "APPROVE",
+    "summary": "Zmiana obu istniejących walidacji to najmniejszy wariant, który zapewnia HTTP 400 i obejmuje bezpośrednie wywołania Orders.place. Sam schemat pozostawiłby możliwość obejścia limitu, a sam RangeError dałby HTTP 500. Przyjęto, że brak rabatu oznacza 0%. Do potwierdzenia przy specyfikacji pozostają zakres poza HTTP i brak uzupełnienia faktury po odrzuconym ponowieniu. Zmiana rabatu pod zajętym identyfikatorem nadal skutkuje konfliktem 409. Wykluczono migrację, korektę historii oraz zmiany zaokrąglania i fakturowania.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "spec",
+    "verdict": "APPROVE",
+    "summary": "AC1–AC6 jednoznacznie określają wynik. Przy 101 centach i 40% należność wynosi 61 centów. Po odmowie zapisu faktury identyczne ponowienie uzupełnia ją bez duplikatów. Przy historycznym rabacie 50% ponowienie zwraca 400 i pozostawia brakującą fakturę bez zmian, a próba obniżenia rabatu do 40% pod tym samym identyfikatorem zwraca 409.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "plan",
+    "verdict": "APPROVE",
+    "summary": "T1 obejmuje AC1–AC3 i AC6 w testach modułu zamówień. T2 obejmuje AC1–AC6 przez HTTP i PostgreSQL, w tym ponowienia historycznych zamówień z fakturą i bez niej, konflikty oraz awarie obu zapisów. Kod potwierdza ścieżkę POST /orders → Orders.place → placeOrder i walidację przed zapisem oraz Billing.issue. Publiczne kontrakty pozostają bez zmian. SQL dopuszcza 50%, więc zachowanie danych historycznych nie wymaga migracji. Plan przewiduje czasową zmianę uprawnień wyłącznie w bazie testowej i ich przywrócenie w finally. Wspólne wdrożenie obu walidacji oraz powrót do poprzedniego wydania bez odtwarzania danych są spójne z zakresem zmiany.",
+    "findings": [],
+    "resolved": []
+  }
+]

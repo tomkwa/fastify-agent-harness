@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "matcher": "Write",
+        "command": "node tools/hooks/run.mjs cursor edit",
+        "timeout": 12
+      }
+    ],
+    "stop": [
+      {
+        "command": "node tools/hooks/run.mjs cursor stop",
+        "timeout": 100,
+        "loop_limit": 1
+      }
+    ],
+    "preToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "command": "node tools/hooks/factory.mjs cursor",
+        "timeout": 12
+      }
+    ]
+  }
+}

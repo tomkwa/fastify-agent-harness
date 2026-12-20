@@ -1,0 +1,776 @@
+{
+  "cap": 40,
+  "node": "v24.24.0",
+  "transport": "HTTP over TCP on loopback",
+  "maxInFlight": 24,
+  "grid": {
+    "low_1_to_100": {
+      "first": 1,
+      "last": 100,
+      "percentages": [
+        0,
+        40
+      ],
+      "rounding": {
+        "exact": 264,
+        "aboveHalf": 1872,
+        "half": 92,
+        "belowHalf": 1872
+      },
+      "perDiscount": 100
+    },
+    "high_last_100_int4": {
+      "first": 2147483548,
+      "last": 2147483647,
+      "percentages": [
+        0,
+        40
+      ],
+      "rounding": {
+        "exact": 264,
+        "aboveHalf": 1872,
+        "half": 92,
+        "belowHalf": 1872
+      },
+      "perDiscount": 100
+    }
+  },
+  "flows": {
+    "legacy_omitted": {
+      "requests": 3,
+      "matched": 3,
+      "statuses": {
+        "200": 3
+      }
+    },
+    "legacy_zero": {
+      "requests": 3,
+      "matched": 3,
+      "statuses": {
+        "200": 3
+      }
+    },
+    "legacy_changed": {
+      "requests": 3,
+      "matched": 3,
+      "statuses": {
+        "409": 3
+      }
+    },
+    "bad_price": {
+      "requests": 15,
+      "matched": 15,
+      "statuses": {
+        "400": 15
+      }
+    },
+    "bad_discount": {
+      "requests": 13,
+      "matched": 12,
+      "statuses": {
+        "200": 1,
+        "400": 12
+      }
+    },
+    "bad_id": {
+      "requests": 12,
+      "matched": 12,
+      "statuses": {
+        "400": 12
+      }
+    },
+    "bad_body": {
+      "requests": 7,
+      "matched": 7,
+      "statuses": {
+        "400": 7
+      }
+    },
+    "oversize": {
+      "requests": 1,
+      "matched": 1,
+      "statuses": {
+        "413": 1
+      }
+    },
+    "media_type": {
+      "requests": 2,
+      "matched": 2,
+      "statuses": {
+        "415": 2
+      }
+    },
+    "low_1_to_100": {
+      "requests": 4100,
+      "matched": 4100,
+      "statuses": {
+        "200": 4100
+      }
+    },
+    "high_last_100_int4": {
+      "requests": 4100,
+      "matched": 4100,
+      "statuses": {
+        "200": 4100
+      }
+    },
+    "valid_id": {
+      "requests": 5,
+      "matched": 5,
+      "statuses": {
+        "200": 5
+      }
+    },
+    "race_identical": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 320
+      }
+    },
+    "replay_identical": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 40
+      }
+    },
+    "race_omitted_and_zero": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 320
+      }
+    },
+    "replay_omitted_and_zero": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 40
+      }
+    },
+    "race_changed_price": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 160,
+        "409": 160
+      }
+    },
+    "replay_changed_price": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 20,
+        "409": 20
+      }
+    },
+    "race_changed_discount": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 160,
+        "409": 160
+      }
+    },
+    "replay_changed_discount": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 20,
+        "409": 20
+      }
+    },
+    "race_same_net_changed_price": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 160,
+        "409": 160
+      }
+    },
+    "replay_same_net_changed_price": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 20,
+        "409": 20
+      }
+    },
+    "race_same_net_changed_discount": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 160,
+        "409": 160
+      }
+    },
+    "replay_same_net_changed_discount": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 20,
+        "409": 20
+      }
+    },
+    "race_same_net_both_changed": {
+      "requests": 320,
+      "matched": 320,
+      "statuses": {
+        "200": 160,
+        "409": 160
+      }
+    },
+    "replay_same_net_both_changed": {
+      "requests": 40,
+      "matched": 40,
+      "statuses": {
+        "200": 20,
+        "409": 20
+      }
+    },
+    "orders_denied_0": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "500": 16
+      }
+    },
+    "orders_denied_1": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "500": 16
+      }
+    },
+    "billing_denied_0": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "500": 16
+      }
+    },
+    "billing_denied_1": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "500": 16
+      }
+    },
+    "wrong_recovery_same_net": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "409": 16
+      }
+    },
+    "parallel_recovery": {
+      "requests": 256,
+      "matched": 256,
+      "statuses": {
+        "200": 256
+      }
+    },
+    "post_recovery_replay": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "200": 16
+      }
+    },
+    "inconsistent_invoice": {
+      "requests": 16,
+      "matched": 16,
+      "statuses": {
+        "409": 16
+      }
+    }
+  },
+  "requests": 11152,
+  "statuses": {
+    "200": 10104,
+    "400": 46,
+    "409": 935,
+    "413": 1,
+    "415": 2,
+    "500": 64
+  },
+  "sqlProbes": [
+    {
+      "name": "orders_denial",
+      "role": "orders",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "billing_denial",
+      "role": "billing",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "orders_read_other",
+      "role": "orders",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "billing_read_other",
+      "role": "billing",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "orders_insert_other",
+      "role": "orders",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "billing_insert_other",
+      "role": "billing",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "orders_update",
+      "role": "orders",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "billing_update",
+      "role": "billing",
+      "wanted": "42501",
+      "state": "42501"
+    },
+    {
+      "name": "cap",
+      "role": "orders",
+      "wanted": "00000",
+      "state": "00000"
+    },
+    {
+      "name": "above_api_cap",
+      "role": "orders",
+      "wanted": null,
+      "state": "00000"
+    },
+    {
+      "name": "above_historical_cap",
+      "role": "orders",
+      "wanted": "23514",
+      "state": "23514"
+    },
+    {
+      "name": "negative",
+      "role": "orders",
+      "wanted": "23514",
+      "state": "23514"
+    },
+    {
+      "name": "null_discount",
+      "role": "orders",
+      "wanted": "23502",
+      "state": "23502"
+    },
+    {
+      "name": "zero_price",
+      "role": "orders",
+      "wanted": "23514",
+      "state": "23514"
+    },
+    {
+      "name": "overflow_price",
+      "role": "orders",
+      "wanted": "22003",
+      "state": "22003"
+    },
+    {
+      "name": "inconsistent_net_observation",
+      "role": "orders",
+      "wanted": null,
+      "state": "00000"
+    },
+    {
+      "name": "zero_invoice",
+      "role": "billing",
+      "wanted": "23514",
+      "state": "23514"
+    },
+    {
+      "name": "duplicate_order",
+      "role": "orders",
+      "wanted": "23505",
+      "state": "23505"
+    },
+    {
+      "name": "duplicate_invoice",
+      "role": "billing",
+      "wanted": "23505",
+      "state": "23505"
+    }
+  ],
+  "snapshots": [
+    {
+      "stage": "legacy_backfill",
+      "idsChecked": 3,
+      "orders": 3,
+      "invoices": 3,
+      "auditedInserts": 0,
+      "errors": 0
+    },
+    {
+      "stage": "legacy_replay",
+      "idsChecked": 3,
+      "orders": 3,
+      "invoices": 3,
+      "auditedInserts": 0,
+      "errors": 0
+    },
+    {
+      "stage": "invalid_no_new_writes",
+      "idsChecked": 4,
+      "orders": 4,
+      "invoices": 4,
+      "auditedInserts": 2,
+      "errors": 2
+    },
+    {
+      "stage": "low_1_to_100",
+      "idsChecked": 4100,
+      "orders": 4100,
+      "invoices": 4100,
+      "auditedInserts": 8200,
+      "errors": 0
+    },
+    {
+      "stage": "high_last_100_int4",
+      "idsChecked": 4100,
+      "orders": 4100,
+      "invoices": 4100,
+      "auditedInserts": 8200,
+      "errors": 0
+    },
+    {
+      "stage": "race_identical",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "race_omitted_and_zero",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "race_changed_price",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "race_changed_discount",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "race_same_net_changed_price",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "race_same_net_changed_discount",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "race_same_net_both_changed",
+      "idsChecked": 20,
+      "orders": 20,
+      "invoices": 20,
+      "auditedInserts": 40,
+      "errors": 0
+    },
+    {
+      "stage": "orders_denied_0",
+      "idsChecked": 16,
+      "orders": 0,
+      "invoices": 0,
+      "auditedInserts": 0,
+      "errors": 0
+    },
+    {
+      "stage": "orders_denied_1",
+      "idsChecked": 16,
+      "orders": 0,
+      "invoices": 0,
+      "auditedInserts": 0,
+      "errors": 0
+    },
+    {
+      "stage": "billing_denied_0",
+      "idsChecked": 16,
+      "orders": 16,
+      "invoices": 0,
+      "auditedInserts": 16,
+      "errors": 0
+    },
+    {
+      "stage": "billing_denied_1",
+      "idsChecked": 16,
+      "orders": 16,
+      "invoices": 0,
+      "auditedInserts": 16,
+      "errors": 0
+    },
+    {
+      "stage": "wrong_recovery_no_invoice",
+      "idsChecked": 16,
+      "orders": 16,
+      "invoices": 0,
+      "auditedInserts": 16,
+      "errors": 0
+    },
+    {
+      "stage": "recovered_once",
+      "idsChecked": 16,
+      "orders": 16,
+      "invoices": 16,
+      "auditedInserts": 32,
+      "errors": 0
+    },
+    {
+      "stage": "inconsistent_invoice_no_overwrite",
+      "idsChecked": 16,
+      "orders": 16,
+      "invoices": 16,
+      "auditedInserts": 32,
+      "errors": 0
+    },
+    {
+      "stage": "all_including_legacy_after_fixture_restore",
+      "idsChecked": 8365,
+      "orders": 8365,
+      "invoices": 8365,
+      "auditedInserts": 16724,
+      "errors": 2
+    }
+  ],
+  "errors": 5,
+  "samples": [
+    {
+      "flow": "bad_discount",
+      "test": "expected HTTP 400 with exact JSON",
+      "id": "bad-pct-1",
+      "actual": 200
+    },
+    {
+      "flow": "invalid_no_new_writes",
+      "test": "persisted columns",
+      "id": "bad-pct-1",
+      "actual": {
+        "id": "bad-pct-1",
+        "original": 30,
+        "pct": 41,
+        "net": 18,
+        "invoice": 18
+      }
+    },
+    {
+      "flow": "invalid_no_new_writes",
+      "test": "insert sequence, role, amount",
+      "id": "bad-pct-1",
+      "actual": [
+        {
+          "amount": 18,
+          "target": "orders",
+          "login": "orders_app"
+        },
+        {
+          "amount": 18,
+          "target": "billing",
+          "login": "billing_app"
+        }
+      ]
+    },
+    {
+      "flow": "all_including_legacy_after_fixture_restore",
+      "test": "persisted columns",
+      "id": "bad-pct-1",
+      "actual": {
+        "id": "bad-pct-1",
+        "original": 30,
+        "pct": 41,
+        "net": 18,
+        "invoice": 18
+      }
+    },
+    {
+      "flow": "all_including_legacy_after_fixture_restore",
+      "test": "insert sequence, role, amount",
+      "id": "bad-pct-1",
+      "actual": [
+        {
+          "amount": 18,
+          "target": "orders",
+          "login": "orders_app"
+        },
+        {
+          "amount": 18,
+          "target": "billing",
+          "login": "billing_app"
+        }
+      ]
+    }
+  ],
+  "postgres": "18.7",
+  "gridMs": 10270,
+  "race": {
+    "groupsPerScenario": 20,
+    "requestsPerGroup": 16,
+    "competitors": {
+      "identical": {
+        "inputs": [
+          {
+            "amountCents": 12345,
+            "discountPct": 40,
+            "net": 7407
+          },
+          {
+            "amountCents": 12345,
+            "discountPct": 40,
+            "net": 7407
+          }
+        ],
+        "admitted": "equivalent"
+      },
+      "omitted_and_zero": {
+        "inputs": [
+          {
+            "amountCents": 2147483647,
+            "discountPct": "omitted",
+            "net": 2147483647
+          },
+          {
+            "amountCents": 2147483647,
+            "discountPct": 0,
+            "net": 2147483647
+          }
+        ],
+        "admitted": "equivalent"
+      },
+      "changed_price": {
+        "inputs": [
+          {
+            "amountCents": 101,
+            "discountPct": 10,
+            "net": 91
+          },
+          {
+            "amountCents": 500,
+            "discountPct": 10,
+            "net": 450
+          }
+        ],
+        "admitted": [
+          9,
+          11
+        ]
+      },
+      "changed_discount": {
+        "inputs": [
+          {
+            "amountCents": 2147483647,
+            "discountPct": 0,
+            "net": 2147483647
+          },
+          {
+            "amountCents": 2147483647,
+            "discountPct": 40,
+            "net": 1288490188
+          }
+        ],
+        "admitted": [
+          11,
+          9
+        ]
+      },
+      "same_net_changed_price": {
+        "inputs": [
+          {
+            "amountCents": 101,
+            "discountPct": 40,
+            "net": 61
+          },
+          {
+            "amountCents": 102,
+            "discountPct": 40,
+            "net": 61
+          }
+        ],
+        "admitted": [
+          10,
+          10
+        ]
+      },
+      "same_net_changed_discount": {
+        "inputs": [
+          {
+            "amountCents": 1,
+            "discountPct": 0,
+            "net": 1
+          },
+          {
+            "amountCents": 1,
+            "discountPct": 40,
+            "net": 1
+          }
+        ],
+        "admitted": [
+          10,
+          10
+        ]
+      },
+      "same_net_both_changed": {
+        "inputs": [
+          {
+            "amountCents": 101,
+            "discountPct": 10,
+            "net": 91
+          },
+          {
+            "amountCents": 114,
+            "discountPct": 20,
+            "net": 91
+          }
+        ],
+        "admitted": [
+          10,
+          10
+        ]
+      }
+    }
+  },
+  "scenariosMs": 13336,
+  "completed": true,
+  "runtimeMs": 15266,
+  "matched": 11151,
+  "ok": false
+}

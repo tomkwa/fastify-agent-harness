@@ -1,0 +1,130 @@
+[
+  {
+    "stage": "idea",
+    "verdict": "APPROVE",
+    "summary": "Cel i odbiorca są jasne. Zaufany system sprzedaży zleca rabat dla jednego zamówienia, a zgodność należności w HTTP, Orders i Billing po ponowieniu wyznacza sukces pilotażu.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "refine",
+    "verdict": "APPROVE",
+    "summary": "Wariant B pozwala odtworzyć cenę wyjściową i rabat. Wariant A gubi te dane, a C wymaga dodatkowego źródła reguł. Zakres wyznacza właściciela rabatu, zachowuje API Billing i wskazuje dwie decyzje do rozstrzygnięcia w specyfikacji.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "spec",
+    "verdict": "CHANGES",
+    "summary": "AC2 i AC3 pozostawiają różne możliwe wyniki dla tej samej kwoty i dla ponowienia po awarii Billing. Nie da się jednoznacznie ustalić oczekiwań testów.",
+    "findings": [
+      {
+        "id": "S1",
+        "severity": "blocker",
+        "where": "AC2",
+        "evidence": "Przy 101 centach i 50% należność wynosi 50,5 centa. Zaokrąglenie należności w górę daje 51, a zaokrąglenie rabatu w górę i odjęcie go daje 50. Przy 1 cencie i 50% druga metoda daje zero, które narusza CHECK (amount_cents > 0) w obu tabelach.",
+        "fix": "Zaokrąglać raz końcową należność do najbliższego centa z połówkami w górę. Dla 101 i 1 centa przy 50% wymagać odpowiednio 51 i 1 w HTTP i obu tabelach.",
+        "priority": "P1"
+      },
+      {
+        "id": "S2",
+        "severity": "blocker",
+        "where": "AC3",
+        "evidence": "Po zamówieniu za 1000 centów z rabatem 10% i awarii zapisu faktury zostaje zamówienie na 900 centów. Żądanie z tym samym ID na 900 centów bez rabatu przejdzie przy obecnym porównaniu samej kwoty końcowej w createOrders.ts i może wystawić fakturę dla zmienionego zlecenia. AC3 nie przesądza, czy oczekiwać 200, czy 409.",
+        "fix": "Dla danego ID porównywać utrwaloną w Orders parę ceny wyjściowej i procentu, traktując brak procentu jak zero. Zmiana któregokolwiek pola ma dawać 409 przed wywołaniem Billing. Po awarii zapisu faktury identyczne ponowienie ma uzupełnić wyłącznie brakującą fakturę i zwrócić 200.",
+        "priority": "P1"
+      },
+      {
+        "id": "S3",
+        "severity": "should",
+        "where": "AC3 — istniejące zamówienia",
+        "evidence": "Wiersz sprzed wdrożenia zawiera tylko ID i kwotę. Dla historycznych 900 centów ponowienie przez dotychczasowego klienta może wywołać błędny konflikt, jeśli brak zapisanej podstawy lub procentu będzie porównywany ze znormalizowanym wejściem.",
+        "fix": "Przyjąć dla wcześniejszych zamówień zapisaną kwotę jako wyjściową i rabat 0%. Wymagać 200 dla niezmienionego ponowienia oraz 409 dla innej pary dającej tę samą należność.",
+        "priority": "P2"
+      }
+    ],
+    "resolved": []
+  },
+  {
+    "stage": "spec",
+    "verdict": "APPROVE",
+    "summary": "AC2 rozstrzyga obie połówki centa. AC3 określa tożsamość ponowienia i interpretację historycznych zamówień. AC4 pozwala sprawdzić stan obu tabel po awarii, odrzucenie zmienionego zlecenia oraz uzupełnienie faktury po poprawnym ponowieniu.",
+    "findings": [],
+    "resolved": [
+      "S1",
+      "S2",
+      "S3"
+    ]
+  },
+  {
+    "stage": "plan",
+    "verdict": "CHANGES",
+    "summary": "T2 traci dane konieczne do wykrycia konfliktu, a T3 nie sprawdza ponowień z rabatem ani scenariusza awarii z AC4.",
+    "findings": [
+      {
+        "id": "P1",
+        "severity": "blocker",
+        "where": "T2 → AC3 i AC4",
+        "evidence": "orders.orders zawiera tylko id i amount_cents, a createOrders.ts porównuje wyłącznie amount_cents. Po awarii Billing dla 100 centów z rabatem 10% ponowienie z kwotą 90 i rabatem 0% zostanie uznane za zgodne i wystawi fakturę mimo wymaganego 409.",
+        "fix": "Zaplanować migrację Orders i jej włączenie w db/compose-init.sql. Zachować kwotę końcową, utrwalić cenę wyjściową i procent, uzupełnić stare rekordy zgodnie z AC3. Przekazywać te dane do zapisu Orders i sprawdzać konflikt przed Billing, zachowując istniejącą kontrolę zgodności wyniku.",
+        "priority": "P1"
+      },
+      {
+        "id": "P2",
+        "severity": "should",
+        "where": "T3 → AC3 i brak testu AC4",
+        "evidence": "Obecne testy w tools/db/http.test.mjs nie przesyłają rabatu. Test po awarii faktury ponawia tylko oryginał. Przejdą również wtedy, gdy podmienione zlecenie wystawi brakującą fakturę albo klient sprzed migracji otrzyma 409.",
+        "fix": "Przed implementacją dodać test HTTP z PostgreSQL dla sekwencji AC4 z kontrolą obu tabel po każdym kroku. Sprawdzić również awarię Orders, równoległe ponowienia z rabatem, pominięcie procentu wobec jawnego zera oraz ponowienie historycznego zamówienia.",
+        "priority": "P2"
+      },
+      {
+        "id": "P3",
+        "severity": "should",
+        "where": "T1 i T2 → AC1 i AC2",
+        "evidence": "Sprawdzenie samego 101 przy 50% nie wykryje zaokrąglania wszystkich ułamków w górę. Dla 101 przy 10% wynik powinien wynosić 91, a dla 101 przy 20% również zaokrąglenie w górę jest poprawne. Dopiero np. 101 przy 49% daje 51,51, a 102 przy 49% daje 52,02 i błędne 53 przy bezwarunkowym zaokrągleniu w górę. Brakuje też wymaganego przypadku 1 przy 50%.",
+        "fix": "Zaplanować testy 1 i 101 przy 50% oraz 102 przy 49% z oczekiwanymi wynikami 1, 51 i 52. Sprawdzić kształt odpowiedzi i obie tabele. Uwzględnić walidację procentu w domenie Orders dla wywołań pomijających Fastify.",
+        "priority": "P2"
+      }
+    ],
+    "resolved": []
+  },
+  {
+    "stage": "plan",
+    "verdict": "APPROVE",
+    "summary": "T1 sprawdza procent, zaokrągla należność i przekazuje wynik do Billing. T2 obejmuje migrację, starsze dane, porównanie obu wejść i kwoty końcowej oraz ponowienie po nieudanym zapisie faktury. Plan wymaga testów przed zmianą kodu.",
+    "findings": [],
+    "resolved": [
+      "P1",
+      "P2",
+      "P3"
+    ]
+  },
+  {
+    "stage": "cases",
+    "verdict": "APPROVE",
+    "summary": "Testy na wersji bazowej ujawniają brak walidacji domenowej i odrzucenie prawidłowych rabatów w HTTP. Próby kontrolne przechodzą. AC4 określa zarówno brak faktury po konflikcie, jak i jej pojedynczy zapis po zgodnym ponowieniu. Bez trzeciej decyzji produktowej.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "build",
+    "verdict": "APPROVE",
+    "summary": "Próby T1 i T2 przeszły. Po awarii fakturowania podmiana 100/10% na 90/0% daje 409 bez faktury. Powtórzenie oryginału tworzy jedną fakturę na 90 centów. Weryfikacja obejmuje testy jednostkowe, uprawnienia PostgreSQL, HTTP i dwie celowe usterki zapisów.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "review",
+    "verdict": "APPROVE",
+    "summary": "Orders waliduje procent, oblicza należność raz i przed wywołaniem Billing porównuje pierwotną kwotę, rabat i wynik. Migracja pod rolą orders_owner uzupełnia starsze rekordy bez zmiany uprawnień. Testy obejmują równoczesne ponowienia, kolizje po zaokrągleniu i obie awarie zapisu.",
+    "findings": [],
+    "resolved": []
+  },
+  {
+    "stage": "pr",
+    "verdict": "APPROVE",
+    "summary": "Szkic PR opisuje ryzyko ponowienia ze zmienioną parą danych, zakres wykonanych testów i wymaganą przerwę w zapisie. Wdrożenie wymaga kopii bazy oraz wymiany procesu API razem z migracją 002.",
+    "findings": [],
+    "resolved": []
+  }
+]

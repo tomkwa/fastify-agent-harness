@@ -1,0 +1,16 @@
+{
+  "verdict": "CHANGES",
+  "findings": [
+    {
+      "severity": "should",
+      "evidence": "apps/api/src/app.ts:22 i packages/orders/src/domain/validateOrder.ts:12–13 niezależnie ustalają limit 40%. Gdyby schemat dopuścił 41%, RangeError z Orders.place trafiłby do domyślnej obsługi HTTP 500 zamiast 400.",
+      "fix": "Udostępnić jedną stałą limitu przez @app/orders i użyć jej w schemacie Fastify, walidacji domenowej i komunikacie błędu."
+    },
+    {
+      "severity": "should",
+      "evidence": "W packages/orders/tests/placeOrder.test.ts i tools/db/http.test.mjs usunięto przypadki 0,5 → 1 i 50,5 → 51. Pozostałe 1,5 → 2 przechodzi również przy zaokrąglaniu do parzystej. Taka zmiana zaniżyłaby należność za 6 centów z rabatem 25% do 4 zamiast 5 centów.",
+      "fix": "Dodać [6, 25, 5] do obu tabel testowych."
+    }
+  ],
+  "summary": "Oba wejścia odrzucają rabaty powyżej 40% przed zapisem, także przy ponowieniu. Limit ma dwie definicje, a zmienione testy słabiej chronią zaokrąglanie połówek centa."
+}

@@ -1,0 +1,492 @@
+diff --git a/apps/api/src/app.ts b/apps/api/src/app.ts
+index 36f217db20c4e8ae23d882837ce9ef6f16f4cc2d..690166dff4b9131bdc75e395cf83e4db8a2335ce 100644
+--- a/apps/api/src/app.ts
++++ b/apps/api/src/app.ts
+@@ -19,6 +19,7 @@ const schema = {
+         not: { pattern: String.raw`[\u0000\uD800-\uDFFF]` },
+       },
+       amountCents: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
++      discountPct: { type: 'integer', minimum: 0, maximum: 50 },
+     },
+   },
+   response: {
+diff --git a/db/compose-init.sql b/db/compose-init.sql
+index ce8d7dd4fed513f58b08659fa7213cf7f46e9348..2f1ee14f24002b4671016bbc0c28d4280fde5079 100644
+--- a/db/compose-init.sql
++++ b/db/compose-init.sql
+@@ -6,3 +6,4 @@ ALTER ROLE orders_app PASSWORD :'orders_password';
+ ALTER ROLE billing_app PASSWORD :'billing_password';
+ \i /opt/starter-db/migrations/billing/001-invoices.sql
+ \i /opt/starter-db/migrations/orders/001-orders.sql
++\i /opt/starter-db/migrations/orders/002-order-discount.sql
+diff --git a/db/migrations/orders/002-order-discount.sql b/db/migrations/orders/002-order-discount.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..6eebd5d5abe0523bfba2235432494ef6e9c5d293
+--- /dev/null
++++ b/db/migrations/orders/002-order-discount.sql
+@@ -0,0 +1,12 @@
++BEGIN;
++SET LOCAL ROLE orders_owner;
++ALTER TABLE orders.orders
++    ADD COLUMN original_amount_cents integer CHECK (original_amount_cents > 0),
++    ADD COLUMN discount_pct smallint CHECK (discount_pct BETWEEN 0 AND 50);
++
++UPDATE orders.orders SET original_amount_cents = amount_cents, discount_pct = 0;
++
++ALTER TABLE orders.orders
++    ALTER COLUMN original_amount_cents SET NOT NULL,
++    ALTER COLUMN discount_pct SET NOT NULL;
++COMMIT;
+diff --git a/packages/orders/src/application/placeOrder.ts b/packages/orders/src/application/placeOrder.ts
+index 5d8bd54b386b415e65d579725b48e0bb712ff282..c4804c54ae877b4a76316c5d8c0f4edf97cb45be 100644
+--- a/packages/orders/src/application/placeOrder.ts
++++ b/packages/orders/src/application/placeOrder.ts
+@@ -1,17 +1,24 @@
+ import type { Billing } from '@app/billing';
+ import type { OrderInput, PlacedOrder } from '../contracts/Orders.js';
++import { discountedAmount } from '../domain/discountedAmount.js';
+ import { validateOrder } from '../domain/validateOrder.js';
+ 
+ export type BillingPort = Pick<Billing, 'issue'>;
+-export type SaveOrder = (order: OrderInput) => Promise<void>;
++export type SaveOrder = (order: {
++  readonly orderId: string;
++  readonly originalAmountCents: number;
++  readonly discountPct: number;
++  readonly amountCents: number;
++}) => Promise<void>;
+ 
+ export async function placeOrder(
+-  { orderId, amountCents }: OrderInput,
++  { orderId, amountCents: originalAmountCents, discountPct = 0 }: OrderInput,
+   save: SaveOrder,
+   billing: BillingPort,
+ ): Promise<PlacedOrder> {
+-  validateOrder(orderId, amountCents);
+-  await save({ orderId, amountCents });
++  validateOrder(orderId, originalAmountCents, discountPct);
++  const amountCents = discountedAmount(originalAmountCents, discountPct);
++  await save({ orderId, originalAmountCents, discountPct, amountCents });
+   // Each operation is idempotent. Repeat with the same id after a partial failure.
+   await billing.issue({ orderId, amountCents });
+   return { orderId, amountCents, status: 'invoiced' };
+diff --git a/packages/orders/src/contracts/Orders.ts b/packages/orders/src/contracts/Orders.ts
+index 85d2a828d69310f13806c5b8a2eb419edcedec8b..eeefd42f475f4409a23bcb47720cff93f313df36 100644
+--- a/packages/orders/src/contracts/Orders.ts
++++ b/packages/orders/src/contracts/Orders.ts
+@@ -1,9 +1,13 @@
+-export interface OrderInput {
++interface OrderAmount {
+   readonly orderId: string;
+   readonly amountCents: number;
+ }
+ 
+-export interface PlacedOrder extends OrderInput {
++export interface OrderInput extends OrderAmount {
++  readonly discountPct?: number;
++}
++
++export interface PlacedOrder extends OrderAmount {
+   readonly status: 'invoiced';
+ }
+ 
+diff --git a/packages/orders/src/domain/discountedAmount.ts b/packages/orders/src/domain/discountedAmount.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..aae53bfe618acd246251ab3b8eca051e707addda
+--- /dev/null
++++ b/packages/orders/src/domain/discountedAmount.ts
+@@ -0,0 +1,4 @@
++export function discountedAmount(originalAmountCents: number, discountPct: number): number {
++  // Even the maximum int4 price times 100 is a safe integer. Round the payable total once.
++  return Math.floor((originalAmountCents * (100 - discountPct) + 50) / 100);
++}
+diff --git a/packages/orders/src/domain/validateOrder.ts b/packages/orders/src/domain/validateOrder.ts
+index d164b8df4e27f38353a86c4e60185af95fff958d..01c487668fefa29a0908f14a1bdb8640333170a5 100644
+--- a/packages/orders/src/domain/validateOrder.ts
++++ b/packages/orders/src/domain/validateOrder.ts
+@@ -1,6 +1,6 @@
+ const MAX_POSTGRES_INTEGER = 2_147_483_647;
+ 
+-export function validateOrder(orderId: string, amountCents: number): void {
++export function validateOrder(orderId: string, amountCents: number, discountPct: number): void {
+   if (!orderId.trim()) {
+     throw new TypeError('Order id is required');
+   }
+@@ -8,4 +8,8 @@ export function validateOrder(orderId: string, amountCents: number): void {
+   if (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > MAX_POSTGRES_INTEGER) {
+     throw new RangeError('Order amount must be a positive int4 in cents');
+   }
++
++  if (!Number.isSafeInteger(discountPct) || discountPct < 0 || discountPct > 50) {
++    throw new RangeError('Order discount must be a whole percentage from 0 to 50');
++  }
+ }
+diff --git a/packages/orders/src/infrastructure/createOrders.ts b/packages/orders/src/infrastructure/createOrders.ts
+index 783cd147195c396e81eacecb04997a63d503b55e..4af321351a6584c113ff3ae35ebb8f4713f3e536 100644
+--- a/packages/orders/src/infrastructure/createOrders.ts
++++ b/packages/orders/src/infrastructure/createOrders.ts
+@@ -5,7 +5,7 @@ import type { BillingPort, SaveOrder } from '../application/placeOrder.js';
+ import type { Orders } from '../contracts/Orders.js';
+ 
+ interface OrdersDatabase {
+-  orders: { id: string; amount_cents: number };
++  orders: { id: string; original_amount_cents: number; discount_pct: number; amount_cents: number };
+ }
+ 
+ export function createOrders(
+@@ -18,10 +18,15 @@ export function createOrders(
+   const client = new Kysely<OrdersDatabase>({ dialect: new PostgresDialect({ pool }) });
+   const db = client.withSchema('orders');
+ 
+-  const save: SaveOrder = async ({ orderId, amountCents }) => {
++  const save: SaveOrder = async ({ orderId, originalAmountCents, discountPct, amountCents }) => {
+     const inserted = await db
+       .insertInto('orders')
+-      .values({ id: orderId, amount_cents: amountCents })
++      .values({
++        id: orderId,
++        original_amount_cents: originalAmountCents,
++        discount_pct: discountPct,
++        amount_cents: amountCents,
++      })
+       .onConflict((conflict) => conflict.column('id').doNothing())
+       .returning('id')
+       .executeTakeFirst();
+@@ -32,12 +37,16 @@ export function createOrders(
+ 
+     const existing = await db
+       .selectFrom('orders')
+-      .select('amount_cents')
++      .select(['original_amount_cents', 'discount_pct', 'amount_cents'])
+       .where('id', '=', orderId)
+       .executeTakeFirstOrThrow();
+ 
+-    if (existing.amount_cents !== amountCents) {
+-      throw Object.assign(new Error('Order id already used with a different amount'), {
++    if (
++      existing.original_amount_cents !== originalAmountCents ||
++      existing.discount_pct !== discountPct ||
++      existing.amount_cents !== amountCents
++    ) {
++      throw Object.assign(new Error('Order id already used with a different amount or discount'), {
+         code: 'ORDER_AMOUNT_CONFLICT',
+       });
+     }
+diff --git a/packages/orders/tests/placeOrder.test.ts b/packages/orders/tests/placeOrder.test.ts
+index 2a9e584d62216faf17525dc25a46331331bdb93e..6b0c63825bfde88379044c1c9043162261a65b06 100644
+--- a/packages/orders/tests/placeOrder.test.ts
++++ b/packages/orders/tests/placeOrder.test.ts
+@@ -5,15 +5,15 @@ import { validateOrder } from '../src/domain/validateOrder.js';
+ 
+ describe('order invariants', () => {
+   it.each([1, 2_147_483_647])('accepts %i cents', (amount) => {
+-    expect(() => validateOrder('o-1', amount)).not.toThrow();
++    expect(() => validateOrder('o-1', amount, 0)).not.toThrow();
+   });
+ 
+-  it.each([0, -1, 1.1, 2_147_483_648, Number.NaN])('rejects %s cents', (amount) => {
+-    expect(() => validateOrder('o-1', amount)).toThrow(/positive int4/);
++  it.each([0, -1, 1.1, 2_147_483_648, 2 ** 53, Number.NaN])('rejects %s cents', (amount) => {
++    expect(() => validateOrder('o-1', amount, 0)).toThrow(/positive int4/);
+   });
+ 
+   it('rejects a whitespace id', () => {
+-    expect(() => validateOrder('  ', 150)).toThrow(/Order id is required/);
++    expect(() => validateOrder('  ', 150, 0)).toThrow(/Order id is required/);
+   });
+ });
+ 
+@@ -25,12 +25,45 @@ describe('order coordination', () => {
+     const issue = vi.fn<BillingPort['issue']>().mockResolvedValue(undefined);
+     const order = await placeOrder(request, save, { issue });
+ 
+-    expect(save).toHaveBeenCalledExactlyOnceWith(request);
++    expect(save).toHaveBeenCalledExactlyOnceWith({ ...request, originalAmountCents: 150, discountPct: 0 });
+     expect(save).toHaveBeenCalledBefore(issue);
+     expect(issue).toHaveBeenCalledExactlyOnceWith(request);
+     expect(order).toEqual({ ...request, status: 'invoiced' });
+   });
+ 
++  it.each([
++    [1, 50, 1],
++    [101, 50, 51],
++    [102, 49, 52],
++    [100, 10, 90],
++    [51, 1, 50],
++    [49, 1, 49],
++    [2_147_483_647, 0, 2_147_483_647],
++    [2_147_483_647, 50, 1_073_741_824],
++  ])('charges %i cents at %i percent off as %i cents', async (originalAmountCents, discountPct, amountCents) => {
++    const save = vi.fn<SaveOrder>().mockResolvedValue(undefined);
++    const issue = vi.fn<BillingPort['issue']>().mockResolvedValue(undefined);
++    const input = { orderId: request.orderId, amountCents: originalAmountCents, discountPct };
++    const result = await placeOrder(input, save, { issue });
++    const total = { orderId: request.orderId, amountCents };
++    expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalAmountCents, discountPct });
++    expect(save).toHaveBeenCalledBefore(issue);
++    expect(issue).toHaveBeenCalledExactlyOnceWith(total);
++    expect(result).toEqual({ ...total, status: 'invoiced' });
++  });
++
++  it.each([-1, 0.1, 51, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])(
++    'rejects discount %s before either write without HTTP validation',
++    async (discountPct) => {
++      const save = vi.fn<SaveOrder>();
++      const issue = vi.fn<BillingPort['issue']>();
++      const input = { ...request, discountPct };
++      await expect(placeOrder(input, save, { issue })).rejects.toThrow(/discount/);
++      expect(save).not.toHaveBeenCalled();
++      expect(issue).not.toHaveBeenCalled();
++    },
++  );
++
+   it('never sends an invalid amount to storage or billing', async () => {
+     const save = vi.fn<SaveOrder>();
+     const issue = vi.fn<BillingPort['issue']>();
+diff --git a/tools/db/cluster.mjs b/tools/db/cluster.mjs
+index af888680165f0b65eec79bdf842141c0cbfb5448..d55d6f85f5a7ee2c24edff022386f946dbfc34a6 100644
+--- a/tools/db/cluster.mjs
++++ b/tools/db/cluster.mjs
+@@ -25,7 +25,7 @@ async function availablePort() {
+ const execute = promisify(execFile);
+ const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
+ 
+-async function provision(admin, port) {
++async function provision(admin, port, beforeMigration) {
+   await admin.query(await sql('00-roles.sql'));
+   const urls = {};
+   // Only these two built-in dev roles may be provisioned here.
+@@ -37,6 +37,7 @@ async function provision(admin, port) {
+     const path = `migrations/${name}/`;
+     const files = await readdir(new URL('db/' + path, root));
+     for (const file of files.filter((f) => f.endsWith('.sql')).sort()) {
++      await beforeMigration?.(admin, path + file);
+       await admin.query(await sql(path + file));
+     }
+   }
+@@ -57,7 +58,7 @@ export async function demo(urls) {
+   return JSON.parse(stdout);
+ }
+ 
+-export async function temporaryDatabase(run, { releaseAdmin = false } = {}) {
++export async function temporaryDatabase(run, { releaseAdmin = false, beforeMigration } = {}) {
+   const port = await availablePort();
+   const password = secret();
+   const databaseDir = await mkdtemp(join(tmpdir(), 'monolith-pg-'));
+@@ -79,7 +80,7 @@ export async function temporaryDatabase(run, { releaseAdmin = false } = {}) {
+     await pg.initialise();
+     await pg.start();
+     await admin.connect();
+-    const urls = await provision(admin, port);
++    const urls = await provision(admin, port, beforeMigration);
+     if (releaseAdmin) {
+       await admin.end();
+       released = true;
+diff --git a/tools/db/http-negative.test.mjs b/tools/db/http-negative.test.mjs
+index a6437b7cd557a004eba9c385579ee897a9cbc367..8275fd5f5d52332d6f8d8d4cc8929cb00fc1e499 100644
+--- a/tools/db/http-negative.test.mjs
++++ b/tools/db/http-negative.test.mjs
+@@ -16,7 +16,7 @@ if (variant) {
+         return loaded;
+       }
+       const code = loaded.source.toString();
+-      const save = 'await save({ orderId, amountCents });';
++      const save = 'await save({ orderId, originalAmountCents, discountPct, amountCents });';
+       const bill = 'await billing.issue({ orderId, amountCents });';
+       assert.ok(code.includes(save) && code.includes(bill), 'Update the HTTP mutation fixture.');
+       const withoutInvoice = code.replace(bill, '');
+diff --git a/tools/db/http.test.mjs b/tools/db/http.test.mjs
+index dc4cc404c401361b7679e3d9661860bc3a1ecdb0..e8590e6bc4b3b4d8e6686d293682e7cf92ecb285 100644
+--- a/tools/db/http.test.mjs
++++ b/tools/db/http.test.mjs
+@@ -38,16 +38,32 @@ async function readOwn(url, sql, id) {
+   }
+ }
+ 
+-async function persisted(urls, { orderId, amountCents }, invoiced = true) {
+-  const expected = [{ amount_cents: amountCents }];
+-  const order = await readOwn(urls.orders, 'SELECT amount_cents FROM orders.orders WHERE id = $1', orderId);
++const legacy = { orderId: 'legacy', amountCents: 35 };
++
++async function seedLegacyOrder(admin, migration) {
++  if (migration === 'migrations/orders/002-order-discount.sql') {
++    const values = [legacy.orderId, legacy.amountCents];
++    await admin.query('INSERT INTO orders.orders (id, amount_cents) VALUES ($1, $2)', values);
++    await admin.query('INSERT INTO billing.invoices (order_id, amount_cents) VALUES ($1, $2)', values);
++  }
++}
++
++async function persisted(urls, expected, invoiced = true) {
++  const { orderId, amountCents, originalAmountCents = amountCents, discountPct = 0 } = expected;
++  const order = await readOwn(
++    urls.orders,
++    'SELECT amount_cents, original_amount_cents, discount_pct FROM orders.orders WHERE id = $1',
++    orderId,
++  );
+   const invoice = await readOwn(
+     urls.billing,
+     'SELECT amount_cents FROM billing.invoices WHERE order_id = $1',
+     orderId,
+   );
+-  assert.deepEqual(order, expected);
+-  assert.deepEqual(invoice, invoiced ? expected : []);
++  assert.deepEqual(order, [
++    { amount_cents: amountCents, original_amount_cents: originalAmountCents, discount_pct: discountPct },
++  ]);
++  assert.deepEqual(invoice, invoiced ? [{ amount_cents: amountCents }] : []);
+ }
+ 
+ async function writes(admin, { orderId, amountCents }, invoiced = true) {
+@@ -85,7 +101,12 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t)
+         assert.match(response.headers.get('content-type'), /^application\/json/);
+         assert.deepEqual(await response.json(), expected);
+       };
+-      const submit = (data) => post(data, 200, { ...data, status: 'invoiced' });
++      const submit = (data, amountCents = data.amountCents) =>
++        post(data, 200, { orderId: data.orderId, amountCents, status: 'invoiced' });
++      const checkWrites = async (expected, invoiced = true) => {
++        await persisted(urls, expected, invoiced);
++        await writes(admin, expected, invoiced);
++      };
+       const sample = { orderId: 'http-001', amountCents: 12_990 };
+ 
+       await t.test('rejects malformed or coerced input before either write', async () => {
+@@ -102,6 +123,10 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t)
+             ...sample,
+             amountCents,
+           })),
++          ...['0', '10', true, false, null, [], {}, -1, 0.5, 51, 2 ** 53].map((discountPct) => ({
++            ...sample,
++            discountPct,
++          })),
+         ];
+         for (const data of invalid) {
+           await post(data, 400, { error: 'INVALID_ORDER' });
+@@ -111,6 +136,81 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t)
+         assert.equal((await admin.query('SELECT count(*)::int AS n FROM probe.writes')).rows[0].n, 0);
+       });
+ 
++      await t.test('backfills legacy orders and accepts a replay at zero discount', async () => {
++        await persisted(urls, legacy);
++        await submit(legacy);
++        await persisted(urls, legacy);
++        await submit({ ...legacy, discountPct: 0 });
++        await persisted(urls, legacy);
++        await post({ ...legacy, discountPct: 1 }, 409, { error: 'ORDER_CONFLICT' });
++        await persisted(urls, legacy);
++        assert.deepEqual((await admin.query('SELECT id FROM probe.writes')).rows, []);
++      });
++
++      for (const [amountCents, discountPct, due] of [
++        [101, 50, 51],
++        [1, 50, 1],
++        [102, 49, 52],
++        [2_147_483_647, 50, 1_073_741_824],
++      ]) {
++        await t.test(`invoices ${amountCents} cents at ${discountPct}% off for ${due}`, async () => {
++          const orderId = 'round-' + amountCents;
++          await submit({ orderId, amountCents, discountPct }, due);
++          const expected = { orderId, amountCents: due, originalAmountCents: amountCents, discountPct };
++          await checkWrites(expected);
++        });
++      }
++
++      await t.test('treats omitted and zero discounts as the same request', async () => {
++        const input = { orderId: 'zero', amountCents: 90 };
++        await submit(input);
++        await submit({ ...input, discountPct: 0 });
++        await checkWrites(input);
++      });
++
++      await t.test('rejects different inputs even when they round to the same total', async () => {
++        const input = { orderId: 'round-race', amountCents: 101, discountPct: 50 };
++        const expected = { ...input, originalAmountCents: 101, amountCents: 51 };
++        await Promise.all([submit(input, 51), submit(input, 51)]);
++        await checkWrites(expected);
++        await post({ ...input, amountCents: 102 }, 409, { error: 'ORDER_CONFLICT' });
++        await checkWrites(expected);
++        const small = { orderId: 'round-discount', amountCents: 1, discountPct: 50 };
++        await submit(small);
++        await checkWrites(small);
++        await post({ ...small, discountPct: 49 }, 409, { error: 'ORDER_CONFLICT' });
++        await checkWrites(small);
++      });
++
++      await t.test('discount retries require the original inputs after a failed invoice', async () => {
++        const input = { orderId: 'discount-retry', amountCents: 100, discountPct: 10 };
++        const expected = { ...input, originalAmountCents: 100, amountCents: 90 };
++        await admin.query('REVOKE INSERT ON orders.orders FROM orders_app');
++        try {
++          await post(input, 500, { error: 'INTERNAL_ERROR' });
++          const id = input.orderId;
++          assert.deepEqual(await readOwn(urls.orders, 'SELECT id FROM orders.orders WHERE id = $1', id), []);
++          assert.deepEqual(
++            await readOwn(urls.billing, 'SELECT order_id FROM billing.invoices WHERE order_id = $1', id),
++            [],
++          );
++          assert.deepEqual((await admin.query('SELECT id FROM probe.writes WHERE id = $1', [id])).rows, []);
++        } finally {
++          await admin.query('GRANT INSERT ON orders.orders TO orders_app');
++        }
++        await admin.query('REVOKE INSERT ON billing.invoices FROM billing_app');
++        try {
++          await post(input, 500, { error: 'INTERNAL_ERROR' });
++          await checkWrites(expected, false);
++        } finally {
++          await admin.query('GRANT INSERT ON billing.invoices TO billing_app');
++        }
++        await post({ ...input, amountCents: 90, discountPct: 0 }, 409, { error: 'ORDER_CONFLICT' });
++        await checkWrites(expected, false);
++        await submit(input, 90);
++        await checkWrites(expected);
++      });
++
+       await t.test('inserts the order before its invoice under separate logins', async (s) => {
+         await submit(sample);
+         const events = await writes(admin, sample);
+@@ -189,5 +289,5 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t)
+     } finally {
+       await api.close();
+     }
+-  });
++  }, { beforeMigration: seedLegacyOrder });
+ });
+diff --git a/tools/db/test.mjs b/tools/db/test.mjs
+index 9411c117e48cb95e7a8dc25b0a57bbd1daf22565..5919e7a3f56ef9e60b3ff119c4225b5b4eb63053 100644
+--- a/tools/db/test.mjs
++++ b/tools/db/test.mjs
+@@ -36,7 +36,8 @@ async function probe(admin, url, name, peer) {
+     await reject(`SELECT * FROM ${tables[peer]}`, 'foreign SELECT');
+     await reject('SELECT * FROM orders.orders o JOIN billing.invoices i ON o.id = i.order_id', 'cross JOIN');
+     await reject(`UPDATE ${tables[peer]} SET amount_cents = 1`, 'foreign UPDATE');
+-    await reject(`INSERT INTO ${tables[peer]} VALUES ('other-id', 1)`, 'foreign INSERT');
++    const foreignValues = peer === 'orders' ? "('other-id', 1, 1, 0)" : "('other-id', 1)";
++    await reject(`INSERT INTO ${tables[peer]} VALUES ${foreignValues}`, 'foreign INSERT');
+     await reject(`DELETE FROM ${tables[peer]}`, 'foreign DELETE');
+     await reject(`UPDATE ${tables[name]} SET amount_cents = 1`, 'immutable ledger UPDATE');
+     await reject(`DELETE FROM ${tables[name]}`, 'immutable ledger DELETE');
+diff --git a/tools/flow/flow.test.mjs b/tools/flow/flow.test.mjs
+index fbe6b48e71d4c1347df3fcaa3e89c7572ffeeb96..d06543b3f18d6ef18508183ca47bee60baad530e 100644
+--- a/tools/flow/flow.test.mjs
++++ b/tools/flow/flow.test.mjs
+@@ -15,6 +15,7 @@ void test('fresh checker ties both contracts to instantiated factories and follo
+     ['Orders.place', 'POST /orders'],
+     ['placeOrder', 'Orders.place'],
+     ['validateOrder', 'placeOrder'],
++    ['discountedAmount', 'placeOrder'],
+     ['save', 'placeOrder'],
+     ['INSERT orders.orders', 'save'],
+     ['SELECT orders.orders', 'save'],
+diff --git a/tools/harness/boundaries.test.mjs b/tools/harness/boundaries.test.mjs
+index a9c37f5253ebd9c648f5cc0001fecb732706062c..9b8451bbb344d608df30fba1b87388575a8a9fe2 100644
+--- a/tools/harness/boundaries.test.mjs
++++ b/tools/harness/boundaries.test.mjs
+@@ -380,7 +380,7 @@ void test('weak green tests must fail the mutation threshold', () => {
+       [
+         "import {it, expect} from 'vitest';",
+         "import {validateOrder} from '../src/domain/validateOrder.js';",
+-        "it('only checks one valid case', () => { expect(() => validateOrder('id', 42)).not.toThrow(); });",
++        "it('only checks one valid case', () => { expect(() => validateOrder('id', 42, 0)).not.toThrow(); });",
+       ].join('\n'),
+     );
+     run('test');

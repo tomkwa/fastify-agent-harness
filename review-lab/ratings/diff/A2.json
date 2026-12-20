@@ -1,0 +1,1 @@
+{"verdict":"APPROVE","findings":[],"summary":"Fastify i Orders.place odrzucają rabaty powyżej 40% przed zapisem i fakturowaniem. Testy obejmują granicę 40/41%, odpowiedź HTTP 400 przy ponowieniu oraz zachowanie historycznych zamówień z fakturą i bez niej. Nie stwierdzono regresji."}

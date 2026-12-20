@@ -1,0 +1,31 @@
+[Archiwum] Historyczny przebieg pilotażowy. Demo nie powtarza tego polecenia.
+
+Graph: graphify-out/graph.json (68 nodes) | Traversal: BFS depth=6 | Start (given): ['POST /orders'] | 14 nodes found
+
+NODE POST /orders [src=apps/api/src/app.ts loc=L78 community=]
+NODE TS Orders.place [src=packages/orders/src/infrastructure/createOrders.ts loc=L56 community=]
+NODE TS placeOrder [src=packages/orders/src/application/placeOrder.ts loc=L14 community=]
+NODE TS save [src=packages/orders/src/infrastructure/createOrders.ts loc=L21 community=]
+NODE TS Billing.issue [src=packages/billing/src/infrastructure/createBilling.ts loc=L37 community=]
+NODE TS validateOrder [src=packages/orders/src/domain/validateOrder.ts loc=L3 community=]
+NODE TS discountedAmount [src=packages/orders/src/domain/discountedAmount.ts loc=L1 community=]
+NODE TS issueInvoice [src=packages/billing/src/application/issueInvoice.ts loc=L6 community=]
+NODE INSERT orders.orders [src=packages/orders/src/infrastructure/createOrders.ts loc=L23 community=]
+NODE SELECT orders.orders [src=packages/orders/src/infrastructure/createOrders.ts loc=L39 community=]
+NODE TS record [src=packages/billing/src/infrastructure/createBilling.ts loc=L17 community=]
+NODE TS validateInvoice [src=packages/billing/src/domain/validateInvoice.ts loc=L3 community=]
+NODE INSERT billing.invoices [src=packages/billing/src/infrastructure/createBilling.ts loc=L19 community=]
+NODE SELECT billing.invoices [src=packages/billing/src/infrastructure/createBilling.ts loc=L29 community=]
+EDGE POST /orders --flow_step [INFERRED]--> TS Orders.place at=apps/api/src/app.ts:L79
+EDGE TS Orders.place --flow_step [INFERRED]--> TS placeOrder at=packages/orders/src/infrastructure/createOrders.ts:L56
+EDGE TS placeOrder --flow_step [INFERRED]--> TS validateOrder at=packages/orders/src/application/placeOrder.ts:L19
+EDGE TS placeOrder --flow_step [INFERRED]--> TS discountedAmount at=packages/orders/src/application/placeOrder.ts:L20
+EDGE TS placeOrder --flow_step [INFERRED]--> TS save at=packages/orders/src/application/placeOrder.ts:L21
+EDGE TS placeOrder --flow_step [INFERRED]--> TS Billing.issue at=packages/orders/src/application/placeOrder.ts:L23
+EDGE TS save --flow_step [INFERRED]--> INSERT orders.orders at=packages/orders/src/infrastructure/createOrders.ts:L23
+EDGE TS save --flow_step [INFERRED]--> SELECT orders.orders at=packages/orders/src/infrastructure/createOrders.ts:L39
+EDGE TS Billing.issue --flow_step [INFERRED]--> TS issueInvoice at=packages/billing/src/infrastructure/createBilling.ts:L37
+EDGE TS issueInvoice --flow_step [INFERRED]--> TS validateInvoice at=packages/billing/src/application/issueInvoice.ts:L10
+EDGE TS issueInvoice --flow_step [INFERRED]--> TS record at=packages/billing/src/application/issueInvoice.ts:L11
+EDGE TS record --flow_step [INFERRED]--> INSERT billing.invoices at=packages/billing/src/infrastructure/createBilling.ts:L19
+EDGE TS record --flow_step [INFERRED]--> SELECT billing.invoices at=packages/billing/src/infrastructure/createBilling.ts:L29

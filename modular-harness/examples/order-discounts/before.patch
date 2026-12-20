@@ -1,0 +1,1339 @@
+diff --git a/apps/api/src/app.ts b/apps/api/src/app.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..36f217db20c4e8ae23d882837ce9ef6f16f4cc2d
+--- /dev/null
++++ b/apps/api/src/app.ts
+@@ -0,0 +1,83 @@
++import { createBilling } from '@app/billing';
++import { createOrders } from '@app/orders';
++import type { Orders } from '@app/orders';
++import { fastify } from 'fastify';
++import type { FastifyInstance } from 'fastify';
++
++type OrderBody = Parameters<Orders['place']>[0];
++
++const schema = {
++  body: {
++    type: 'object',
++    required: ['orderId', 'amountCents'],
++    additionalProperties: false,
++    properties: {
++      orderId: {
++        type: 'string',
++        maxLength: 128,
++        pattern: String.raw`\S`,
++        not: { pattern: String.raw`[\u0000\uD800-\uDFFF]` },
++      },
++      amountCents: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
++    },
++  },
++  response: {
++    200: {
++      type: 'object',
++      required: ['orderId', 'amountCents', 'status'],
++      additionalProperties: false,
++      properties: {
++        orderId: { type: 'string' },
++        amountCents: { type: 'integer' },
++        status: { type: 'string', const: 'invoiced' },
++      },
++    },
++  },
++};
++
++export function buildApi(urls: { orders: string; billing: string }): FastifyInstance {
++  const api = fastify({
++    bodyLimit: 16 * 1024,
++    ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },
++  });
++  api.removeContentTypeParser('text/plain');
++
++  // The driver discards a disconnected idle client. Report without logging the pg error or its connection.
++  const disconnected = () => {
++    if (api.server.listening) {
++      process.stderr.write('Idle PostgreSQL connection lost.\n');
++    }
++  };
++  const billing = createBilling(urls.billing, disconnected);
++  const orders = createOrders(urls.orders, billing, disconnected);
++  api.addHook('onClose', async () => {
++    await Promise.all([orders.close(), billing.close()]);
++  });
++
++  api.setErrorHandler((error, _request, reply) => {
++    const code = error instanceof Error && 'code' in error ? error.code : undefined;
++    switch (code) {
++      case 'FST_ERR_VALIDATION':
++      case 'FST_ERR_CTP_INVALID_CONTENT_LENGTH':
++      case 'FST_ERR_CTP_EMPTY_JSON_BODY':
++      case 'FST_ERR_CTP_INVALID_JSON_BODY':
++        return reply.code(400).send({ error: 'INVALID_ORDER' });
++      case 'ORDER_AMOUNT_CONFLICT':
++      case 'INVOICE_AMOUNT_CONFLICT':
++        return reply.code(409).send({ error: 'ORDER_CONFLICT' });
++      case 'FST_ERR_CTP_BODY_TOO_LARGE':
++        return reply.code(413).send({ error: 'PAYLOAD_TOO_LARGE' });
++      case 'FST_ERR_CTP_INVALID_MEDIA_TYPE':
++        return reply.code(415).send({ error: 'UNSUPPORTED_MEDIA_TYPE' });
++      default:
++        return reply.code(500).send({ error: 'INTERNAL_ERROR' });
++    }
++  });
++
++  api.post<{ Body: OrderBody }>('/orders', { schema }, async (request, reply) => {
++    const result = await orders.place(request.body);
++    return reply.code(200).send(result);
++  });
++
++  return api;
++}
+diff --git a/db/compose-init.sql b/db/compose-init.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce8d7dd4fed513f58b08659fa7213cf7f46e9348
+--- /dev/null
++++ b/db/compose-init.sql
+@@ -0,0 +1,8 @@
++\set ON_ERROR_STOP on
++\i /opt/starter-db/00-roles.sql
++\getenv orders_password ORDERS_PASSWORD
++\getenv billing_password BILLING_PASSWORD
++ALTER ROLE orders_app PASSWORD :'orders_password';
++ALTER ROLE billing_app PASSWORD :'billing_password';
++\i /opt/starter-db/migrations/billing/001-invoices.sql
++\i /opt/starter-db/migrations/orders/001-orders.sql
+diff --git a/packages/orders/src/application/placeOrder.ts b/packages/orders/src/application/placeOrder.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d8bd54b386b415e65d579725b48e0bb712ff282
+--- /dev/null
++++ b/packages/orders/src/application/placeOrder.ts
+@@ -0,0 +1,18 @@
++import type { Billing } from '@app/billing';
++import type { OrderInput, PlacedOrder } from '../contracts/Orders.js';
++import { validateOrder } from '../domain/validateOrder.js';
++
++export type BillingPort = Pick<Billing, 'issue'>;
++export type SaveOrder = (order: OrderInput) => Promise<void>;
++
++export async function placeOrder(
++  { orderId, amountCents }: OrderInput,
++  save: SaveOrder,
++  billing: BillingPort,
++): Promise<PlacedOrder> {
++  validateOrder(orderId, amountCents);
++  await save({ orderId, amountCents });
++  // Each operation is idempotent. Repeat with the same id after a partial failure.
++  await billing.issue({ orderId, amountCents });
++  return { orderId, amountCents, status: 'invoiced' };
++}
+diff --git a/packages/orders/src/contracts/Orders.ts b/packages/orders/src/contracts/Orders.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..85d2a828d69310f13806c5b8a2eb419edcedec8b
+--- /dev/null
++++ b/packages/orders/src/contracts/Orders.ts
+@@ -0,0 +1,13 @@
++export interface OrderInput {
++  readonly orderId: string;
++  readonly amountCents: number;
++}
++
++export interface PlacedOrder extends OrderInput {
++  readonly status: 'invoiced';
++}
++
++export interface Orders {
++  place(input: OrderInput): Promise<PlacedOrder>;
++  close(): Promise<void>;
++}
+diff --git a/packages/orders/src/domain/validateOrder.ts b/packages/orders/src/domain/validateOrder.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d164b8df4e27f38353a86c4e60185af95fff958d
+--- /dev/null
++++ b/packages/orders/src/domain/validateOrder.ts
+@@ -0,0 +1,11 @@
++const MAX_POSTGRES_INTEGER = 2_147_483_647;
++
++export function validateOrder(orderId: string, amountCents: number): void {
++  if (!orderId.trim()) {
++    throw new TypeError('Order id is required');
++  }
++
++  if (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > MAX_POSTGRES_INTEGER) {
++    throw new RangeError('Order amount must be a positive int4 in cents');
++  }
++}
+diff --git a/packages/orders/src/infrastructure/createOrders.ts b/packages/orders/src/infrastructure/createOrders.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..783cd147195c396e81eacecb04997a63d503b55e
+--- /dev/null
++++ b/packages/orders/src/infrastructure/createOrders.ts
+@@ -0,0 +1,50 @@
++import { Kysely, PostgresDialect } from 'kysely';
++import pg from 'pg';
++import { placeOrder } from '../application/placeOrder.js';
++import type { BillingPort, SaveOrder } from '../application/placeOrder.js';
++import type { Orders } from '../contracts/Orders.js';
++
++interface OrdersDatabase {
++  orders: { id: string; amount_cents: number };
++}
++
++export function createOrders(
++  connectionString: string,
++  billing: BillingPort,
++  onIdleError: () => void,
++): Orders {
++  const pool = new pg.Pool({ connectionString, max: 3 });
++  pool.on('error', onIdleError);
++  const client = new Kysely<OrdersDatabase>({ dialect: new PostgresDialect({ pool }) });
++  const db = client.withSchema('orders');
++
++  const save: SaveOrder = async ({ orderId, amountCents }) => {
++    const inserted = await db
++      .insertInto('orders')
++      .values({ id: orderId, amount_cents: amountCents })
++      .onConflict((conflict) => conflict.column('id').doNothing())
++      .returning('id')
++      .executeTakeFirst();
++
++    if (inserted) {
++      return;
++    }
++
++    const existing = await db
++      .selectFrom('orders')
++      .select('amount_cents')
++      .where('id', '=', orderId)
++      .executeTakeFirstOrThrow();
++
++    if (existing.amount_cents !== amountCents) {
++      throw Object.assign(new Error('Order id already used with a different amount'), {
++        code: 'ORDER_AMOUNT_CONFLICT',
++      });
++    }
++  };
++
++  return {
++    place: (input) => placeOrder(input, save, billing),
++    close: () => client.destroy(),
++  };
++}
+diff --git a/packages/orders/tests/placeOrder.test.ts b/packages/orders/tests/placeOrder.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..2a9e584d62216faf17525dc25a46331331bdb93e
+--- /dev/null
++++ b/packages/orders/tests/placeOrder.test.ts
+@@ -0,0 +1,63 @@
++import { describe, expect, it, vi } from 'vitest';
++import { placeOrder } from '../src/application/placeOrder.js';
++import type { BillingPort, SaveOrder } from '../src/application/placeOrder.js';
++import { validateOrder } from '../src/domain/validateOrder.js';
++
++describe('order invariants', () => {
++  it.each([1, 2_147_483_647])('accepts %i cents', (amount) => {
++    expect(() => validateOrder('o-1', amount)).not.toThrow();
++  });
++
++  it.each([0, -1, 1.1, 2_147_483_648, Number.NaN])('rejects %s cents', (amount) => {
++    expect(() => validateOrder('o-1', amount)).toThrow(/positive int4/);
++  });
++
++  it('rejects a whitespace id', () => {
++    expect(() => validateOrder('  ', 150)).toThrow(/Order id is required/);
++  });
++});
++
++describe('order coordination', () => {
++  const request = { orderId: 'o-1', amountCents: 150 };
++
++  it('writes before billing, then acknowledges the invoice', async () => {
++    const save = vi.fn<SaveOrder>().mockResolvedValue(undefined);
++    const issue = vi.fn<BillingPort['issue']>().mockResolvedValue(undefined);
++    const order = await placeOrder(request, save, { issue });
++
++    expect(save).toHaveBeenCalledExactlyOnceWith(request);
++    expect(save).toHaveBeenCalledBefore(issue);
++    expect(issue).toHaveBeenCalledExactlyOnceWith(request);
++    expect(order).toEqual({ ...request, status: 'invoiced' });
++  });
++
++  it('never sends an invalid amount to storage or billing', async () => {
++    const save = vi.fn<SaveOrder>();
++    const issue = vi.fn<BillingPort['issue']>();
++
++    await expect(placeOrder({ ...request, amountCents: 0 }, save, { issue })).rejects.toThrow(RangeError);
++    expect(save).not.toHaveBeenCalled();
++    expect(issue).not.toHaveBeenCalled();
++  });
++
++  it('does not invoice a failed save', async () => {
++    const save = vi.fn<SaveOrder>().mockRejectedValue(new Error('order conflict'));
++    const issue = vi.fn<BillingPort['issue']>();
++
++    await expect(placeOrder(request, save, { issue })).rejects.toThrow('order conflict');
++    expect(issue).not.toHaveBeenCalled();
++  });
++
++  it('propagates billing failures and retries with the original id', async () => {
++    const save = vi.fn<SaveOrder>().mockResolvedValue(undefined);
++    const issue = vi
++      .fn<BillingPort['issue']>()
++      .mockRejectedValueOnce(new Error('billing unavailable'))
++      .mockResolvedValueOnce(undefined);
++
++    await expect(placeOrder(request, save, { issue })).rejects.toThrow('billing unavailable');
++    await expect(placeOrder(request, save, { issue })).resolves.toMatchObject({ status: 'invoiced' });
++    expect(issue).toHaveBeenNthCalledWith(1, request);
++    expect(issue).toHaveBeenNthCalledWith(2, request);
++  });
++});
+diff --git a/tools/db/cluster.mjs b/tools/db/cluster.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..af888680165f0b65eec79bdf842141c0cbfb5448
+--- /dev/null
++++ b/tools/db/cluster.mjs
+@@ -0,0 +1,97 @@
++import { randomBytes } from 'node:crypto';
++import { execFile } from 'node:child_process';
++import { promisify } from 'node:util';
++import { once } from 'node:events';
++import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
++import { createServer } from 'node:net';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import EmbeddedPostgres from 'embedded-postgres';
++import { Client } from 'pg';
++
++const root = new URL('../../', import.meta.url);
++const host = '127.0.0.1';
++const secret = () => randomBytes(24).toString('hex');
++
++async function availablePort() {
++  const server = createServer().listen(0, host);
++  await once(server, 'listening');
++  const port = server.address().port;
++  server.close();
++  await once(server, 'close');
++  return port;
++}
++
++const execute = promisify(execFile);
++const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
++
++async function provision(admin, port) {
++  await admin.query(await sql('00-roles.sql'));
++  const urls = {};
++  // Only these two built-in dev roles may be provisioned here.
++  for (const name of ['billing', 'orders']) {
++    const password = secret();
++    // Generated hex and fixed identifiers only. No user-supplied SQL.
++    await admin.query(`ALTER ROLE ${name}_app PASSWORD '${password}'`);
++    urls[name] = `postgresql://${name}_app:${password}@${host}:${port}/postgres`;
++    const path = `migrations/${name}/`;
++    const files = await readdir(new URL('db/' + path, root));
++    for (const file of files.filter((f) => f.endsWith('.sql')).sort()) {
++      await admin.query(await sql(path + file));
++    }
++  }
++  return urls;
++}
++
++export async function demo(urls) {
++  // Child has no admin credentials. Ignore any preconfigured app URLs.
++  const { stdout } = await execute(process.execPath, ['apps/api/dist/demo.js'], {
++    cwd: root,
++    encoding: 'utf8',
++    timeout: 15_000,
++    env: {
++      ORDERS_DATABASE_URL: urls.orders,
++      BILLING_DATABASE_URL: urls.billing,
++    },
++  });
++  return JSON.parse(stdout);
++}
++
++export async function temporaryDatabase(run, { releaseAdmin = false } = {}) {
++  const port = await availablePort();
++  const password = secret();
++  const databaseDir = await mkdtemp(join(tmpdir(), 'monolith-pg-'));
++  const pg = new EmbeddedPostgres({
++    databaseDir,
++    persistent: false,
++    port,
++    user: 'postgres',
++    password,
++    authMethod: 'scram-sha-256',
++    autoRehydrateSymlinks: true,
++    postgresFlags: ['-h', host, '-c', 'unix_socket_directories='],
++    initdbFlags: ['--encoding=UTF8'],
++    onLog: () => {},
++  });
++  const admin = new Client({ host, port, user: 'postgres', database: 'postgres', password });
++  let released = false;
++  try {
++    await pg.initialise();
++    await pg.start();
++    await admin.connect();
++    const urls = await provision(admin, port);
++    if (releaseAdmin) {
++      await admin.end();
++      released = true;
++      await run({ urls });
++    } else {
++      await run({ admin, urls });
++    }
++  } finally {
++    if (!released) {
++      await admin.end();
++    }
++    await pg.stop();
++    await rm(databaseDir, { recursive: true, force: true });
++  }
++}
+diff --git a/tools/db/http-negative.test.mjs b/tools/db/http-negative.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a6437b7cd557a004eba9c385579ee897a9cbc367
+--- /dev/null
++++ b/tools/db/http-negative.test.mjs
+@@ -0,0 +1,69 @@
++import assert from 'node:assert/strict';
++import { registerHooks } from 'node:module';
++import { test } from 'node:test';
++import { spawnSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++
++// Preload this file with a query only inside a fresh child process.
++// Replace exactly the two compiled calls in memory and leave dist intact.
++const variant = new URL(import.meta.url).searchParams.get('fault');
++if (variant) {
++  const target = new URL('../../packages/orders/dist/application/placeOrder.js', import.meta.url).href;
++  registerHooks({
++    load(url, context, next) {
++      const loaded = next(url, context);
++      if (url !== target) {
++        return loaded;
++      }
++      const code = loaded.source.toString();
++      const save = 'await save({ orderId, amountCents });';
++      const bill = 'await billing.issue({ orderId, amountCents });';
++      assert.ok(code.includes(save) && code.includes(bill), 'Update the HTTP mutation fixture.');
++      const withoutInvoice = code.replace(bill, '');
++      const source =
++        variant === 'reverse' ? withoutInvoice.replace(save, bill + '\n' + save) : withoutInvoice;
++      return { ...loaded, source };
++    },
++  });
++} else if (!new URL(import.meta.url).search) {
++  const file = fileURLToPath(new URL('./http.test.mjs', import.meta.url));
++  const order = { login: 'orders_app', target: 'orders.orders', id: 'http-001', amount: 12_990 };
++  const invoice = { login: 'billing_app', target: 'billing.invoices', id: 'http-001', amount: 12_990 };
++  for (const [fault, title, rows] of [
++    ['reverse', 'reversed writes', [invoice, order]],
++    ['omit', 'a missing invoice', [order]],
++  ]) {
++    void test('HTTP audit detects ' + title + ' despite an invoiced response', () => {
++      const env = { ...process.env };
++      delete env.NODE_TEST_CONTEXT;
++      const result = spawnSync(
++        process.execPath,
++        [
++          '--import',
++          import.meta.url + '?fault=' + fault,
++          '--test',
++          '--test-reporter',
++          import.meta.url + '?report',
++          file,
++        ],
++        { encoding: 'utf8', env, timeout: 30_000 },
++      );
++      assert.ifError(result.error);
++      assert.equal(result.status, 1, result.stderr);
++      assert.ok(result.stdout, 'Expected the audit assertion to fail. ' + result.stderr);
++      assert.deepEqual(JSON.parse(result.stdout), { expected: [order, invoice], actual: rows });
++    });
++  }
++}
++
++// Emit only the specific audit diff. A crash or another assertion cannot satisfy the parent test.
++export default async function* report(events) {
++  for await (const { type, data } of events) {
++    if (type === 'test:fail' && data.name === 'inserts the order before its invoice under separate logins') {
++      const failure = data.details.error.cause;
++      if (failure?.code === 'ERR_ASSERTION') {
++        yield JSON.stringify({ expected: failure.expected, actual: failure.actual });
++      }
++    }
++  }
++}
+diff --git a/tools/db/http.test.mjs b/tools/db/http.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc4cc404c401361b7679e3d9661860bc3a1ecdb0
+--- /dev/null
++++ b/tools/db/http.test.mjs
+@@ -0,0 +1,193 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { Client } from 'pg';
++import { buildApi } from '../../apps/api/dist/app.js';
++import { temporaryDatabase } from './cluster.mjs';
++
++// Disposable cluster only. The probe observes committed INSERTs without granting
++// the application logins access to the audit schema or the other module's data.
++const audit = `
++  CREATE SCHEMA probe;
++  CREATE TABLE probe.writes (
++    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
++    login name NOT NULL, target text NOT NULL, id text NOT NULL, amount integer NOT NULL
++  );
++  CREATE FUNCTION probe.observe() RETURNS trigger
++    LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
++    BEGIN
++      INSERT INTO probe.writes (login, target, id, amount)
++      VALUES (session_user, TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
++              to_jsonb(NEW) ->> TG_ARGV[0], NEW.amount_cents);
++      RETURN NEW;
++    END;
++    $$;
++  REVOKE ALL ON FUNCTION probe.observe() FROM PUBLIC;
++  CREATE TRIGGER observe AFTER INSERT ON orders.orders
++    FOR EACH ROW EXECUTE FUNCTION probe.observe('id');
++  CREATE TRIGGER observe AFTER INSERT ON billing.invoices
++    FOR EACH ROW EXECUTE FUNCTION probe.observe('order_id');
++`;
++
++async function readOwn(url, sql, id) {
++  const client = new Client({ connectionString: url });
++  await client.connect();
++  try {
++    return (await client.query(sql, [id])).rows;
++  } finally {
++    await client.end();
++  }
++}
++
++async function persisted(urls, { orderId, amountCents }, invoiced = true) {
++  const expected = [{ amount_cents: amountCents }];
++  const order = await readOwn(urls.orders, 'SELECT amount_cents FROM orders.orders WHERE id = $1', orderId);
++  const invoice = await readOwn(
++    urls.billing,
++    'SELECT amount_cents FROM billing.invoices WHERE order_id = $1',
++    orderId,
++  );
++  assert.deepEqual(order, expected);
++  assert.deepEqual(invoice, invoiced ? expected : []);
++}
++
++async function writes(admin, { orderId, amountCents }, invoiced = true) {
++  const { rows } = await admin.query(
++    'SELECT login, target, id, amount FROM probe.writes WHERE id = $1 ORDER BY seq',
++    [orderId],
++  );
++  const data = { id: orderId, amount: amountCents };
++  const expected = [
++    { login: 'orders_app', target: 'orders.orders', ...data },
++    { login: 'billing_app', target: 'billing.invoices', ...data },
++  ];
++  assert.deepEqual(rows, invoiced ? expected : expected.slice(0, 1));
++  return rows;
++}
++
++void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) => {
++  await temporaryDatabase(async ({ admin, urls }) => {
++    await admin.query(audit);
++    const api = buildApi(urls);
++    try {
++      const base = await api.listen({ host: '127.0.0.1', port: 0 });
++      const post = async (data, status, expected, contentType = 'application/json') => {
++        const response = await fetch(base + '/orders', {
++          method: 'POST',
++          headers: { 'content-type': contentType },
++          body: typeof data === 'string' ? data : JSON.stringify(data),
++          signal: AbortSignal.timeout(5000),
++        });
++        assert.equal(
++          response.status,
++          status,
++          'Unexpected HTTP status for ' + JSON.stringify(data).slice(0, 100),
++        );
++        assert.match(response.headers.get('content-type'), /^application\/json/);
++        assert.deepEqual(await response.json(), expected);
++      };
++      const submit = (data) => post(data, 200, { ...data, status: 'invoiced' });
++      const sample = { orderId: 'http-001', amountCents: 12_990 };
++
++      await t.test('rejects malformed or coerced input before either write', async () => {
++        const invalid = [
++          '{',
++          null,
++          [],
++          {},
++          { orderId: 'no-amount' },
++          { amountCents: 1 },
++          { ...sample, status: 'invoiced' },
++          ...['', ' \t\n', 'bad\0id', 'x'.repeat(129), 10, null].map((orderId) => ({ ...sample, orderId })),
++          ...['1', true, null, 0, -1, 0.5, 2_147_483_648, 2 ** 53].map((amountCents) => ({
++            ...sample,
++            amountCents,
++          })),
++        ];
++        for (const data of invalid) {
++          await post(data, 400, { error: 'INVALID_ORDER' });
++        }
++        await post(sample, 415, { error: 'UNSUPPORTED_MEDIA_TYPE' }, 'application/xml');
++        await post({ ...sample, orderId: 'x'.repeat(17 * 1024) }, 413, { error: 'PAYLOAD_TOO_LARGE' });
++        assert.equal((await admin.query('SELECT count(*)::int AS n FROM probe.writes')).rows[0].n, 0);
++      });
++
++      await t.test('inserts the order before its invoice under separate logins', async (s) => {
++        await submit(sample);
++        const events = await writes(admin, sample);
++        await persisted(urls, sample);
++        s.diagnostic('POST /orders 200 — ' + JSON.stringify(events));
++      });
++
++      await t.test(
++        'concurrent submissions and a repeat produce exactly one order and one invoice',
++        async () => {
++          const input = { orderId: 'http-race', amountCents: 1 };
++          await Promise.all([submit(input), submit(input)]);
++          await submit(input);
++          await writes(admin, input);
++          await persisted(urls, input);
++        },
++      );
++
++      await t.test('rejects a changed amount for the same order without overwriting data', async () => {
++        const input = { orderId: 'http-reuse', amountCents: 10 };
++        await submit(input);
++        await post({ ...input, amountCents: 99 }, 409, { error: 'ORDER_CONFLICT' });
++        await persisted(urls, input);
++        await writes(admin, input);
++      });
++
++      await t.test('rejects inconsistent billing data on retry', async () => {
++        const input = { orderId: 'http-conflict', amountCents: 99 };
++        await submit(input);
++        await admin.query('UPDATE billing.invoices SET amount_cents = 1 WHERE order_id = $1', [
++          input.orderId,
++        ]);
++        await post(input, 409, { error: 'ORDER_CONFLICT' });
++        await writes(admin, input);
++        assert.deepEqual(
++          await readOwn(
++            urls.billing,
++            'SELECT amount_cents FROM billing.invoices WHERE order_id = $1',
++            input.orderId,
++          ),
++          [{ amount_cents: 1 }],
++        );
++      });
++
++      await t.test('a denied order INSERT prevents both writes', async () => {
++        const input = { orderId: 'http-denied', amountCents: 15 };
++        await admin.query('REVOKE INSERT ON orders.orders FROM orders_app');
++        try {
++          await post(input, 500, { error: 'INTERNAL_ERROR' });
++          const events = await admin.query('SELECT id FROM probe.writes WHERE id = $1', [input.orderId]);
++          assert.deepEqual(events.rows, []);
++        } finally {
++          await admin.query('GRANT INSERT ON orders.orders TO orders_app');
++        }
++        await submit(input);
++        await writes(admin, input);
++      });
++
++      await t.test(
++        'a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice',
++        async () => {
++          const input = { orderId: 'http-retry', amountCents: 2_147_483_647 };
++          await admin.query('REVOKE INSERT ON billing.invoices FROM billing_app');
++          try {
++            await post(input, 500, { error: 'INTERNAL_ERROR' });
++            await writes(admin, input, false);
++            await persisted(urls, input, false);
++          } finally {
++            await admin.query('GRANT INSERT ON billing.invoices TO billing_app');
++          }
++          await submit(input);
++          await writes(admin, input);
++          await persisted(urls, input);
++        },
++      );
++    } finally {
++      await api.close();
++    }
++  });
++});
+diff --git a/tools/db/test.mjs b/tools/db/test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9411c117e48cb95e7a8dc25b0a57bbd1daf22565
+--- /dev/null
++++ b/tools/db/test.mjs
+@@ -0,0 +1,96 @@
++import assert from 'node:assert/strict';
++import { readFile } from 'node:fs/promises';
++import { Client } from 'pg';
++import { demo, temporaryDatabase } from './cluster.mjs';
++
++const report = (line) => process.stdout.write(line + '\n');
++const manifest = new URL('../architecture/modules.json', import.meta.url);
++const { modules } = JSON.parse(await readFile(manifest, 'utf8'));
++const tables = { orders: 'orders.orders', billing: 'billing.invoices' };
++const expected = { orderId: 'demo-001', amountCents: 12_990, status: 'invoiced' };
++let blocked = 0;
++
++async function denied(client, sql, label) {
++  // A syntax error, bad credentials or missing table must never count as a pass.
++  await assert.rejects(client.query(sql), { code: '42501' }, label);
++  blocked++;
++  report(`PASS 42501  ${label}`);
++}
++
++async function probe(admin, url, name, peer) {
++  const role = name + '_app';
++  const client = new Client({ connectionString: url });
++  await client.connect();
++  try {
++    const { rows } = await client.query('SELECT current_user AS role, session_user AS login');
++    assert.deepEqual(rows, [{ role, login: role }]);
++    // The sample app must have written the expected records to the real tables.
++    const pk = name === 'orders' ? 'id' : 'order_id';
++    const result = await client.query(`SELECT ${pk} AS id, amount_cents FROM ${tables[name]}`);
++    assert.deepEqual(result.rows, [{ id: expected.orderId, amount_cents: expected.amountCents }]);
++    report(`PASS read    ${role} → ${tables[name]}`);
++
++    const acl = await client.query("SELECT has_schema_privilege($1, 'USAGE') AS visible", [peer]);
++    assert.equal(acl.rows[0].visible, false, 'Foreign schema leaked USAGE');
++    const reject = (sql, label) => denied(client, sql, role + ' · ' + label);
++    await reject(`SELECT * FROM ${tables[peer]}`, 'foreign SELECT');
++    await reject('SELECT * FROM orders.orders o JOIN billing.invoices i ON o.id = i.order_id', 'cross JOIN');
++    await reject(`UPDATE ${tables[peer]} SET amount_cents = 1`, 'foreign UPDATE');
++    await reject(`INSERT INTO ${tables[peer]} VALUES ('other-id', 1)`, 'foreign INSERT');
++    await reject(`DELETE FROM ${tables[peer]}`, 'foreign DELETE');
++    await reject(`UPDATE ${tables[name]} SET amount_cents = 1`, 'immutable ledger UPDATE');
++    await reject(`DELETE FROM ${tables[name]}`, 'immutable ledger DELETE');
++    await reject(`SET ROLE ${peer}_app`, 'switch module');
++    await reject(`SET ROLE ${name}_owner`, 'elevate to migration owner');
++    await reject(`CREATE TABLE ${name}.forbidden (id integer)`, 'DDL on own schema');
++    await reject('CREATE TABLE public.forbidden (id integer)', 'DDL on public');
++    await client.query(`SET search_path = ${peer}, pg_catalog`);
++    await reject(`SELECT * FROM ${tables[peer]}`, 'changed search_path');
++
++    // Isolate the table-level defense from the schema-level defense.
++    await admin.query(`GRANT USAGE ON SCHEMA ${peer} TO ${role}`);
++    try {
++      await reject(`SELECT * FROM ${tables[peer]}`, 'foreign SELECT even with schema USAGE');
++    } finally {
++      await admin.query(`REVOKE USAGE ON SCHEMA ${peer} FROM ${role}`);
++    }
++
++    // Exercise defaults on an actual table created after initial migrations.
++    await admin.query(`BEGIN; SET LOCAL ROLE ${name}_owner;
++      CREATE TABLE ${name}.acl_probe (id serial PRIMARY KEY);
++      COMMIT;`);
++    const created = await client.query(`INSERT INTO ${name}.acl_probe DEFAULT VALUES RETURNING id`);
++    assert.equal(created.rows[0].id, 1);
++    report(`PASS grants  ${role} can use a newly migrated table and sequence`);
++  } finally {
++    await client.end();
++  }
++}
++
++await temporaryDatabase(async ({ admin, urls }) => {
++  const { rows } = await admin.query('SHOW server_version');
++  report('PostgreSQL ' + rows[0].server_version);
++  assert.deepEqual(Object.keys(modules).sort(), Object.keys(tables).sort(), 'Cover every registered module');
++  for (const [name, table] of Object.entries(tables)) {
++    assert.equal(modules[name].schema, table.split('.')[0]);
++    const created = await admin.query(
++      'SELECT tableowner FROM pg_tables WHERE schemaname = $1 AND tablename = $2',
++      table.split('.'),
++    );
++    assert.equal(created.rows[0]?.tableowner, name + '_owner');
++  }
++  const race = await Promise.all([demo(urls), demo(urls)]);
++  assert.deepEqual(race, [expected, expected]);
++  assert.deepEqual(await demo(urls), expected);
++  report('PASS demo    concurrent and repeated runs with the same ID');
++  // Simulate conflicting data in the disposable cluster, restoring it before ACL checks.
++  for (const table of ['orders.orders', 'billing.invoices']) {
++    await admin.query(`UPDATE ${table} SET amount_cents = 1`);
++    await assert.rejects(demo(urls), (err) => err.code === 1 && err.stderr.includes('POST /orders status 409'));
++    await admin.query(`UPDATE ${table} SET amount_cents = $1`, [expected.amountCents]);
++    report(`PASS demo    conflicting amount rejected on ${table}`);
++  }
++  await probe(admin, urls.orders, 'orders', 'billing');
++  await probe(admin, urls.billing, 'billing', 'orders');
++  report(`PASS DB      ${blocked} forbidden operations rejected with SQLSTATE 42501`);
++});
+diff --git a/tools/flow/flow.test.mjs b/tools/flow/flow.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fbe6b48e71d4c1347df3fcaa3e89c7572ffeeb96
+--- /dev/null
++++ b/tools/flow/flow.test.mjs
+@@ -0,0 +1,141 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { spawnSync } from 'node:child_process';
++import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { root } from '../graph/snapshot.ts';
++import { report, render } from './report.ts';
++
++void test('fresh checker ties both contracts to instantiated factories and follows both injected persistence callbacks', () => {
++  const flow = report('POST', '/orders');
++  assert.deepEqual(flow.problems, []);
++  const labels = flow.steps.map((s) => s.label);
++  for (const [label, caller] of [
++    ['Orders.place', 'POST /orders'],
++    ['placeOrder', 'Orders.place'],
++    ['validateOrder', 'placeOrder'],
++    ['save', 'placeOrder'],
++    ['INSERT orders.orders', 'save'],
++    ['SELECT orders.orders', 'save'],
++    ['Billing.issue', 'placeOrder'],
++    ['issueInvoice', 'Billing.issue'],
++    ['validateInvoice', 'issueInvoice'],
++    ['record', 'issueInvoice'],
++    ['INSERT billing.invoices', 'record'],
++    ['SELECT billing.invoices', 'record'],
++  ]) {
++    const step = flow.steps.find((s) => s.label === label);
++    assert.ok(step, label);
++    assert.equal(labels[step.parent], caller, label);
++    if (step.kind === 'port') {
++      assert.ok(step.contract.includes('/contracts/'));
++      assert.ok(step.target.includes('/infrastructure/' + step.factory + '.ts:'));
++      assert.match(step.wiring, /^apps\/api\/src\/app\.ts:\d+$/);
++    }
++  }
++  assert.ok(labels.indexOf('INSERT orders.orders') < labels.indexOf('Billing.issue'));
++  assert.ok(render(flow).length <= 5200);
++});
++for (const config of ['.codex/hooks.json', '.claude/settings.json']) {
++  void test(
++    config + ' injects the route, both ports, both writes and the HTTP test, without the prompt body',
++    () => {
++      const command = JSON.parse(readFileSync(join(root, config), 'utf8')).hooks.UserPromptSubmit[0].hooks[0]
++        .command;
++      const run = spawnSync('sh', ['-c', command], {
++        cwd: root,
++        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
++        encoding: 'utf8',
++        timeout: 12_000,
++        input: JSON.stringify({ prompt: '[flow POST /orders] PRIVATE_BODY' }),
++      });
++      assert.ifError(run.error);
++      assert.equal(run.status, 0, run.stderr);
++      const output = JSON.parse(run.stdout).hookSpecificOutput;
++      assert.equal(output.hookEventName, 'UserPromptSubmit');
++      assert.match(
++        output.additionalContext,
++        /POST \/orders.*Orders\.place.*placeOrder.*INSERT orders\.orders.*Billing\.issue.*issueInvoice.*INSERT billing\.invoices/s,
++      );
++      assert.match(output.additionalContext, /pnpm test:http/);
++      assert.doesNotMatch(run.stdout + run.stderr, /PRIVATE_BODY|postgresql:\/\//);
++    },
++  );
++}
++
++function copy(t) {
++  const dir = mkdtempSync(join(tmpdir(), 'typescript-flow-'));
++  t.after(() => rmSync(dir, { recursive: true, force: true }));
++  for (const path of [
++    'apps',
++    'packages',
++    'tools/flow',
++    'tools/graph',
++    'tools/architecture/modules.json',
++    'package.json',
++  ]) {
++    cpSync(join(root, path), join(dir, path), {
++      recursive: true,
++      filter: (f) => !/(^|\/)(node_modules|dist|\.venv)$/.test(f),
++    });
++  }
++  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
++  for (const pkg of ['apps/api', 'packages/orders', 'packages/billing']) {
++    const manifest = JSON.parse(readFileSync(join(dir, pkg, 'package.json'), 'utf8'));
++    for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
++      const target = name.startsWith('@app/')
++        ? join(dir, 'packages', name.slice(5))
++        : join(root, pkg, 'node_modules', name);
++      const link = join(dir, pkg, 'node_modules', name);
++      mkdirSync(join(link, '..'), { recursive: true });
++      symlinkSync(target, link, 'dir');
++    }
++  }
++  return {
++    edit(file, change) {
++      const path = join(dir, file);
++      const before = readFileSync(path, 'utf8');
++      const after = change(before);
++      assert.notEqual(after, before, 'Update mutation for ' + file);
++      writeFileSync(path, after);
++    },
++    run(args, code) {
++      const result = spawnSync(process.execPath, args, { cwd: dir, timeout: 30_000, encoding: 'utf8' });
++      assert.ifError(result.error);
++      assert.equal(result.status, code, result.stdout + result.stderr);
++      return result.stdout + result.stderr;
++    },
++  };
++}
++
++void test('a renamed endpoint and SQL table are traced from edited sources without dist or a matching graph', (t) => {
++  const f = copy(t);
++  f.edit('apps/api/src/app.ts', (s) => s.replace("'/orders'", "'/purchases'"));
++  f.edit('packages/billing/src/infrastructure/createBilling.ts', (s) => s.replaceAll('invoices', 'receipts'));
++  const flow = JSON.parse(f.run(['tools/flow/cli.mjs', 'POST', '/purchases', '--json'], 0));
++  assert.equal(flow.path, '/purchases');
++  assert.equal(flow.graph.state, 'stale');
++  assert.deepEqual(flow.graph.nativeCalls, []);
++  assert.ok(flow.steps.some((s) => s.label === 'INSERT billing.receipts'));
++  assert.ok(!flow.steps.some((s) => s.label === 'INSERT billing.invoices'));
++  assert.match(f.run(['tools/flow/cli.mjs', 'POST', '/orders'], 1), /FLOW-001/);
++});
++
++void test('unbound service cannot be connected to a same-named method by guessing', (t) => {
++  const f = copy(t);
++  f.edit('apps/api/src/app.ts', (s) =>
++    s.replace('urls.orders, billing', 'urls.orders, { issue: async () => {} }'),
++  );
++  const result = f.run(['tools/flow/cli.mjs', 'POST', '/orders'], 1);
++  assert.match(result, /FLOW-003.*Cannot bind/);
++  assert.doesNotMatch(result, /INSERT billing\.invoices/);
++});
++
++void test('static flow gate rejects the missing billing call even when the response is unchanged', (t) => {
++  const f = copy(t);
++  f.edit('packages/orders/src/application/placeOrder.ts', (s) =>
++    s.replace('await billing.issue({ orderId, amountCents });', 'void billing;'),
++  );
++  assert.match(f.run(['tools/flow/check.mjs'], 1), /FLOW-004/);
++});
+diff --git a/tools/harness/boundaries.test.mjs b/tools/harness/boundaries.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9c37f5253ebd9c648f5cc0001fecb732706062c
+--- /dev/null
++++ b/tools/harness/boundaries.test.mjs
+@@ -0,0 +1,419 @@
++import test, { before, after } from 'node:test';
++import assert from 'node:assert/strict';
++import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
++import { join, resolve, dirname } from 'node:path';
++import { tmpdir } from 'node:os';
++import { spawnSync } from 'node:child_process';
++
++// Change only an isolated copy. The dependency store is read-only to the tests.
++const root = resolve(import.meta.dirname, '../..');
++const dir = mkdtempSync(join(tmpdir(), 'module boundary '));
++const raw = (f) => readFileSync(join(dir, f), 'utf8');
++const put = (f, body) => {
++  mkdirSync(dirname(join(dir, f)), { recursive: true });
++  writeFileSync(join(dir, f), body);
++};
++const O = 'packages/orders/src/';
++const B = 'packages/billing/src/';
++const A = O + 'application/';
++const clean = { ...process.env, NO_COLOR: '1' };
++for (const key of Object.keys(clean)) {
++  if (key.startsWith('GIT_') || key === 'FORCE_COLOR') {
++    delete clean[key];
++  }
++}
++function exec(args, expected) {
++  const result = spawnSync(process.execPath, args, {
++    cwd: dir,
++    timeout: 60_000,
++    encoding: 'utf8',
++    env: clean,
++    maxBuffer: 8 * 1024 * 1024,
++  });
++  assert.ifError(result.error);
++  const output = result.stdout + result.stderr;
++  assert.notEqual(result.status, null, output);
++  assert.equal(result.status === 0, !expected, args.join(' ') + '\n' + output);
++  if (expected) {
++    assert.match(output, expected);
++  }
++  return output;
++}
++const run = (name, pattern) => exec(['--run', name], pattern);
++
++before(() => {
++  for (const f of [
++    'apps',
++    'packages',
++    'tools',
++    'db',
++    '.agents',
++    '.claude',
++    'AGENTS.md',
++    '.cursor',
++    '.codex',
++    'package.json',
++    'pnpm-workspace.yaml',
++    'pnpm-lock.yaml',
++    'tsconfig.base.json',
++    'tsconfig.tests.json',
++    'tsconfig.json',
++    'knip.json',
++    '.gitignore',
++    'lefthook.yml',
++    'vitest.config.ts',
++    'stryker.config.json',
++    'oxlint.config.ts',
++    '.jscpd.json',
++    '.dependency-cruiser.cjs',
++  ]) {
++    cpSync(join(root, f), join(dir, f), {
++      recursive: true,
++      filter: (file) => !/(^|\/)(node_modules|dist|\.git)$/.test(file),
++    });
++  }
++  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
++  for (const workspace of ['packages/billing', 'packages/orders', 'apps/api']) {
++    const deps = JSON.parse(raw(workspace + '/package.json'));
++    for (const name of Object.keys({ ...deps.dependencies, ...deps.devDependencies })) {
++      const target = name.startsWith('@app/')
++        ? join(dir, 'packages', name.slice(5))
++        : join(root, workspace, 'node_modules', name);
++      const link = join(dir, workspace, 'node_modules', name);
++      mkdirSync(dirname(link), { recursive: true });
++      symlinkSync(target, link, 'dir');
++    }
++  }
++  // Keep the copied TS test project's build cache out of the linked dependencies.
++  put('tsconfig.tests.json', raw('tsconfig.tests.json').replace('./node_modules/.cache/', './'));
++  exec(['--run', 'build']);
++});
++after(() => rmSync(dir, { recursive: true, force: true }));
++
++function probe(label, file, body, gate, expected) {
++  void test(label, () => {
++    const path = join(dir, file);
++    let initial;
++    try {
++      initial = raw(file);
++    } catch (error) {
++      if (error.code !== 'ENOENT') {
++        throw error;
++      }
++    }
++    try {
++      put(file, typeof body === 'function' ? body(initial) : body);
++      run(gate, expected);
++      if (gate === 'check:duplicates') {
++        assert.ok(JSON.parse(raw('reports/duplicates/jscpd-report.json')).duplicates.length > 0);
++      }
++    } finally {
++      if (initial !== undefined) {
++        put(file, initial);
++      } else {
++        rmSync(path, { force: true });
++      }
++    }
++  });
++}
++const policy = (label, file, body, id) => probe(label, file, body, 'check:policy', new RegExp(id));
++const src = A + 'probe.ts';
++void test('positive control: real workspace API, local imports, graph and lint are clean', () => {
++  run('check:architecture');
++  run('check:lint');
++  run('check:dead');
++  run('check:duplicates');
++  exec([
++    '--input-type=module',
++    '-e',
++    "import('./packages/orders/dist/index.js').then(m=>{if(typeof m.createOrders!=='function')process.exit(1)})",
++  ]);
++});
++
++void test('native Node ESM refuses a private subpath of an installed sibling', () => {
++  put('apps/api/probe.mjs', "import '@app/billing/dist/infrastructure/createBilling.js';");
++  try {
++    exec(['apps/api/probe.mjs'], /ERR_PACKAGE_PATH_NOT_EXPORTED/);
++  } finally {
++    rmSync(join(dir, 'apps/api/probe.mjs'));
++  }
++});
++
++policy('deep package path', src, "import '@app/billing/src/contracts/Billing.js';", 'ARCH-001');
++policy(
++  'relative path to a private adapter',
++  src,
++  "import '../../../billing/src/infrastructure/createBilling.js';",
++  'ARCH-001',
++);
++policy('relative path even to a public facade', src, "import '../../../billing/src/index.js';", 'ARCH-001');
++policy(
++  'type-only deep import',
++  src,
++  "import type { Billing } from '@app/billing/src/contracts/Billing';",
++  'ARCH-001',
++);
++policy(
++  'inline import type',
++  src,
++  "type B = import('../../../billing/src/contracts/Billing.js').Billing;",
++  'ARCH-001',
++);
++policy('dynamic literal import', src, "void import('@app/billing');", 'ARCH-011');
++policy('computed dynamic import', src, "const mod='billing'; void import('@app/'+mod);", 'ARCH-011');
++policy('CJS require', src, "const b = require('@app/billing/private');", 'ARCH-011');
++policy('undeclared alias', src, "import '#backdoor';", 'ARCH-007');
++policy(
++  'reverse dependency creates module cycle without a file cycle',
++  B + 'application/reverse.ts',
++  "import type { Orders } from '@app/orders';",
++  'ARCH-003.*actual module imports',
++);
++policy(
++  'reverse dependency not on allowlist',
++  B + 'application/reverse.ts',
++  "import '@app/orders';",
++  'ARCH-002',
++);
++policy(
++  'domain cannot reach a public sibling API',
++  O + 'domain/reverse.ts',
++  "import '@app/billing';",
++  'ARCH-002',
++);
++policy('HTTP framework belongs in the API only', src, "import {fastify} from 'fastify';", 'ARCH-007');
++policy(
++  'endpoint may not reach a private module file',
++  'apps/api/src/probe.ts',
++  "import {placeOrder} from '../../../packages/orders/src/application/placeOrder.js';",
++  'ARCH-001',
++);
++policy('database in application layer', src, "import pg from 'pg';", 'ARCH-010');
++policy(
++  'database import in API bootstrap',
++  'apps/api/src/probe.ts',
++  "import { Kysely } from 'kysely';",
++  'ARCH-010',
++);
++policy('reading credentials in a module', src, 'const d = process.env.BILLING_DATABASE_URL;', 'ARCH-012');
++policy('unknown layer', O + 'helper.ts', 'export const x = 1;', 'ARCH-008');
++policy('JS outside TS classification', A + 'sneak.mjs', 'export const x = 1;', 'ARCH-008');
++policy(
++  'unreviewed private re-export',
++  O + 'index.ts',
++  (s) => s + "\nexport { repo } from './infrastructure/Repo.js';",
++  'ARCH-009',
++);
++policy(
++  'wildcard barrel',
++  B + 'index.ts',
++  (s) => s + "\nexport * from './infrastructure/createBilling.js';",
++  'ARCH-009',
++);
++policy(
++  'disguised public export',
++  B + 'index.ts',
++  (s) => s.replace('{ createBilling }', '{ repo as createBilling }'),
++  'ARCH-009',
++);
++policy(
++  'package exports wildcard',
++  'packages/orders/package.json',
++  (s) => {
++    const pkg = JSON.parse(s);
++    pkg.exports['./*'] = './dist/*';
++    return JSON.stringify(pkg);
++  },
++  'ARCH-009',
++);
++policy(
++  'workspace dependency drift',
++  'packages/orders/package.json',
++  (s) => s.replace('workspace:*', '*'),
++  'ARCH-002',
++);
++policy(
++  'declared cycle even without source imports',
++  'tools/architecture/modules.json',
++  (s) => {
++    const registry = JSON.parse(s);
++    registry.modules.billing.dependsOn = ['orders'];
++    return JSON.stringify(registry);
++  },
++  'ARCH-003.*modules.json',
++);
++policy(
++  'reuse of sibling factory outside the composition root',
++  src,
++  "import {createBilling} from '@app/billing';",
++  'ARCH-002',
++);
++policy('domain reaches own package facade', O + 'domain/bad.ts', "import '../index.js';", 'ARCH-005');
++policy(
++  'shadow a workspace via paths',
++  'packages/orders/tsconfig.json',
++  (s) => {
++    const config = JSON.parse(s);
++    config.compilerOptions.paths = { '@app/billing': ['../billing/src/*'] };
++    return JSON.stringify(config);
++  },
++  'HARNESS-001',
++);
++policy(
++  'weaken compiler settings',
++  'tsconfig.base.json',
++  (s) => s.replace('"strict": true', '"strict": false'),
++  'HARNESS-001',
++);
++policy(
++  'wrong DDL role',
++  'db/migrations/orders/001-orders.sql',
++  (s) => s.replace('orders_owner', 'billing_owner'),
++  'DB-002',
++);
++policy(
++  'silent fallback',
++  src,
++  'export function execute() { try { task(); } catch { return null; } }',
++  'QUALITY-003',
++);
++policy('disable a rule', src, '// oxlint-disable-next-line\nconst x = 2;', 'TS-004');
++policy('suppress compilation error', src, '// @ts-ignore\nconst x = 2;', 'TS-004');
++void test('unregistered shared workspace cannot bridge modules', () => {
++  put('packages/shared/src/index.ts', "export * from '@app/billing';");
++  try {
++    run('check:policy', /ARCH-008/);
++  } finally {
++    rmSync(join(dir, 'packages/shared'), { recursive: true, force: true });
++  }
++});
++
++probe(
++  'dependency-cruiser resolves type-only imports to private TS source',
++  src,
++  "import type { Billing } from '../../../billing/src/contracts/Billing.js';",
++  'check:graph',
++  /ARCH-001-private/,
++);
++probe(
++  'dependency-cruiser sees ESM .js pointing to TS infrastructure',
++  O + 'domain/bad.ts',
++  "import '../infrastructure/createOrders.js';",
++  'check:graph',
++  /ARCH-005-domain/,
++);
++probe(
++  'application to infrastructure',
++  src,
++  "import '../infrastructure/createOrders.js';",
++  'check:graph',
++  /ARCH-006-application/,
++);
++probe(
++  'file cycle within allowed module',
++  O + 'domain/validateOrder.ts',
++  (s) => s + "\nimport '../application/placeOrder.js';",
++  'check:graph',
++  /ARCH-003-file-cycle/,
++);
++probe('unresolved import', src, "import './not-real.js';", 'check:graph', /ARCH-004-unresolved/);
++probe(
++  'silent numeric fallback',
++  src,
++  'export const cost = (s: string) => Number(s) || 0;',
++  'check:lint',
++  /QUALITY-004/,
++);
++probe(
++  'swallowed promise rejection',
++  src,
++  'export const read = Promise.reject(new Error()).catch(() => null);',
++  'check:lint',
++  /QUALITY-003/,
++);
++probe('double cast', src, 'export const s = 4 as unknown as string;', 'check:lint', /TS-005/);
++probe('explicit any', src, 'export const x: any = 1;', 'check:lint', /no-explicit-any/);
++probe('floating promise', src, 'Promise.resolve(2);', 'check:lint', /no-floating-promises/);
++probe(
++  'type-proven redundant fallback',
++  src,
++  'export const total = (n: number) => n ?? 0;',
++  'check:lint',
++  /no-unnecessary-condition/,
++);
++probe('strict indexed access', src, 'export const x: string = Array<string>()[2];', 'build', /TS2322/);
++probe('unused helper', src, 'export const obsoleteHelper = () => true;', 'check:dead', /probe\.ts/);
++probe(
++  'copy of existing code',
++  src,
++  () => raw(O + 'infrastructure/createOrders.ts'),
++  'check:duplicates',
++  /clone|duplicat/i,
++);
++probe(
++  'skill drift',
++  '.claude/skills/refactor/SKILL.md',
++  (s) => s + 'changed\n',
++  'check:skills',
++  /Outdated Claude Code copy/,
++);
++
++void test('helper used only by tests must fail production scan', () => {
++  put(src, 'export const obsoleteHelper = () => true;');
++  const spec = 'packages/orders/tests/probe.test.ts';
++  put(spec, "import {obsoleteHelper} from '../src/application/probe.js'; obsoleteHelper();");
++  try {
++    exec(['node_modules/knip/bin/knip.js']);
++    exec(['node_modules/knip/bin/knip.js', '--production'], /probe\.ts/);
++  } finally {
++    rmSync(join(dir, src));
++    rmSync(join(dir, spec));
++  }
++});
++
++void test('weak green tests must fail the mutation threshold', () => {
++  const spec = 'packages/orders/tests/placeOrder.test.ts';
++  const original = raw(spec);
++  try {
++    put(
++      spec,
++      [
++        "import {it, expect} from 'vitest';",
++        "import {validateOrder} from '../src/domain/validateOrder.js';",
++        "it('only checks one valid case', () => { expect(() => validateOrder('id', 42)).not.toThrow(); });",
++      ].join('\n'),
++    );
++    run('test');
++    exec(
++      ['--run', 'test:mutation', '--', '--force', '--mutate', 'packages/orders/src/domain/validateOrder.ts'],
++      /below|lower than|less than|under.*threshold/i,
++    );
++    const report = JSON.parse(raw('reports/mutation/mutation.json'));
++    const mutants = Object.values(report.files).flatMap((f) => f.mutants);
++    assert.ok(mutants.some((m) => m.status === 'Survived'));
++  } finally {
++    put(spec, original);
++  }
++});
++
++void test('Postgres regression check rejects an accidental cross-schema grant', () => {
++  const sql = 'db/00-roles.sql';
++  const original = raw(sql);
++  try {
++    put(sql, original + '\nGRANT USAGE ON SCHEMA billing TO orders_app;\n');
++    exec(['tools/db/test.mjs'], /Foreign schema leaked USAGE/);
++  } finally {
++    put(sql, original);
++  }
++});
++
++void test('a leaked table grant is detected even if schema USAGE is still revoked', () => {
++  const sql = 'db/migrations/billing/001-invoices.sql';
++  const original = raw(sql);
++  try {
++    put(sql, original + '\nGRANT SELECT ON billing.invoices TO orders_app;\n');
++    exec(['tools/db/test.mjs'], /foreign SELECT even with schema USAGE/);
++  } finally {
++    put(sql, original);
++  }
++});

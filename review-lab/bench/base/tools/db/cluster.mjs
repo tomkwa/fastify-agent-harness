@@ -1,0 +1,98 @@
+import { randomBytes } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { once } from 'node:events';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import EmbeddedPostgres from 'embedded-postgres';
+import { Client } from 'pg';
+
+const root = new URL('../../', import.meta.url);
+const host = '127.0.0.1';
+const secret = () => randomBytes(24).toString('hex');
+
+async function availablePort() {
+  const server = createServer().listen(0, host);
+  await once(server, 'listening');
+  const port = server.address().port;
+  server.close();
+  await once(server, 'close');
+  return port;
+}
+
+const execute = promisify(execFile);
+const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
+
+async function provision(admin, port, beforeMigration) {
+  await admin.query(await sql('00-roles.sql'));
+  const urls = {};
+  // Only these two built-in dev roles may be provisioned here.
+  for (const name of ['billing', 'orders']) {
+    const password = secret();
+    // Generated hex and fixed identifiers only. No user-supplied SQL.
+    await admin.query(`ALTER ROLE ${name}_app PASSWORD '${password}'`);
+    urls[name] = `postgresql://${name}_app:${password}@${host}:${port}/postgres`;
+    const path = `migrations/${name}/`;
+    const files = await readdir(new URL('db/' + path, root));
+    for (const file of files.filter((f) => f.endsWith('.sql')).sort()) {
+      await beforeMigration?.(admin, path + file);
+      await admin.query(await sql(path + file));
+    }
+  }
+  return urls;
+}
+
+export async function demo(urls) {
+  // Child has no admin credentials. Ignore any preconfigured app URLs.
+  const { stdout } = await execute(process.execPath, ['apps/api/dist/demo.js'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 15_000,
+    env: {
+      ORDERS_DATABASE_URL: urls.orders,
+      BILLING_DATABASE_URL: urls.billing,
+    },
+  });
+  return JSON.parse(stdout);
+}
+
+export async function temporaryDatabase(run, { releaseAdmin = false, beforeMigration } = {}) {
+  const port = await availablePort();
+  const password = secret();
+  const databaseDir = await mkdtemp(join(tmpdir(), 'monolith-pg-'));
+  const pg = new EmbeddedPostgres({
+    databaseDir,
+    persistent: false,
+    port,
+    user: 'postgres',
+    password,
+    authMethod: 'scram-sha-256',
+    autoRehydrateSymlinks: true,
+    postgresFlags: ['-h', host, '-c', 'unix_socket_directories='],
+    initdbFlags: ['--encoding=UTF8'],
+    onLog: () => {},
+  });
+  const admin = new Client({ host, port, user: 'postgres', database: 'postgres', password });
+  let released = false;
+  try {
+    await pg.initialise();
+    await pg.start();
+    await admin.connect();
+    const urls = await provision(admin, port, beforeMigration);
+    if (releaseAdmin) {
+      await admin.end();
+      released = true;
+      await run({ urls });
+    } else {
+      await run({ admin, urls });
+    }
+  } finally {
+    if (!released) {
+      await admin.end();
+    }
+    await pg.stop();
+    await rm(databaseDir, { recursive: true, force: true });
+  }
+}

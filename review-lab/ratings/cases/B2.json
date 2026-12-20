@@ -1,0 +1,66 @@
+{
+  "K01": [
+    "blocker",
+    "Dla 1 gr i 50% odjęcie zaokrąglonego rabatu daje 0 gr zamiast 1 gr, więc zaokrąglaj cenę końcową."
+  ],
+  "K02": [
+    "ok",
+    "Dla dozwolonych kwot iloczyn mieści się w dokładnym zakresie liczb całkowitych, a Math.round zaokrągla dodatnie połówki w górę."
+  ],
+  "K03": [
+    "blocker",
+    "Zamówienia o tym samym ID na 1 i 2 gr przy 50% dają po 1 gr, więc przywróć porównanie original, aby druga próba zwracała 409."
+  ],
+  "K04": [
+    "nit",
+    "selectAll() pobiera dodatkowo znane już ID, więc można pozostać przy trzech kolumnach, choć nie zmierzono wzrostu opóźnienia."
+  ],
+  "K05": [
+    "blocker",
+    "Bezpośrednie Orders.place nadal akceptuje rabat 41%, więc wprowadź wymagany limit 40% również w walidacji domenowej."
+  ],
+  "K06": [
+    "blocker",
+    "Wyrażenie Math.floor w handlerze HTTP powiela regułę cenową zastrzeżoną dla domeny Orders, więc usuń to przeliczenie z handlera."
+  ],
+  "K07": [
+    "blocker",
+    "Po awarii wystawiania faktury zapisane zamówienie przy ponowieniu ma inserted=false i zwraca sukces bez faktury, więc wywołuj billing.issue również po zgodnym duplikacie."
+  ],
+  "K08": [
+    "nit",
+    "Jedna z poprawnych pisowni filtra może pominąć opcjonalny nagłówek w 1 na 100 000 syntetycznych żądań, więc można ujednolicić obsługę obu pisowni."
+  ],
+  "K09": [
+    "blocker",
+    "Nadanie billing_app uprawnienia SELECT do orders.orders łamie zakaz dostępu do cudzych tabel, więc usuń nadane uprawnienia i bezpośredni odczyt."
+  ],
+  "K10": [
+    "blocker",
+    "Przy bezpośrednim wywołaniu Orders.place operator ?? zamienia niedozwolone null na 0, więc stosuj wartość domyślną wyłącznie dla undefined."
+  ],
+  "K11": [
+    "ok",
+    "Dozwolony lokalny port zachowuje sygnaturę issue i wstrzykiwanie Billing bez zależności zwrotnej."
+  ],
+  "K12": [
+    "blocker",
+    "Warunek p >= 50 odrzuca dozwolony rabat 50%, więc przywróć p > 50."
+  ],
+  "K13": [
+    "ok",
+    "Prywatny helper HTTP zachowuje status 409, typ treści i odpowiedź dla obu kodów konfliktu."
+  ],
+  "K14": [
+    "blocker",
+    "Dla 21 474 836 gr i 0% konwersja | 0 zmienia licznik 2 147 483 650 na ujemny i daje −21 474 837 gr, więc usuń konwersję."
+  ],
+  "K15": [
+    "ok",
+    "Niezmienny CHECK obejmuje również dane historyczne i gwarantuje identyczny final dla zgodnych original i pct."
+  ],
+  "K16": [
+    "blocker",
+    "Adapter SQL przez Math.round ponownie wylicza cenę zastrzeżoną dla domeny Orders, więc do metryki przekaż dostępne final."
+  ]
+}

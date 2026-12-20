@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v4.1.12 PROJECT
+
+
+ Test Files  2 passed (2)
+      Tests  46 passed (46)
+   Start at  15:14:36
+   Duration  329ms (transform 88ms, setup 0ms, import 134ms, tests 37ms, environment 0ms)
+

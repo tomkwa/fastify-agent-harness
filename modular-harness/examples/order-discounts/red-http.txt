@@ -1,0 +1,195 @@
+[Archiwum] Historyczny przebieg pilotażowy. Demo nie powtarza tego polecenia.
+
+$ tsc -b && node --test tools/db/http.test.mjs tools/db/http-negative.test.mjs
+✔ HTTP audit detects reversed writes despite an invoiced response (1733.644174ms)
+✔ HTTP audit detects a missing invoice despite an invoiced response (1578.297507ms)
+▶ Fastify POST /orders over TCP and both PostgreSQL logins
+  ✔ rejects malformed or coerced input before either write (133.590518ms)
+  ✖ invoices 101 cents at 50% off for 51 (3.681716ms)
+  ✖ invoices 1 cents at 50% off for 1 (3.600572ms)
+  ✖ invoices 102 cents at 49% off for 52 (3.068614ms)
+  ✖ invoices 2147483647 cents at 50% off for 1073741824 (2.304412ms)
+  ✖ treats omitted and zero discounts as the same request (34.646399ms)
+  ✖ rejects different inputs even when they round to the same total (2.817893ms)
+  ✖ discount retries require the original inputs after a failed invoice (5.330451ms)
+  ✔ inserts the order before its invoice under separate logins (36.554109ms)
+  ℹ POST /orders 200 — [{"login":"orders_app","target":"orders.orders","id":"http-001","amount":12990},{"login":"billing_app","target":"billing.invoices","id":"http-001","amount":12990}]
+  ✔ concurrent submissions and a repeat produce exactly one order and one invoice (49.739223ms)
+  ✔ rejects a changed amount for the same order without overwriting data (31.187459ms)
+  ✔ rejects inconsistent billing data on retry (21.493631ms)
+  ✔ a denied order INSERT prevents both writes (11.088822ms)
+  ✔ a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice (40.19642ms)
+✖ Fastify POST /orders over TCP and both PostgreSQL logins (1395.040005ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 9
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3451.717579
+
+✖ failing tests:
+
+test at tools/db/http.test.mjs:125:17
+✖ invoices 101 cents at 50% off for 51 (3.681716ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"round-101","amountCents":101,"discountPct":50}
+  
+  400 !== 200
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:127:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:125:9
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:125:17
+✖ invoices 1 cents at 50% off for 1 (3.600572ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"round-1","amountCents":1,"discountPct":50}
+  
+  400 !== 200
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:127:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:125:9
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:125:17
+✖ invoices 102 cents at 49% off for 52 (3.068614ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"round-102","amountCents":102,"discountPct":49}
+  
+  400 !== 200
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:127:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:125:9
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:125:17
+✖ invoices 2147483647 cents at 50% off for 1073741824 (2.304412ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"round-2147483647","amountCents":2147483647,"discountPct":50}
+  
+  400 !== 200
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:127:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:125:9
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:134:15
+✖ treats omitted and zero discounts as the same request (34.646399ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"zero","amountCents":90,"discountPct":0}
+  
+  400 !== 200
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:137:9)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:134:7
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:142:15
+✖ rejects different inputs even when they round to the same total (2.817893ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"round-race","amountCents":101,"discountPct":50}
+  
+  400 !== 200
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Promise.all (index 0)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:145:9)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:142:7
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:158:15
+✖ discount retries require the original inputs after a failed invoice (5.330451ms)
+  AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {"orderId":"discount-retry","amountCents":100,"discountPct":10}
+  
+  400 !== 500
+  
+      at post (file://<pilot>/tools/db/http.test.mjs:80:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:163:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async file://<pilot>/tools/db/http.test.mjs:158:7
+      at async temporaryDatabase (file://<pilot>/tools/db/cluster.mjs:88:7)
+      at async TestContext.<anonymous> (file://<pilot>/tools/db/http.test.mjs:68:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 500,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+[ELIFECYCLE] Command failed with exit code 1.

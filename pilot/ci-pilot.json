@@ -1,0 +1,16 @@
+{
+  "id": "historical-discounts",
+  "stage": "ready",
+  "passed": [
+    "idea",
+    "refine",
+    "spec",
+    "plan",
+    "cases",
+    "build",
+    "review",
+    "pr"
+  ],
+  "todo": "check",
+  "head": "e25aff79cec6315da95f92c4638eab92da3861d504329f66911b34c2c264229d"
+}

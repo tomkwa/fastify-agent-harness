@@ -1,0 +1,3 @@
+# Ustalenia
+Wariant A używa kwoty już po rabacie dostarczonej przez klienta. Minimalny koszt, ale brak rozróżnienia dwóch wejść o tej samej wartości końcowej. Wariant B przyjmuje cenę wyjściową i procent. Wybieramy B, bo dane muszą pozwalać odtworzyć zlecenie. Wariant C z regułami promocji wymagałby nowego źródła danych i jest poza zakresem.
+POST /orders działa lokalnie i synchronicznie. Orders ma być jedynym właścicielem rabatu. Billing zachowuje dotychczasowe API. Bez zmiany odpowiedzi dla istniejących klientów. Zakładamy procent całkowity od 0 do 50. Przypadek awarii Billing pozostawia zamówienie. Należy rozstrzygnąć tożsamość ponowienia i połówki centa. Przed użyciem publicznym wymagane są autoryzacja ceny i rabatu po stronie serwera.

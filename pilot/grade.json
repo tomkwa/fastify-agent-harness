@@ -1,0 +1,18 @@
+{
+  "task": "limits",
+  "kinds": {
+    "http": {
+      "checked": 297,
+      "failed": 0
+    },
+    "sql": {
+      "checked": 91,
+      "failed": 0
+    },
+    "direct-Orders": {
+      "checked": 4,
+      "failed": 0
+    }
+  },
+  "failures": []
+}

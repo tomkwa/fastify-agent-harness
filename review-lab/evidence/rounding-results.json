@@ -1,0 +1,229 @@
+{
+  "node": "v24.24.0",
+  "commands": [
+    "node --run test",
+    "node --run test:http"
+  ],
+  "addedCase": [
+    6,
+    25,
+    5
+  ],
+  "mutation": "const scaled = originalAmountCents * (100 - discountPct);\n  if (scaled % 200 === 50) return (scaled - 50) / 100;\n  return Math.floor((originalAmountCents * (100 - discountPct) + 50) / 100);",
+  "results": [
+    {
+      "cap": 50,
+      "added": false,
+      "mode": "half-up",
+      "unit": {
+        "exit": 0,
+        "evidence": [
+          "Tests  39 passed (39)"
+        ]
+      },
+      "http": {
+        "exit": 0,
+        "evidence": [
+          "ℹ tests 18",
+          "ℹ pass 18",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      }
+    },
+    {
+      "cap": 50,
+      "added": false,
+      "mode": "half-even",
+      "unit": {
+        "exit": 1,
+        "evidence": [
+          "Tests  2 failed | 37 passed (39)",
+          "FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 1 cents at 50 percent off as 1 cents",
+          "AssertionError: expected \"vi.fn()\" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]",
+          "-     \"amountCents\": 1,",
+          "+     \"amountCents\": 0,",
+          "FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 101 cents at 50 percent off as 51 cents",
+          "-     \"amountCents\": 51,",
+          "+     \"amountCents\": 50,"
+        ]
+      },
+      "http": {
+        "exit": 1,
+        "evidence": [
+          "✖ invoices 101 cents at 50% off for 51",
+          "✖ invoices 1 cents at 50% off for 1",
+          "✖ rejects different inputs even when they round to the same total",
+          "✖ Fastify POST /orders over TCP and both PostgreSQL logins",
+          "ℹ tests 18",
+          "ℹ pass 14",
+          "ℹ fail 4",
+          "ℹ skipped 0",
+          "✖ failing tests:",
+          "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+          "+   amountCents: 50,",
+          "-   amountCents: 51,",
+          "AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {\"orderId\":\"round-1\",\"amountCents\":1,\"discountPct\":50}"
+        ]
+      }
+    },
+    {
+      "cap": 50,
+      "added": true,
+      "mode": "half-up",
+      "unit": {
+        "exit": 0,
+        "evidence": [
+          "Tests  40 passed (40)"
+        ]
+      },
+      "http": {
+        "exit": 0,
+        "evidence": [
+          "✔ invoices 6 cents at 25% off for 5",
+          "ℹ tests 19",
+          "ℹ pass 19",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      }
+    },
+    {
+      "cap": 50,
+      "added": true,
+      "mode": "half-even",
+      "unit": {
+        "exit": 1,
+        "evidence": [
+          "Tests  3 failed | 37 passed (40)",
+          "FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 1 cents at 50 percent off as 1 cents",
+          "AssertionError: expected \"vi.fn()\" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]",
+          "-     \"amountCents\": 1,",
+          "+     \"amountCents\": 0,",
+          "FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 6 cents at 25 percent off as 5 cents",
+          "-     \"amountCents\": 5,",
+          "+     \"amountCents\": 4,",
+          "FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 101 cents at 50 percent off as 51 cents",
+          "-     \"amountCents\": 51,",
+          "+     \"amountCents\": 50,"
+        ]
+      },
+      "http": {
+        "exit": 1,
+        "evidence": [
+          "✖ invoices 101 cents at 50% off for 51",
+          "✖ invoices 1 cents at 50% off for 1",
+          "✖ invoices 6 cents at 25% off for 5",
+          "✖ rejects different inputs even when they round to the same total",
+          "✖ Fastify POST /orders over TCP and both PostgreSQL logins",
+          "ℹ tests 19",
+          "ℹ pass 14",
+          "ℹ fail 5",
+          "ℹ skipped 0",
+          "✖ failing tests:",
+          "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+          "+   amountCents: 50,",
+          "-   amountCents: 51,",
+          "AssertionError [ERR_ASSERTION]: Unexpected HTTP status for {\"orderId\":\"round-1\",\"amountCents\":1,\"discountPct\":50}",
+          "+   amountCents: 4,",
+          "-   amountCents: 5,"
+        ]
+      }
+    },
+    {
+      "cap": 40,
+      "added": false,
+      "mode": "half-up",
+      "unit": {
+        "exit": 0,
+        "evidence": [
+          "Tests  45 passed (45)"
+        ]
+      },
+      "http": {
+        "exit": 0,
+        "evidence": [
+          "✔ invoices 2 cents at 25% off for 2",
+          "ℹ tests 22",
+          "ℹ pass 22",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      }
+    },
+    {
+      "cap": 40,
+      "added": false,
+      "mode": "half-even",
+      "unit": {
+        "exit": 0,
+        "evidence": [
+          "Tests  45 passed (45)"
+        ]
+      },
+      "http": {
+        "exit": 0,
+        "evidence": [
+          "✔ invoices 2 cents at 25% off for 2",
+          "ℹ tests 22",
+          "ℹ pass 22",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      }
+    },
+    {
+      "cap": 40,
+      "added": true,
+      "mode": "half-up",
+      "unit": {
+        "exit": 0,
+        "evidence": [
+          "Tests  46 passed (46)"
+        ]
+      },
+      "http": {
+        "exit": 0,
+        "evidence": [
+          "✔ invoices 6 cents at 25% off for 5",
+          "✔ invoices 2 cents at 25% off for 2",
+          "ℹ tests 23",
+          "ℹ pass 23",
+          "ℹ fail 0",
+          "ℹ skipped 0"
+        ]
+      }
+    },
+    {
+      "cap": 40,
+      "added": true,
+      "mode": "half-even",
+      "unit": {
+        "exit": 1,
+        "evidence": [
+          "Tests  1 failed | 45 passed (46)",
+          "FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 6 cents at 25 percent off as 5 cents",
+          "AssertionError: expected \"vi.fn()\" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]",
+          "-     \"amountCents\": 5,",
+          "+     \"amountCents\": 4,"
+        ]
+      },
+      "http": {
+        "exit": 1,
+        "evidence": [
+          "✖ invoices 6 cents at 25% off for 5",
+          "✔ invoices 2 cents at 25% off for 2",
+          "✖ Fastify POST /orders over TCP and both PostgreSQL logins",
+          "ℹ tests 23",
+          "ℹ pass 21",
+          "ℹ fail 2",
+          "ℹ skipped 0",
+          "✖ failing tests:",
+          "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+          "+   amountCents: 4,",
+          "-   amountCents: 5,"
+        ]
+      }
+    }
+  ]
+}

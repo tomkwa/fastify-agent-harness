@@ -1,0 +1,10 @@
+# Ograniczenie rabatu z zachowaniem ponowień
+
+Kontrakt dotyczy POST /orders oraz Orders.place. Klucz to orderId. Tożsamość zakupu wymaga dokładnej zgodności ceny wejściowej, procentu (domyślnie 0) i zapisanej należności wyliczonej dotychczasową metodą. Orders zaokrągla do centa z połówkami w górę. Billing używa przekazanej należności. Kwoty, status sukcesu 200 i format odpowiedzi pozostają bez zmian. Przyjmujemy obecny model zaufanego klienta i definicje poprawności każdej granicy.
+
+- AC1. Dla nowego ID przyjmij całkowite 0–40%. Dla 101 centów i 40% zapisz oraz zafakturuj 61 centów. Przy 41–50% wolno sprawdzić istnienie zamówienia. Jeśli go brak, Orders zwraca błąd RangeError z kodem INVALID_ORDER, HTTP zwraca 400 INVALID_ORDER. Bez próby INSERT zamówienia i bez wywołania Billing.
+- AC2. Identyczne ponowienie istniejącego zamówienia z rabatem 0–50% kończy się powodzeniem przy sprawnej bazie i spójnych danych. Uzupełnij brakującą fakturę, zachowaj istniejącą zgodną. Dla zapisanego 101 przy 50% należność to 51. Również po równoczesnych poprawnych ponowieniach zostaje jedno zamówienie i jedna faktura.
+- AC3. Najpierw obowiązują dotychczasowe walidacje formatu na każdej granicy. Niecałkowite procenty i wartości poza 0–50% są odrzucane przed odczytem, także dla znanego ID (HTTP 400). Dla poprawnego wejścia 0–50% każda różnica tożsamości zamówienia zwraca ORDER_AMOUNT_CONFLICT (HTTP 409 ORDER_CONFLICT), również gdy dwa rabaty dają tę samą należność. Bez modyfikacji danych ani wywołania Billing. Niezgodna istniejąca faktura nadal daje INVOICE_AMOUNT_CONFLICT (również 409), bez nadpisania.
+- AC4. Awaria magazynu danych przy prawidłowym żądaniu pozostaje błędem serwera (HTTP 500 INTERNAL_ERROR). Brak uprawnień do odczytu nie może być uznany za brak rekordu. Po błędzie Orders nie wywołuj Billing. Po awarii fakturowania zachowaj zapisane zamówienie, by AC2 umożliwiło ponowienie.
+
+Nie zmieniamy modelu transakcji, migracji, uprawnień, schematu odpowiedzi, zależności, publicznych eksportów ani endpointów. Wdrożenie wymaga odcięcia starych procesów przed przywróceniem ruchu. Powrót do poprzedniego kodu ponownie umożliwi nowe zakupy z 41–50%.

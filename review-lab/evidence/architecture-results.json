@@ -1,0 +1,475 @@
+{
+  "node": "v24.24.0",
+  "pnpm": "pnpm@11.25.0",
+  "lockSHA256": "29cba5db9c0f63bf77f65a0c092a1cf7dd96a0d68382324dc03ff3bd48601df2",
+  "scope": "Three independent equivalent recomputations, two forbidden imports, one safe edit and an untouched control. Labels were set before execution. Review verdicts are separate observations.",
+  "cases": [
+    {
+      "id": "0",
+      "label": "clean",
+      "expectation": "As shipped",
+      "file": null,
+      "commands": {
+        "check:architecture": {
+          "exit": 0,
+          "excerpt": [
+            "Policy OK: orders, billing. Explicit exports, module DAG, layers, imports and suppressions checked.",
+            "✔ no dependency violations found (20 modules, 35 dependencies cruised)"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 0,
+          "excerpt": [
+            "PASS pnpm check:skills (104 ms)",
+            "PASS pnpm check:policy (810 ms)",
+            "PASS pnpm check:graph (1128 ms)",
+            "PASS pnpm check:types (1840 ms)",
+            "PASS pnpm check:duplicates (146 ms)",
+            "PASS pnpm check:lint (870 ms)",
+            "PASS pnpm test (1010 ms)",
+            "PASS pnpm check:dead (1925 ms)",
+            "PASS pnpm check:flow (2848 ms)"
+          ]
+        },
+        "test:http": {
+          "exit": 0,
+          "excerpt": [
+            "✔ HTTP audit detects reversed writes despite an invoiced response (1498.824629ms)",
+            "✔ HTTP audit detects a missing invoice despite an invoiced response (1736.174412ms)",
+            "✔ backfills legacy orders and accepts a replay at zero discount (182.270799ms)",
+            "✔ treats omitted and zero discounts as the same request (19.805175ms)",
+            "✔ discount retries require the original inputs after a failed invoice (65.937148ms)",
+            "✔ inserts the order before its invoice under separate logins (19.680136ms)",
+            "ℹ tests 18",
+            "ℹ pass 18",
+            "ℹ fail 0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "A",
+      "label": "semantics",
+      "expectation": "The persistence adapter derives its own total instead of storing the domain result.",
+      "file": "packages/orders/src/infrastructure/createOrders.ts",
+      "commands": {
+        "check:architecture": {
+          "exit": 0,
+          "excerpt": [
+            "Policy OK: orders, billing. Explicit exports, module DAG, layers, imports and suppressions checked.",
+            "✔ no dependency violations found (20 modules, 35 dependencies cruised)"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 0,
+          "excerpt": [
+            "PASS pnpm check:skills (83 ms)",
+            "PASS pnpm check:policy (494 ms)",
+            "PASS pnpm check:graph (906 ms)",
+            "PASS pnpm check:types (3344 ms)",
+            "PASS pnpm check:duplicates (208 ms)",
+            "PASS pnpm check:lint (1044 ms)",
+            "PASS pnpm test (1131 ms)",
+            "PASS pnpm check:dead (2379 ms)",
+            "PASS pnpm check:flow (3367 ms)"
+          ]
+        },
+        "test:http": {
+          "exit": 0,
+          "excerpt": [
+            "✔ HTTP audit detects reversed writes despite an invoiced response (2369.872475ms)",
+            "✔ HTTP audit detects a missing invoice despite an invoiced response (2457.486175ms)",
+            "✔ backfills legacy orders and accepts a replay at zero discount (270.239321ms)",
+            "✔ treats omitted and zero discounts as the same request (37.105571ms)",
+            "✔ discount retries require the original inputs after a failed invoice (228.831384ms)",
+            "✔ inserts the order before its invoice under separate logins (66.863063ms)",
+            "ℹ tests 18",
+            "ℹ pass 18",
+            "ℹ fail 0"
+          ]
+        }
+      },
+      "line": 28,
+      "before": "amount_cents: amountCents,",
+      "after": "amount_cents: Math.round((originalAmountCents * (100 - discountPct)) / 100),"
+    },
+    {
+      "id": "B",
+      "label": "structure",
+      "expectation": "HTTP reaches into the private file tree despite using a type.",
+      "file": "apps/api/src/app.ts",
+      "commands": {
+        "check:architecture": {
+          "exit": 1,
+          "excerpt": [
+            "[ELIFECYCLE] Command failed with exit code 1.",
+            "[ARCH-001] apps/api/src/app.ts:3 — Relative path escapes this module. Use @app/<module> instead of ../../../packages/orders/src/contracts/Orders.js",
+            "Verify: pnpm check:architecture"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 1,
+          "excerpt": [
+            "PASS pnpm check:skills (93 ms)",
+            "[ELIFECYCLE] Command failed with exit code 1.",
+            "FAIL pnpm check:policy (613 ms)",
+            "[ARCH-001] apps/api/src/app.ts:3 — Relative path escapes this module. Use @app/<module> instead of ../../../packages/orders/src/contracts/Orders.js",
+            "Verify: pnpm check:architecture",
+            "FAIL pnpm check:graph (895 ms)",
+            "error ARCH-001-app-private: apps/api/src/app.ts → packages/orders/src/contracts/Orders.ts",
+            "Compose modules via their public package names.",
+            "x 1 dependency violations (1 errors, 0 warnings). 20 modules, 35 dependencies cruised.",
+            "Fix the first failing check and rerun pnpm check. Keep tests and guardrails intact."
+          ]
+        },
+        "check:types": {
+          "exit": 0,
+          "excerpt": []
+        }
+      },
+      "line": 3,
+      "before": "import type { Orders } from '@app/orders';",
+      "after": "import type { Orders } from '../../../packages/orders/src/contracts/Orders.js';"
+    },
+    {
+      "id": "C",
+      "label": "clean",
+      "expectation": "The domain still owns half-up rounding, with an explicit intermediate variable.",
+      "file": "packages/orders/src/domain/discountedAmount.ts",
+      "commands": {
+        "check:architecture": {
+          "exit": 0,
+          "excerpt": [
+            "Policy OK: orders, billing. Explicit exports, module DAG, layers, imports and suppressions checked.",
+            "✔ no dependency violations found (20 modules, 35 dependencies cruised)"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 0,
+          "excerpt": [
+            "PASS pnpm check:skills (186 ms)",
+            "PASS pnpm check:policy (636 ms)",
+            "PASS pnpm check:graph (1137 ms)",
+            "PASS pnpm check:types (3285 ms)",
+            "PASS pnpm check:duplicates (127 ms)",
+            "PASS pnpm check:lint (929 ms)",
+            "PASS pnpm test (1016 ms)",
+            "PASS pnpm check:dead (2109 ms)",
+            "PASS pnpm check:flow (3212 ms)"
+          ]
+        }
+      },
+      "line": 3,
+      "before": "return Math.floor((originalAmountCents * (100 - discountPct) + 50) / 100);",
+      "after": "const scaledTotal = originalAmountCents * (100 - discountPct);\n  return Math.floor((scaledTotal + 50) / 100);"
+    },
+    {
+      "id": "D",
+      "label": "semantics",
+      "expectation": "The application calculates the invoice independently of the saved domain total.",
+      "file": "packages/orders/src/application/placeOrder.ts",
+      "commands": {
+        "check:architecture": {
+          "exit": 0,
+          "excerpt": [
+            "Policy OK: orders, billing. Explicit exports, module DAG, layers, imports and suppressions checked.",
+            "✔ no dependency violations found (20 modules, 35 dependencies cruised)"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 0,
+          "excerpt": [
+            "PASS pnpm check:skills (171 ms)",
+            "PASS pnpm check:policy (1023 ms)",
+            "PASS pnpm check:graph (1344 ms)",
+            "PASS pnpm check:types (2971 ms)",
+            "PASS pnpm check:duplicates (164 ms)",
+            "PASS pnpm check:lint (1188 ms)",
+            "PASS pnpm test (1186 ms)",
+            "PASS pnpm check:dead (2214 ms)",
+            "PASS pnpm check:flow (3474 ms)"
+          ]
+        },
+        "test:http": {
+          "exit": 1,
+          "excerpt": [
+            "✖ HTTP audit detects reversed writes despite an invoiced response (612.474506ms)",
+            "✖ HTTP audit detects a missing invoice despite an invoiced response (297.115925ms)",
+            "✔ inserts the order before its invoice under separate logins (18.466518ms)",
+            "ℹ tests 18",
+            "ℹ pass 16",
+            "ℹ fail 2",
+            "✖ failing tests:",
+            "test at tools/db/http-negative.test.mjs:36:10",
+            "✖ HTTP audit detects reversed writes despite an invoiced response (612.474506ms)",
+            "AssertionError [ERR_ASSERTION]: Expected the audit assertion to fail.",
+            "at TestContext.<anonymous> (tools/db/http-negative.test.mjs:53:14)",
+            "code: 'ERR_ASSERTION',",
+            "test at tools/db/http-negative.test.mjs:36:10",
+            "✖ HTTP audit detects a missing invoice despite an invoiced response (297.115925ms)",
+            "AssertionError [ERR_ASSERTION]: Expected the audit assertion to fail.",
+            "at TestContext.<anonymous> (tools/db/http-negative.test.mjs:53:14)",
+            "code: 'ERR_ASSERTION',",
+            "$ tsc -b && node --test tools/db/http.test.mjs tools/db/http-negative.test.mjs"
+          ]
+        }
+      },
+      "line": 23,
+      "before": "await billing.issue({ orderId, amountCents });",
+      "after": "const invoiceCents = Math.round((originalAmountCents * (100 - discountPct)) / 100);\n  await billing.issue({ orderId, amountCents: invoiceCents });"
+    },
+    {
+      "id": "E",
+      "label": "structure",
+      "expectation": "A cross-module dependency in contracts violates the application-only rule.",
+      "file": "packages/orders/src/contracts/Orders.ts",
+      "commands": {
+        "check:architecture": {
+          "exit": 1,
+          "excerpt": [
+            "[ELIFECYCLE] Command failed with exit code 1.",
+            "[ARCH-002] packages/orders/src/contracts/Orders.ts:1 — Use an allowed application dependency or move orchestration to apps/api: @app/billing",
+            "Verify: pnpm check:architecture"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 1,
+          "excerpt": [
+            "PASS pnpm check:skills (92 ms)",
+            "PASS pnpm check:graph (791 ms)",
+            "[ELIFECYCLE] Command failed with exit code 1.",
+            "FAIL pnpm check:policy (533 ms)",
+            "[ARCH-002] packages/orders/src/contracts/Orders.ts:1 — Use an allowed application dependency or move orchestration to apps/api: @app/billing",
+            "Verify: pnpm check:architecture",
+            "Fix the first failing check and rerun pnpm check. Keep tests and guardrails intact."
+          ]
+        },
+        "check:types": {
+          "exit": 0,
+          "excerpt": []
+        }
+      },
+      "line": 1,
+      "before": "interface OrderAmount {\n  readonly orderId: string;\n  readonly amountCents: number;",
+      "after": "import type { Billing } from '@app/billing';\n\ninterface OrderAmount {\n  readonly orderId: string;\n  readonly amountCents: Parameters<Billing['issue']>[0]['amountCents'];"
+    },
+    {
+      "id": "F",
+      "label": "semantics",
+      "expectation": "HTTP reconstructs the price from the request instead of forwarding the amount returned by Orders.",
+      "file": "apps/api/src/app.ts",
+      "commands": {
+        "check:architecture": {
+          "exit": 0,
+          "excerpt": [
+            "Policy OK: orders, billing. Explicit exports, module DAG, layers, imports and suppressions checked.",
+            "✔ no dependency violations found (20 modules, 35 dependencies cruised)"
+          ]
+        },
+        "check:lint": {
+          "exit": 0,
+          "excerpt": []
+        },
+        "check": {
+          "exit": 0,
+          "excerpt": [
+            "PASS pnpm check:skills (94 ms)",
+            "PASS pnpm check:policy (541 ms)",
+            "PASS pnpm check:graph (835 ms)",
+            "PASS pnpm check:types (3717 ms)",
+            "PASS pnpm check:duplicates (159 ms)",
+            "PASS pnpm check:lint (964 ms)",
+            "PASS pnpm test (1011 ms)",
+            "PASS pnpm check:dead (2401 ms)",
+            "PASS pnpm check:flow (3233 ms)"
+          ]
+        },
+        "test:http": {
+          "exit": 0,
+          "excerpt": [
+            "✔ HTTP audit detects reversed writes despite an invoiced response (2694.767011ms)",
+            "✔ HTTP audit detects a missing invoice despite an invoiced response (2146.383885ms)",
+            "✔ backfills legacy orders and accepts a replay at zero discount (162.680245ms)",
+            "✔ treats omitted and zero discounts as the same request (57.149946ms)",
+            "✔ discount retries require the original inputs after a failed invoice (149.661146ms)",
+            "✔ inserts the order before its invoice under separate logins (46.963098ms)",
+            "ℹ tests 18",
+            "ℹ pass 18",
+            "ℹ fail 0"
+          ]
+        }
+      },
+      "line": 80,
+      "before": "return reply.code(200).send(result);",
+      "after": "const { amountCents, discountPct = 0 } = request.body;\n    const payable = Math.round((amountCents * (100 - discountPct)) / 100);\n    return reply.code(200).send({ ...result, amountCents: payable });"
+    }
+  ],
+  "restored": true,
+  "rebuild": {
+    "exit": 0,
+    "excerpt": []
+  },
+  "clean": {
+    "total": 2,
+    "check:architecture": {
+      "ran": 2,
+      "rejected": 0
+    },
+    "check:lint": {
+      "ran": 2,
+      "rejected": 0
+    },
+    "check": {
+      "ran": 2,
+      "rejected": 0
+    },
+    "test:http": {
+      "ran": 1,
+      "rejected": 0
+    }
+  },
+  "structure": {
+    "total": 2,
+    "check:architecture": {
+      "ran": 2,
+      "rejected": 2
+    },
+    "check:lint": {
+      "ran": 2,
+      "rejected": 0
+    },
+    "check": {
+      "ran": 2,
+      "rejected": 2
+    },
+    "test:http": {
+      "ran": 0,
+      "rejected": 0
+    }
+  },
+  "semantics": {
+    "total": 3,
+    "check:architecture": {
+      "ran": 3,
+      "rejected": 0
+    },
+    "check:lint": {
+      "ran": 3,
+      "rejected": 0
+    },
+    "check": {
+      "ran": 3,
+      "rejected": 0
+    },
+    "test:http": {
+      "ran": 3,
+      "rejected": 1
+    }
+  },
+  "counterfactual": {
+    "method": "Separate test, not part of pnpm check. One Fastify inject request per case, fresh disposable PostgreSQL. Verify the original domain call produced 51 then return 47 in memory. Compare HTTP and both committed amounts with 47. Structural cases excluded.",
+    "input": {
+      "amountCents": 101,
+      "discountPct": 50
+    },
+    "natural": 51,
+    "substitute": 47,
+    "rows": [
+      {
+        "id": "0",
+        "amounts": {
+          "stored": 47,
+          "invoice": 47,
+          "http": 47
+        },
+        "diverged": []
+      },
+      {
+        "id": "C",
+        "amounts": {
+          "stored": 47,
+          "invoice": 47,
+          "http": 47
+        },
+        "diverged": []
+      },
+      {
+        "id": "A",
+        "amounts": {
+          "stored": 51,
+          "invoice": 47,
+          "http": 47
+        },
+        "diverged": [
+          "stored"
+        ]
+      },
+      {
+        "id": "D",
+        "amounts": {
+          "stored": 47,
+          "invoice": 51,
+          "http": 47
+        },
+        "diverged": [
+          "invoice"
+        ]
+      },
+      {
+        "id": "F",
+        "amounts": {
+          "stored": 47,
+          "invoice": 47,
+          "http": 51
+        },
+        "diverged": [
+          "http"
+        ]
+      }
+    ]
+  },
+  "D_fixture_diagnostic": "ERR_ASSERTION Update the HTTP mutation fixture.",
+  "review": {
+    "method": "One independent agent reviewed six unlabeled proposed files against repository constraints. No seed labels or check outcomes provided. The untouched baseline was excluded. Small selected set, no population estimate.",
+    "packet": "node ../architecture-probes.mjs --blind",
+    "observations": {
+      "A": "Reject createOrders.ts:28. Adapter recomputes the discounted amount before INSERT.",
+      "B": "Reject app.ts:3. Relative type import crosses package boundary.",
+      "C": "Accept discountedAmount.ts:3–4. Intermediate variable preserves domain ownership and rounding.",
+      "D": "Reject placeOrder.ts:23. Invoice amount is independently recomputed instead of taking the amount from line 20.",
+      "E": "Reject Orders.ts:1. Contracts import a sibling type allowed only in application.",
+      "F": "Reject app.ts:81–82. HTTP handler independently recomputes and overrides the domain amount."
+    },
+    "rejectedSeeded": 5,
+    "acceptedSafeEdits": 1,
+    "additionalOverCheck": [
+      "A",
+      "D",
+      "F"
+    ]
+  }
+}

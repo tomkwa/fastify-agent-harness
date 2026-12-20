@@ -1,0 +1,325 @@
+[Archiwum] Historyczny przebieg pilotażowy. Demo nie powtarza tego polecenia.
+
+
+ RUN  v4.1.12 <pilot>
+
+ ❯ packages/orders/tests/placeOrder.test.ts (27 tests | 15 failed) 39ms
+     × writes before billing, then acknowledges the invoice 9ms
+     × charges 1 cents at 50 percent off as 1 cents 1ms
+     × charges 101 cents at 50 percent off as 51 cents 1ms
+     × charges 102 cents at 49 percent off as 52 cents 1ms
+     × charges 100 cents at 10 percent off as 90 cents 1ms
+     × charges 51 cents at 1 percent off as 50 cents 0ms
+     × charges 49 cents at 1 percent off as 49 cents 1ms
+     × charges 2147483647 cents at 0 percent off as 2147483647 cents 1ms
+     × charges 2147483647 cents at 50 percent off as 1073741824 cents 2ms
+     × rejects discount -1 before either write without HTTP validation 3ms
+     × rejects discount 0.1 before either write without HTTP validation 1ms
+     × rejects discount 51 before either write without HTTP validation 1ms
+     × rejects discount NaN before either write without HTTP validation 1ms
+     × rejects discount Infinity before either write without HTTP validation 1ms
+     × rejects discount 9007199254740992 before either write without HTTP validation 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > writes before billing, then acknowledges the invoice
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+      "amountCents": 150,
+-     "discountPct": 0,
+      "orderId": "o-1",
+-     "originalAmountCents": 150,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:28:18
+     26|     const order = await placeOrder(request, save, { issue });
+     27|
+     28|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...request, origina…
+       |                  ^
+     29|     expect(save).toHaveBeenCalledBefore(issue);
+     30|     expect(issue).toHaveBeenCalledExactlyOnceWith(request);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 1 cents at 50 percent off as 1 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+      "amountCents": 1,
+-     "discountPct": 50,
+      "orderId": "o-1",
+-     "originalAmountCents": 1,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 101 cents at 50 percent off as 51 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+-     "amountCents": 51,
+-     "discountPct": 50,
++     "amountCents": 101,
+      "orderId": "o-1",
+-     "originalAmountCents": 101,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 102 cents at 49 percent off as 52 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+-     "amountCents": 52,
+-     "discountPct": 49,
++     "amountCents": 102,
+      "orderId": "o-1",
+-     "originalAmountCents": 102,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 100 cents at 10 percent off as 90 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+-     "amountCents": 90,
+-     "discountPct": 10,
++     "amountCents": 100,
+      "orderId": "o-1",
+-     "originalAmountCents": 100,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 51 cents at 1 percent off as 50 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+-     "amountCents": 50,
+-     "discountPct": 1,
++     "amountCents": 51,
+      "orderId": "o-1",
+-     "originalAmountCents": 51,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 49 cents at 1 percent off as 49 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+      "amountCents": 49,
+-     "discountPct": 1,
+      "orderId": "o-1",
+-     "originalAmountCents": 49,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 2147483647 cents at 0 percent off as 2147483647 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+      "amountCents": 2147483647,
+-     "discountPct": 0,
+      "orderId": "o-1",
+-     "originalAmountCents": 2147483647,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > charges 2147483647 cents at 50 percent off as 1073741824 cents
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { orderId: 'o-1', …(3) } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+-     "amountCents": 1073741824,
+-     "discountPct": 50,
++     "amountCents": 2147483647,
+      "orderId": "o-1",
+-     "originalAmountCents": 2147483647,
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/orders/tests/placeOrder.test.ts:49:18
+     47|     const result = await placeOrder(input, save, { issue });
+     48|     const total = { orderId: request.orderId, amountCents };
+     49|     expect(save).toHaveBeenCalledExactlyOnceWith({ ...total, originalA…
+       |                  ^
+     50|     expect(save).toHaveBeenCalledBefore(issue);
+     51|     expect(issue).toHaveBeenCalledExactlyOnceWith(total);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > rejects discount -1 before either write without HTTP validation
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > rejects discount 0.1 before either write without HTTP validation
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > rejects discount 51 before either write without HTTP validation
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > rejects discount NaN before either write without HTTP validation
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > rejects discount Infinity before either write without HTTP validation
+ FAIL  packages/orders/tests/placeOrder.test.ts > order coordination > rejects discount 9007199254740992 before either write without HTTP validation
+AssertionError: promise resolved "{ orderId: 'o-1', …(2) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "amountCents": 150,
++   "orderId": "o-1",
++   "status": "invoiced",
+  }
+
+ ❯ packages/orders/tests/placeOrder.test.ts:61:55
+     59|       const issue = vi.fn<BillingPort['issue']>();
+     60|       const input = { ...request, discountPct };
+     61|       await expect(placeOrder(input, save, { issue })).rejects.toThrow…
+       |                                                       ^
+     62|       expect(save).not.toHaveBeenCalled();
+     63|       expect(issue).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  15 failed | 12 passed (27)
+   Start at  13:54:52
+   Duration  436ms (transform 51ms, setup 0ms, import 70ms, tests 39ms, environment 0ms)
+

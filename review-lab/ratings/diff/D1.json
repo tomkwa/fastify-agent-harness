@@ -1,0 +1,11 @@
+{
+  "verdict": "CHANGES",
+  "findings": [
+    {
+      "severity": "should",
+      "evidence": "W placeOrder.test.ts i http.test.mjs przypadki 1 i 101 centów przy 50% wykrywały zaokrąglanie połówek do parzystej (0 zamiast 1 i 50 zamiast 51). Teraz jedyna połówka to 1,5 przy 2 centach i 25%, a obie reguły dają 2. Przy dozwolonych 6 centach i 25% błędna reguła dałaby 4 zamiast 5 centów w zamówieniu i na fakturze.",
+      "fix": "Dodaj [6, 25, 5] do obu tabel przypadków."
+    }
+  ],
+  "summary": "Fastify zwraca 400, a Orders.place przez validateOrder odrzuca rabaty powyżej 40% przed zapisem i fakturowaniem, także przy ponowieniu. Obliczenia i dane pozostają bez zmian. Testy nadal wykrywają zaokrąglanie zawsze w górę, przepełnienie int4 przy mnożeniu i porównywanie wyłącznie sumy przy ponowieniu."
+}

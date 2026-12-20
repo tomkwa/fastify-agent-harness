@@ -1,0 +1,6 @@
+# Rabat procentowy dla POST /orders
+AC1. discountPct to opcjonalna liczba całkowita 0–50, brak oznacza 0. amountCents to kwota początkowa w dotychczasowym zakresie. Nie konwertujemy tekstu, null ani wartości logicznych. Błędne dane to 400 INVALID_ORDER bez zapisu.
+AC2. Końcową należność zaokrąglamy tylko raz do najbliższego centa, z połówkami w górę. Dla 101 oraz 1 centa przy 50% kwoty to 51 i 1. HTTP 200 zwraca dotychczasowe pola orderId, amountCents (wynik), status invoiced. Oba moduły zapisują ten sam wynik.
+AC3. Dla tego samego ID porównujemy kwotę wyjściową i znormalizowany rabat. Zmiana któregokolwiek pola to 409 ORDER_CONFLICT przed Billing, również przy identycznym wyniku. Dotychczasowe zamówienia traktujemy jak pierwotną kwotę z rabatem 0%. Równoczesne prawidłowe ponowienia mają skutkować pojedynczym zamówieniem i fakturą.
+AC4. Po awarii zapisu zamówienia HTTP 500 i brak obu zapisów. Awaria zapisu faktury to 500 z utrwalonym zamówieniem. Po naprawie 100 z 10% → 90 z 0% dla tego samego ID ma dać 409 i nadal brak faktury. Powtórzenie oryginału daje 200 i jedną fakturę na 90.
+Bez kuponów, kampanii, podatków i integracji z płatnościami. Przykład wyłącznie lokalny dla zaufanego wywołującego.

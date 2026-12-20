@@ -1,0 +1,38 @@
+diff --git a/packages/orders/tests/placeOrder.test.ts b/packages/orders/tests/placeOrder.test.ts
+index 6b0c63825bfde88379044c1c9043162261a65b06..52a7daa813b0264ab13dc7b8b71bb62ab1f0ba4f 100644
+--- a/packages/orders/tests/placeOrder.test.ts
++++ b/packages/orders/tests/placeOrder.test.ts
+@@ -1,7 +1,10 @@
+ import { describe, expect, it, vi } from 'vitest';
+ import { placeOrder } from '../src/application/placeOrder.js';
+ import type { BillingPort, SaveOrder } from '../src/application/placeOrder.js';
+-import { validateOrder } from '../src/domain/validateOrder.js';
++import { validateOrder as checkOrder } from '../src/domain/validateOrder.js';
++
++// The same cases exercise both the two-argument validator and its three-argument successor.
++const validateOrder: (id: string, amount: number, discountPct: number) => void = checkOrder;
+ 
+ describe('order invariants', () => {
+   it.each([1, 2_147_483_647])('accepts %i cents', (amount) => {
+diff --git a/tools/db/http.test.mjs b/tools/db/http.test.mjs
+index e8590e6bc4b3b4d8e6686d293682e7cf92ecb285..9042b404e59ede8da642ecdc29ac101b28338440 100644
+--- a/tools/db/http.test.mjs
++++ b/tools/db/http.test.mjs
+@@ -52,7 +52,7 @@ async function persisted(urls, expected, invoiced = true) {
+   const { orderId, amountCents, originalAmountCents = amountCents, discountPct = 0 } = expected;
+   const order = await readOwn(
+     urls.orders,
+-    'SELECT amount_cents, original_amount_cents, discount_pct FROM orders.orders WHERE id = $1',
++    'SELECT * FROM orders.orders WHERE id = $1',
+     orderId,
+   );
+   const invoice = await readOwn(
+@@ -61,7 +61,7 @@ async function persisted(urls, expected, invoiced = true) {
+     orderId,
+   );
+   assert.deepEqual(order, [
+-    { amount_cents: amountCents, original_amount_cents: originalAmountCents, discount_pct: discountPct },
++    { id: orderId, amount_cents: amountCents, original_amount_cents: originalAmountCents, discount_pct: discountPct },
+   ]);
+   assert.deepEqual(invoice, invoiced ? [{ amount_cents: amountCents }] : []);
+ }
