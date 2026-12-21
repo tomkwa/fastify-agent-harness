@@ -43,15 +43,27 @@ Hook z nagłówkiem zadania czyta również sprawdzony [graf Graphify](graphify.
 
 1. **Po edycji** Codex przekazuje patch przez `PostToolUse` dla `apply_patch`. Claude Code używa `PostToolUse` dla `Edit`, `Write` i `MultiEdit`. Cursor używa `postToolUse` dla `Write`, żeby przekazać agentowi `additional_context`. Gdy brakuje ścieżki w wyniku Cursor, adapter szuka zmienionych i nowych plików przez Git.
 2. **Oxlint** dostaje istniejące pliki TypeScript z katalogów `src` i `tests` pod `apps/*` oraz `packages/*`. Limit wynosi 8 sekund. Przekazywane są osobne argumenty po `--`. Ścieżki po rozwiązaniu dowiązań muszą nadal należeć do dozwolonych katalogów. Hook nie cofa ani nie nadpisuje zmian. Zapis przez powłokę lub inne narzędzie może ominąć tę szybką kontrolę.
-3. **Przy kończeniu tury** adapter uruchamia `pnpm check:agent` z limitem 90 sekund, gdy Git wykrywa zmiany lub gdy stan repozytorium jest niedostępny. Dotyczy to także zmian sprzed tury. Czyste repozytorium po lokalnym commicie pomija tę kontrolę. W razie błędu Codex i Claude otrzymują `decision: block` z instrukcją, Cursor otrzymuje `followup_message`.
+3. **Przy kończeniu tury** adapter uruchamia `pnpm check:agent` z limitem 90 sekund, gdy Git wykrywa zmiany lub gdy stan repozytorium jest niedostępny. Dotyczy to także zmian sprzed tury. Czyste repozytorium po lokalnym commicie pomija tę kontrolę. W razie błędu Codex i Claude otrzymują `decision: block` z instrukcją, Cursor otrzymuje `followup_message`. Wyjątkiem jest zapisany RED w trybie `high`, opisany niżej.
 4. **Jedna próba poprawki** jest dozwolona, gdy `stop_hook_active` ma wartość `false` albo Cursor zgłasza `status: completed` i `loop_count: 0`. Przy kolejnym zatrzymaniu agent powinien już sam wykonać weryfikację i zgłosić pozostałe problemy. Wadliwy lub nieznany stan pętli kończy działanie adaptera bez żądania kontynuacji.
 5. **Git** sprawdza aktualną zawartość plików wskazanych przez indeks. Przy częściowym `git add` może się ona różnić od zawartości commitu. Hooki lokalne można pominąć. Na serwerze wymagaj zielonego CI dla wersji kodu przeznaczonej do scalania.
+
+**Zapisany RED w trybie `high`.** Na gałęzi `feature/<id>` z ryzykiem `high` adapter sprawdza, czy w `pnpm check:agent` zawiodły wyłącznie testy (`test`). Jeśli tak, a `red.json` jest aktualny dla tej funkcji, jej bazy i testów w indeksie, uruchamia testy jednostkowe ponownie tak samo jak `pnpm factory red`. Gdy wynik jest identyczny z zapisanym (ten sam skrót raportu, porażki wyłącznie jako asercje w plikach testów akceptacyjnych), tura może się zakończyć. Codex i Claude dostają `systemMessage` z następnym krokiem. Cursor dostaje pusty wynik, bo jego `followup_message` zawsze kontynuuje pracę.
+
+| Stan funkcji `high` | Reakcja na nieudane testy |
+| --- | --- |
+| Testy w indeksie, brak aktualnego RED | Blokada z poleceniem `pnpm factory red <id>`. Bez zapisu hook nie odróżni zamierzonej porażki od błędu |
+| RED zapisany, recenzja CASES w toku lub zwróciła uwagi | Koniec tury, gdy zawodzi dokładnie zapisany RED |
+| CASES zatwierdzone, przed pierwszym `slice` | Jak wyżej. Następny krok to `pnpm factory slice` |
+| Wdrażanie w toku, część testów nadal czerwona | Jedna kontynuacja z następnym krokiem `slice`. `red.json` nie zapisuje każdego testu, więc hook nie odróżni planowanej porażki od regresji testu kontrolnego |
+| Wszystkie zadania zielone | Testy przechodzą. Blokują tylko inne błędy |
+
+Każdy inny błąd nadal blokuje: lint, typy, architektura, polityka, dodatkowy lub inaczej zawodzący test, test poza dozwolonymi lokalizacjami, nieaktualny RED i RED innej funkcji. Komunikat blokady w trybie `high` zabrania osłabiania testów akceptacyjnych. Jako jedyną drogę ich poprawy wskazuje [ponowne RED i recenzję CASES](high-risk.md). Funkcje `standard` i praca poza funkcją zachowują dotychczasowy komunikat. Wyjątek opiera się na `red.json` i historii recenzji zapisanych przez CLI. Podrobienie go wymaga ręcznego zapisu tych plików przez powłokę, czyli tego samego, co obejście samej bramki CASES.
 
 Adapter pobiera maksymalnie 32 768 znaków diagnostyki z początku wyjścia. Do kontynuacji dołącza do ośmiu identyfikatorów reguł i do trzech stałych wskazówek. Pełny komunikat zobaczysz, uruchamiając `pnpm check:lint` lub `pnpm check:agent`. Surowy tekst logu z kodu testowego nie staje się treścią kolejnego polecenia dla agenta.
 
 ## Zakres testów
 
-Testy tworzą tymczasowe repozytorium z nazwą zawierającą spacje. Wczytują komendy z trzech konfiguracji, uruchamiają je z przykładowym JSON-em przez standardowe wejście i sprawdzają odpowiedzi. Używają lokalnego Oxlint, prawdziwego Git, pnpm i Lefthook. W małym projekcie testowym `check:agent` i `check` to kontrolowane komendy, które zwracają sukces albo `ARCH-001`. Testy obejmują działanie adapterów, próbę wstrzyknięcia polecenia przez nazwę pliku oraz ograniczenie pętli. Integrację z konkretną wersją interfejsu agenta i jego ustawieniami zaufania sprawdzisz w logach tej aplikacji.
+Testy tworzą tymczasowe repozytorium z nazwą zawierającą spacje. Wczytują komendy z trzech konfiguracji, uruchamiają je z przykładowym JSON-em przez standardowe wejście i sprawdzają odpowiedzi. Używają lokalnego Oxlint, prawdziwego Git, pnpm i Lefthook. W małym projekcie testowym `check:agent` i `check` to kontrolowane komendy, które zwracają sukces albo `ARCH-001`. Testy obejmują działanie adapterów, próbę wstrzyknięcia polecenia przez nazwę pliku oraz ograniczenie pętli. `stop-red.test.mjs` prowadzi funkcję `high` przez prawdziwe CLI i `pnpm check:agent` z przełączanymi kontrolami. Sprawdza każdy stan z tabeli powyżej i przypadki, które muszą nadal blokować. Integrację z konkretną wersją interfejsu agenta i jego ustawieniami zaufania sprawdzisz w logach tej aplikacji.
 
 ## Dokumentacja formatów
 

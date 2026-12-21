@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { digest, ensure, issue, ticketFor, validName } from './protocol.mjs';
-import { accept, complete, configOf, file, git, readJSON, save, state, tree } from './workflow.mjs';
+import { digest, ensure, issue, stagesFor, ticketFor, validName } from './protocol.mjs';
+import { accept, complete, configOf, file, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
 
 import { recordRed, recordSlice, requireSlices } from './evidence.mjs';
+import { isProseDoc } from './gates.mjs';
 import { focusFor, remember } from './focus.mjs';
 
 const [, , cmd = 'help', id, arg, confirm] = process.argv;
@@ -15,6 +16,7 @@ const usage = [
   'pnpm factory red <id>   (high, tests only after PLAN)',
   'pnpm factory slice <id> T1 http|unit "literal test name"   (high, after CASES)',
   'pnpm factory status|run|request|prove|check <id>',
+  'pnpm factory rebase <id>   (after git rebase main or git merge main; then run)',
   'pnpm factory submit <id> <ticket> -   (review JSON on stdin)',
   'pnpm factory approve <id> <ticket>    (only after the user agrees in chat)',
   'pnpm factory publish <id> github|gitea --confirm',
@@ -215,6 +217,27 @@ function prove() {
   afterImport();
 }
 
+// Both sides of every change since the merge base, renames split, must be allowlisted prose in a regular file.
+function proseOnly(base) {
+  const raw = git('diff', '--raw', '-z', '--no-renames', '--no-ext-diff', base + '...HEAD').split('\0');
+  const files = [];
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const [before, after] = raw[i].slice(1).split(' ');
+    ensure(
+      isProseDoc(raw[i + 1]) && [before, after].every((mode) => ['000000', '100644'].includes(mode)),
+      'Expected exact base and feature/<id> branch. Only README.md and docs/*.md may change without a feature, see docs/factory-loop.md: ' +
+        JSON.stringify(raw[i + 1]),
+    );
+    files.push(raw[i + 1]);
+  }
+  ensure(files.length, 'Expected exact base and feature/<id> branch. No documentation change found.');
+  return {
+    accepted: true,
+    reason: 'Documentation only. README.md and docs/*.md need no feature, see docs/factory-loop.md.',
+    files,
+  };
+}
+
 async function main() {
   switch (cmd) {
     case 'help':
@@ -256,16 +279,29 @@ async function main() {
     case 'prove':
       prove();
       return;
+    case 'rebase': {
+      ensure(process.argv.length === 4, 'rebase <id>');
+      rebase(id);
+      // Local comparisons point at the old base. The next reviewers get complete packets.
+      const packet = packetPath();
+      for (const stage of stagesFor('high')) {
+        rmSync(packet + '.' + stage, { force: true });
+      }
+      afterImport();
+      return;
+    }
     case 'check':
       out(complete(id));
       return;
     case 'ci': {
+      const head = process.env.FACTORY_HEAD_REF;
+      const prose = Boolean(head) && !head.startsWith('feature/');
       ensure(
-        /^[a-f0-9]{40,64}$/.test(arg) && validName(id) && process.env.FACTORY_HEAD_REF === 'feature/' + id,
+        /^[a-f0-9]{40,64}$/.test(arg) && (prose || (validName(id) && head === 'feature/' + id)),
         'Expected exact base and feature/<id> branch.',
       );
       ensure(!git('status', '--porcelain', '--untracked-files=all'), 'CI checkout must be clean.');
-      out(complete(id, arg));
+      out(prose ? proseOnly(arg) : complete(id, arg));
       return;
     }
     case 'publish': {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { issue, stages, validName } from './protocol.mjs';
-import { accept, complete, configOf, git, readJSON, save, state, tree } from './workflow.mjs';
+import { accept, complete, configOf, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
 
 const id = 'order-discounts';
 const folder = '.features/' + id;
@@ -281,6 +281,115 @@ void test('review is portable across user Git diff preferences', (t) => {
   f.ready();
   git('config', 'diff.noprefix', 'true');
   assert.equal(complete(id, f.base).stage, 'ready');
+});
+
+// Another feature lands on main while this one waits: its metadata, code and test.
+function mainMoves(files) {
+  git('switch', '-q', 'main');
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, body);
+  }
+  git('add', '.');
+  git('commit', '-qm', 'Merge another feature');
+  git('switch', '-q', 'feature/' + id);
+  return git('rev-parse', 'main').trim();
+}
+const other = { '.features/other/config.json': '{}\n', 'other.ts': 'export const other = 1;\n' };
+
+void test('after main moves, rebase keeps SPEC and PLAN, repeats proof and code reviews, then passes CI', (t) => {
+  const f = fixture(t);
+  f.ready();
+  git('commit', '-qm', 'Feature');
+  const main = mainMoves(other);
+  assert.throws(() => complete(id, main), /Base changed\. .*pnpm factory rebase order-discounts/);
+  git('rebase', '-q', 'main');
+  for (const step of [() => state(id), () => complete(id), () => complete(id, main)]) {
+    assert.throws(step, /Main moved into this branch.*pnpm factory rebase order-discounts/);
+  }
+  rebase(id);
+  const moved = state(id);
+  assert.deepEqual(moved.passed, ['idea', 'refine', 'spec', 'plan']);
+  assert.match(moved.todo, /Stale proof/);
+  save(folder + '/proof.json', { base: main, tree: tree(), exit: 0, command: 'pnpm verify' });
+  const { payload } = state(id).request;
+  assert.deepEqual(payload.files, ['amount.ts']);
+  assert.doesNotMatch(payload.diff, /other/);
+  for (const stage of ['build', 'review', 'pr']) {
+    assert.equal(state(id).stage, stage);
+    f.submit();
+  }
+  git('add', folder);
+  assert.equal(complete(id).stage, 'ready');
+  git('commit', '-qm', 'Feature on the current main');
+  assert.equal(complete(id, main).stage, 'ready');
+  assert.throws(() => complete(id, f.base), /Base changed/);
+  // Touching a file from main later still reopens the plan.
+  writeFileSync('other.ts', 'export const other = 2;\n');
+  git('add', 'other.ts');
+  assert.equal(state(id).stage, 'plan');
+  assert.deepEqual(state(id).request.payload.main.files, ['other.ts']);
+  assert.throws(() => complete(id, main), /Blocked at plan/);
+});
+
+void test('main changing a file the feature also changes reopens the plan review and decision, not SPEC', (t) => {
+  const f = fixture(t);
+  f.ready();
+  git('commit', '-qm', 'Feature');
+  mainMoves({ 'amount.ts': 'export const amount = 95;\n' });
+  assert.throws(() => git('rebase', '-q', 'main'));
+  assert.throws(() => rebase(id), /Resolve merge conflicts/);
+  writeFileSync('amount.ts', 'export const amount = 90;\n');
+  git('add', 'amount.ts');
+  git('-c', 'core.editor=true', 'rebase', '--continue');
+  rebase(id);
+  const reopened = state(id);
+  assert.deepEqual(reopened.passed, ['idea', 'refine', 'spec']);
+  assert.equal(reopened.stage, 'plan');
+  assert.equal(reopened.todo, 'review');
+  assert.deepEqual(reopened.request.payload.main.files, ['amount.ts']);
+  assert.match(reopened.request.payload.main.diff, /\+export const amount = 95;/);
+  f.submit();
+  assert.equal(state(id).todo, 'decision');
+  f.submit();
+  assert.equal(state(id).stage, 'build');
+});
+
+void test('a recorded base must be a commit of main inside the branch, and cannot be dropped later', (t) => {
+  const f = fixture(t);
+  f.ready();
+  git('commit', '-qm', 'Feature');
+  // Hiding the feature's own commit behind a forged base.
+  save(folder + '/base.json', { base: git('rev-parse', 'HEAD').trim() });
+  assert.throws(() => state(id), /Invalid base\.json/);
+  rmSync(folder + '/base.json');
+  assert.throws(() => rebase(id), /Update main and bring it/);
+  const main = mainMoves(other);
+  assert.throws(() => rebase(id), /Update main and bring it/);
+  save(folder + '/base.json', { base: main });
+  assert.throws(() => state(id), /Invalid base\.json/);
+  rmSync(folder + '/base.json');
+  git('merge', '-q', 'main', '-m', 'Merge main');
+  assert.throws(() => state(id), /Main moved into this branch/);
+  rebase(id);
+  assert.match(state(id).todo, /Stale proof/);
+  rmSync(folder + '/base.json');
+  assert.throws(() => state(id), /Main moved into this branch/);
+  // A stale local main does not hide a newer origin/main that the branch already contains.
+  rebase(id);
+  git('add', folder);
+  git('commit', '-qm', 'Refresh');
+  git('switch', '-q', '--detach', 'main');
+  writeFileSync('upstream.ts', 'export const upstream = 1;\n');
+  git('add', 'upstream.ts');
+  git('commit', '-qm', 'Upstream');
+  const upstream = git('rev-parse', 'HEAD').trim();
+  git('update-ref', 'refs/remotes/origin/main', upstream);
+  git('switch', '-q', 'feature/' + id);
+  git('merge', '-q', upstream, '-m', 'Merge origin/main');
+  assert.throws(() => state(id), /Main moved into this branch/);
+  rebase(id);
+  assert.equal(readJSON(folder + '/base.json').base, upstream);
 });
 
 void test('three clients block business writes before plan, permit Markdown, then reopen after edits', async (t) => {

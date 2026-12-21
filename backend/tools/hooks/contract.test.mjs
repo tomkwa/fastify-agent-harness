@@ -173,6 +173,11 @@ void test('Git pre-commit rejects lint and pre-push propagates the project resul
   writeFileSync(full, 'export const id = 44;\n');
   cmd('git', ['add', '--', filename]);
   cmd('git', ['commit', '-qm', 'valid']);
+  // Documentation outside feature/<id> commits without a feature, matching the CI exemption.
+  cmd('git', ['switch', '-qc', 'docs/typo']);
+  writeFileSync(join(dir, 'README.md'), 'Typo fixed\n');
+  cmd('git', ['add', 'README.md']);
+  cmd('git', ['commit', '-qm', 'docs: fix typo']);
   cmd(lefthook, ['run', 'pre-push']);
   writeFileSync(join(dir, 'fail'), '');
   assert.match(cmd(lefthook, ['run', 'pre-push'], '', false), /ARCH-001/);

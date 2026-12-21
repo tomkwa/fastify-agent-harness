@@ -81,20 +81,59 @@ function execute(command, args, timeout) {
     }, timeout);
     child.once('error', () => {
       clearTimeout(timer);
-      resolve('Cannot launch check. Verify Node, pnpm and the frozen install.');
+      resolve({ issue: 'Cannot launch check. Verify Node, pnpm and the frozen install.', failed: [] });
     });
     child.once('close', (code) => {
       clearTimeout(timer);
       if (timedOut) {
-        return resolve('Check timed out.');
+        return resolve({ issue: 'Check timed out.', failed: [] });
       }
       if (code === 0) {
-        return resolve('');
+        return resolve({ issue: '', failed: [] });
       }
       const issues = describe(log);
-      resolve(issues ? 'Failed checks: ' + issues : 'Verification failed.');
+      // check:agent prints one "FAIL pnpm <script>" line per failed check. A cut log may hide some.
+      const failed = log.length < 32_768 ? [...log.matchAll(/^FAIL pnpm (\S+)/gm)].map((m) => m[1]) : [];
+      resolve({ issue: issues ? 'Failed checks: ' + issues : 'Verification failed.', failed });
     });
   });
+}
+
+// High risk records its expected failures in red.json before production edits. Recognise exactly
+// that run instead of asking for a fix, which the edit guard would allow only in the tests.
+async function highRisk(failed, budget) {
+  const branch = git('branch', '--show-current').trim();
+  if (!branch.startsWith('feature/')) {
+    return null;
+  }
+  const id = branch.slice('feature/'.length);
+  process.chdir(root);
+  const { configOf, readJSON, state } = await import('../delivery/workflow.mjs');
+  if (configOf(id).config.risk !== 'high') {
+    return null;
+  }
+  let next = 'pnpm factory status ' + id;
+  let matched = 0;
+  try {
+    const status = state(id);
+    next = status.request
+      ? 'pnpm factory run ' + id + ' (' + status.stage + ' ' + status.todo + ')'
+      : status.todo.replace(/\.$/, '');
+    // state() rebinds red.json to this feature, its base and the staged tests on every call.
+    const recorded =
+      status.passed.includes('cases') || (status.stage === 'cases' && Boolean(status.request || status.findings));
+    if (recorded && failed.join() === 'test') {
+      const { unitRed } = await import('../delivery/gates.mjs');
+      const red = readJSON('.features/' + id + '/red.json').unit;
+      // unitRed applies the RED rules again: only assertion failures, only in acceptance test files.
+      if (unitRed(Math.max(1, budget)).digest === red.digest) {
+        matched = red.failed;
+      }
+    }
+  } catch {
+    // An unreadable state or a rerun that RED would reject is reported, never exempted.
+  }
+  return { id, next, matched };
 }
 
 function edits(input) {
@@ -132,7 +171,7 @@ async function run(input) {
     if (!files.length) {
       return {};
     }
-    const issue = await execute(linter, ['--deny-warnings', '--', ...files], 8000);
+    const { issue } = await execute(linter, ['--deny-warnings', '--', ...files], 8000);
     return issue
       ? response(issue + ' Run pnpm check:lint. Fix the modified source without disabling any rules.')
       : {};
@@ -147,15 +186,34 @@ async function run(input) {
   } catch {
     // When Git metadata is unavailable, err on the side of running checks.
   }
-  const issue = await execute('pnpm', ['check:agent'], 90_000);
-  return issue
-    ? response(
-        issue +
-          ' Run pnpm check:agent to inspect the first failing check. ' +
-          'Fix only issues caused by your task, then re-run it. Preserve all gates, tests and permissions. ' +
-          'Report remaining failures if blocked.',
-      )
-    : {};
+  const started = Date.now();
+  const { issue, failed } = await execute('pnpm', ['check:agent'], 90_000);
+  if (!issue) {
+    return {};
+  }
+  let feature = null;
+  try {
+    // Leave room within the 100 s client timeout for the RED rerun.
+    feature = await highRisk(failed, 95_000 - (Date.now() - started));
+  } catch {
+    // Not a factory feature.
+  }
+  if (feature?.matched) {
+    const message =
+      '[FACTORY] Only the recorded RED of ' + feature.id + ' fails: the same ' + feature.matched +
+      ' failing acceptance assertion(s) as red.json. The turn may end. Next factory step: ' + feature.next;
+    // Cursor's stop hook has no message that does not also continue the agent.
+    return cursor ? {} : { systemMessage: message };
+  }
+  const repair = feature
+    ? 'Never weaken or delete acceptance tests of ' + feature.id + ' to pass. Correcting one reopens CASES: ' +
+      'stage it, run pnpm factory red ' + feature.id + ' and pnpm factory run ' + feature.id +
+      ' for a new review. Fix other causes. Next factory step: ' + feature.next + '. '
+    : 'Fix only issues caused by your task, then re-run it. Preserve all gates, tests and permissions. ';
+  return response(
+    issue + ' Run pnpm check:agent to inspect the first failing check. ' + repair +
+      'Report remaining failures if blocked.',
+  );
 }
 
 try {

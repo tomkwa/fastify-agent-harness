@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { root } from './files.mjs';
+import { isProseDoc } from '../delivery/gates.mjs';
 
 function fixture(t) {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'chat guard ')));
@@ -111,4 +112,17 @@ void test('ordinary maintenance stays open and indeterminate writes fail closed'
   denied(edit('claude', write('docs/api.md')));
   denied(edit('claude', write('.features/discounts/ledger.json')));
   assert.match(denied(edit('claude', write('apps/api/src/app.ts'))), /pnpm factory status/);
+});
+
+void test('documentation that CI accepts without a feature is never product to the edit guard', (t) => {
+  const { edit, git } = fixture(t);
+  git('switch', '-qc', 'docs/typo');
+  const prose = ['README.md', ...readdirSync(join(root, 'docs')).map((name) => 'docs/' + name)].filter(isProseDoc);
+  assert.ok(prose.includes('README.md') && prose.includes('docs/factory-loop.md'));
+  assert.deepEqual(edit('codex', patch(prose.map((p) => '*** Update File: ' + p).join('\n'))), {});
+  assert.deepEqual(edit('claude', write('docs/new-page.md')), {});
+  for (const path of ['apps/api/src/app.ts', 'packages/orders/tests/a.test.ts', 'db/00-roles.sql', 'tools/db/http.test.mjs']) {
+    assert.equal(isProseDoc(path), false, path);
+    denied(edit('cursor', write(path)));
+  }
 });

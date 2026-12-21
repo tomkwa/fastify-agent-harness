@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { digest, ensure, inspectAnswer, stages, stagesFor, verifyEvent } from './protocol.mjs';
-import { configOf, file, git, readJSON, save, split, codeArgs, tree } from './repository.mjs';
+import { ancestor, configOf, file, git, readJSON, save, split, codeArgs, tree } from './repository.mjs';
 import { caseEvidence, sliceEvidence, tasksFor } from './evidence.mjs';
 
 export { configOf, file, git, readJSON, save, tree };
@@ -95,10 +95,29 @@ function history(events, config) {
   }
   return { byStage, cap };
 }
+// Deterministic patches regardless of the user's Git diff settings.
+const diffOptions = [
+  '-c',
+  'core.quotePath=true',
+  '-c',
+  'diff.orderFile=/dev/null',
+  'diff',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--inter-hunk-context=0',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-renames',
+  '--no-color',
+  '--diff-algorithm=myers',
+  '--no-indent-heuristic',
+  '--full-index',
+  '-U3',
+];
 const approved = (event) => event?.answer.verdict === 'APPROVE' && event.header.kind !== 'restart';
 const heading = (stage) => stage.toUpperCase() + '.md';
 
-function snapshot(folder, stage, documents, config, parent, prior) {
+function snapshot(folder, stage, documents, config, parent, prior, start) {
   if (stage === 'build' && config.risk === 'high') {
     const ready = sliceEvidence(folder, config, documents, parent, stage);
     if (ready.todo) {
@@ -147,6 +166,19 @@ function snapshot(folder, stage, documents, config, parent, prior) {
     payload.brief +=
       ' Check the decision table, contract ownership and vertical slices. Require a distinguishing example for each materially different outcome.';
   }
+  if (stage === 'plan' && config.base !== start) {
+    // Main moved under the plan. A file that main and this feature both change reopens the plan.
+    const theirs = new Set(split(git('diff', '--no-renames', '--name-only', '-z', start, config.base, ...codeArgs)));
+    const files = split(git('diff', '--cached', '--no-renames', '--name-only', '-z', config.base, ...codeArgs))
+      .filter((path) => theirs.has(path));
+    if (files.length) {
+      const diff = git(...diffOptions, start, config.base, '--', ...files.map((path) => ':(literal)' + path));
+      ensure(diff.length <= 360_000, 'Patch exceeds review budget. Split this work.');
+      payload.main = { since: start, files, diff };
+      payload.brief +=
+        ' Main changed files this feature also changes (payload.main). Check that the plan still holds on the current main.';
+    }
+  }
   if (stage === 'cases') {
     const evidence = caseEvidence(folder, config, parent, prior);
     if (evidence.todo) {
@@ -172,26 +204,7 @@ function snapshot(folder, stage, documents, config, parent, prior) {
       return { todo: 'Stale proof. Run pnpm factory prove ' + config.id };
     }
     // Bind the proof to the complete staged tree. Omit only the generated Graphify index from the LLM patch.
-    const options = [
-      '-c',
-      'core.quotePath=true',
-      '-c',
-      'diff.orderFile=/dev/null',
-      'diff',
-      '--src-prefix=a/',
-      '--dst-prefix=b/',
-      '--inter-hunk-context=0',
-      '--cached',
-      '--no-ext-diff',
-      '--no-textconv',
-      '--no-renames',
-      '--no-color',
-      '--diff-algorithm=myers',
-      '--no-indent-heuristic',
-      '--full-index',
-      '-U3',
-      config.base,
-    ];
+    const options = [...diffOptions, '--cached', config.base];
     payload.files = split(git(...options, '--name-only', '-z', ...codeArgs));
     ensure(payload.files.length, 'Implementation diff is empty.');
     payload.diff = git(...options, ...codeArgs, ':(exclude)tools/graph/starter/graph.json');
@@ -200,11 +213,11 @@ function snapshot(folder, stage, documents, config, parent, prior) {
   return { payload };
 }
 export function state(id, designOnly = false) {
-  const { folder, config } = configOf(id);
+  const { folder, config, root } = configOf(id);
   const log = folder + '/ledger.json';
   const events = existsSync(log) ? readJSON(log) : [];
-  const { byStage, cap } = history(events, config);
-  let parent = digest(config);
+  const { byStage, cap } = history(events, root);
+  let parent = digest(root);
   const documents = {};
   const passed = [];
   for (const stage of stagesFor(config.risk)) {
@@ -219,6 +232,7 @@ export function state(id, designOnly = false) {
       config,
       parent,
       byStage.get(stage).some(approved),
+      root.base,
     );
     if (todo) {
       return { ...base, todo };
@@ -244,7 +258,7 @@ export function state(id, designOnly = false) {
       last?.header.kind === 'review' && last.answer.verdict === 'CHANGES' && last.header.round === cap;
     const kind = restart ? 'restart' : decision ? 'decision' : 'review';
     const bind = restart || decision ? digest(last) : parent;
-    const request = context(config, stage, bind, records, target, kind, digest(events.at(-1) ?? config));
+    const request = context(root, stage, bind, records, target, kind, digest(events.at(-1) ?? root));
     const unchanged = match && last.answer.verdict === 'CHANGES' && !restart;
     if (unchanged) {
       return {
@@ -270,16 +284,19 @@ export function accept(id, event) {
     current.request && digest(current.request.header) === digest(event?.header),
     'Stale or unexpected verdict. Run status and request again.',
   );
-  const { folder, config } = configOf(id);
+  const { folder, root } = configOf(id);
   const log = folder + '/ledger.json';
   const events = existsSync(log) ? readJSON(log) : [];
-  history([...events, event], config);
+  history([...events, event], root);
   save(log, [...events, event]);
 }
 
 export function complete(id, expectedBase) {
   const { folder, config } = configOf(id);
-  ensure(!expectedBase || config.base === expectedBase, 'Base changed. Review against the current base.');
+  ensure(
+    !expectedBase || config.base === expectedBase,
+    'Base changed. Bring the current main into feature/' + id + ' and run pnpm factory rebase ' + id + '.',
+  );
   const result = state(id);
   ensure(result.stage === 'ready', 'Blocked at ' + result.stage + '. ' + result.todo);
   ensure(
@@ -289,6 +306,7 @@ export function complete(id, expectedBase) {
   const allowed = new Set(
     [
       'config.json',
+      'base.json',
       'ledger.json',
       'proof.json',
       'CONTEXT.md',
@@ -306,4 +324,15 @@ export function complete(id, expectedBase) {
     'Unexpected or untracked feature metadata.',
   );
   return result;
+}
+
+// Main moved and the branch now contains it (rebase or merge). Record that commit as the new base.
+// Evidence and reviews bound to the old base or tree go stale by themselves; see docs/factory-loop.md.
+export function rebase(id) {
+  const { folder, moved } = configOf(id, true);
+  ensure(moved.length, 'Update main and bring it into feature/' + id + ' first, e.g. git rebase main.');
+  const main = moved.reduce((a, b) => (ancestor(a, b) ? b : a));
+  ensure(!git('ls-tree', main, '--', folder), 'Use a fresh ID for this feature.');
+  ensure(!git('ls-files', '-u'), 'Resolve merge conflicts.');
+  save(folder + '/base.json', { base: main });
 }

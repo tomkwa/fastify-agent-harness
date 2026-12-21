@@ -41,7 +41,7 @@ pnpm factory red historical-discounts
 pnpm factory run historical-discounts
 ```
 
-`red` buduje projekt i uruchamia testy jednostkowe oraz HTTP. Wymaga działającego testu kontrolnego i co najmniej jednej nieudanej asercji. W domyślnym trybie high każdy tytuł wskazany w Proof musi wystąpić dokładnie raz jako nieudana asercja HTTP. Błąd instalacji, uruchomienia bazy lub kompilacji trzeba najpierw usunąć. Program zapisuje w `red.json` wyniki obu zestawów, skróty raportów i przykładowe nazwy testów z błędami. Pełny komunikat asercji odczytaj z właściwego testu. Unikaj danych wrażliwych w nazwach testów i treści dokumentów.
+`red` buduje projekt i uruchamia testy jednostkowe oraz HTTP. Wymaga działającego testu kontrolnego i co najmniej jednej nieudanej asercji. W domyślnym trybie high każdy tytuł wskazany w Proof musi wystąpić dokładnie raz jako nieudana asercja HTTP. Błąd instalacji, uruchomienia bazy lub kompilacji trzeba najpierw usunąć. Program zapisuje w `red.json` wyniki obu zestawów, skróty raportów i przykładowe nazwy testów z błędami. Pełny komunikat asercji odczytaj z właściwego testu. Unikaj danych wrażliwych w nazwach testów i treści dokumentów. Dopóki zawodzi dokładnie zapisany RED, hook kończenia tury nie żąda poprawki ([szczegóły](hooks.md)). Nie zmieniaj testów, żeby go uciszyć.
 
 Sam licznik porażek nie mówi, czy test sprawdza właściwą regułę. Przy `spawn` główny agent przekazuje subagentowi przypadki, testy i wynik RED. Recenzent sprawdza m.in., czy test wykryje zwrócenie 400 **po** zapisaniu nowego zamówienia z rabatem 41% albo 200 bez uzupełnienia brakującej faktury przy poprawnym ponowieniu. Dopiero `APPROVE` dla tej wersji CASES otwiera BUILD.
 
@@ -69,6 +69,7 @@ Po ostatnim zadaniu wykonaj `pnpm check:task`. Uzupełnij `BUILD.md` o faktyczne
 | --- | --- |
 | Implementacja po ostatnim zadaniu Tn | Dodaj poprawkę do indeksu. Sprawdź dotknięte zachowanie, powtórz `slice` dla Tn i `prove`, następnie wymagane recenzje. |
 | Testy zgłoszone do CASES | Wstrzymaj wdrażanie, dodaj zmienione testy do indeksu, ponów `red` i zleć ponownie recenzję przez `run`. Po akceptacji powtórz kontrole `slice` od T1, `prove` i późniejsze recenzje. |
+| Baza po zmianie `main` | Wprowadź `main` do gałęzi i wykonaj `pnpm factory rebase <id>`. Ponów `red` na nowej bazie i zleć recenzję CASES przez `run`. Powtórz kontrole `slice` od T1, `prove` i późniejsze recenzje. Zasady dla SPEC i PLAN opisuje [przebieg rozmowy](factory-loop.md). |
 | Oczekiwany wynik produktu lub zakres planu | Wróć do odpowiedniego dokumentu. `pnpm factory status <id>` wskazuje pierwszy brakujący krok. Pokaż użytkownikowi zmienioną wersję po recenzji. |
 
 Po wcześniejszym zatwierdzeniu CASES można zachować wdrożenie przy zmianie testów. Wtedy `pnpm factory red <id>` sprawdza poprawione testy na kodzie bazowym w katalogu tymczasowym. Używa `pnpm install --frozen-lockfile`, więc potrzebuje działającego pnpm i dostępu do zależności z pamięci podręcznej lub rejestru. W tym przypadku powtórz kontrole zadań na zachowanym wdrożeniu. Nie usuwaj pracy z katalogu roboczego. Zmiana przypadków unieważnia późniejsze oceny. Niezmienione SPEC i PLAN zachowują zgody.

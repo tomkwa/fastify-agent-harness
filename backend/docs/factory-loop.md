@@ -62,9 +62,26 @@ Pytanie o sprzeczne wymagania, rozszerzenie zakresu lub kolejny cykl po wyczerpa
 
 Zmiana SPEC wymaga ponownej recenzji SPEC i obu zgód. Zmiana PLAN zachowuje zgodę na niezmienioną SPEC. Gdy po zmianie sesji nie wiadomo, którą wersję pokazano, agent musi wyświetlić ją ponownie. Zmiana wdrożenia wymaga aktualnych wyników i ponowienia zależnych recenzji. Szczegóły dotyczące zmian testów opisuje [procedura high](high-risk.md).
 
+### Gdy `main` zmieni się w trakcie pracy
+
+Jeśli do `main` trafi inna zmiana, agent aktualizuje lokalny `main` i wprowadza go do `feature/<id>` przez `git rebase main` albo `git merge main`. Po rozwiązaniu konfliktów wykonuje `pnpm factory rebase <id>`. Polecenie zapisuje w `.features/<id>/base.json` najnowszy commit `main` lub `origin/main` zawarty w gałęzi. `config.json` i dziennik zostają bez zmian, więc funkcja zachowuje identyfikator i wcześniejsze oceny. Bez tego kroku polecenia `factory` na gałęzi z nowszym `main` kończą się komunikatem `Main moved into this branch…`, a CI zgłasza `Base changed…`. Pliki innych funkcji z `.features/` należą wtedy do bazy i nie są liczone jako dane tej funkcji. `base.json` może wskazywać wyłącznie commit z `main` zawarty w gałęzi.
+
+| Etap | Po zmianie bazy |
+| --- | --- |
+| IDEA, REFINE, SPEC i decyzja o SPEC | Pozostają ważne. Oceniono treść dokumentów, a ta się nie zmieniła. Jeśli nowy `main` zmienia oczekiwany wynik, popraw SPEC jak przy każdej zmianie zakresu. |
+| PLAN i decyzja o PLAN | Pozostają ważne, chyba że `main` od początkowej bazy zmienił plik, który zmienia także ta funkcja. Obejmuje to każdy plik z konfliktem. Wtedy pakiet planu zawiera pole `main` z listą tych plików i ich zmianą w `main`. Potrzebne są nowa recenzja planu i nowa decyzja użytkownika. Kontrola używa bieżącego indeksu, więc nakładający się plik dodany później również otwiera plan. |
+| CASES (high) | `pnpm factory red <id>` mierzy RED od nowa na nowej bazie. Testy z `main` są częścią bazy. Nie trafiają do zmian testów ani do porażek RED tej funkcji. Potem nowa recenzja CASES i kontrole `slice` od T1. |
+| BUILD, REVIEW, PR | Zawsze od nowa: `pnpm factory prove <id>` i trzy recenzje. Zmiany i dowód są liczone względem nowej bazy. |
+
+Recenzja dotyczy treści, którą oceniono. Dokumenty projektowe nie zależą od bazy, a zmiany kodu i dowody są liczone względem niej. Plan wskazuje zmiany w konkretnych plikach, więc zmiana tych samych plików w `main` wymaga jego ponownej oceny. Sama nakładka plików nie dowodzi zmiany zachowania, a jej brak nie dowodzi zgodności. Rozbieżności w innych plikach wykrywają `prove` i recenzje kodu. Konflikt rozwiązany przez całkowite porzucenie zmiany funkcji w danym pliku nie otwiera planu. Niezgodność planu z kodem ocenia wtedy recenzja BUILD.
+
 `ledger.json` zawiera oceny i zapis decyzji. CLI nie kopiuje treści Twojej wiadomości z akceptacją. W dokumentach, ocenach i różnicach między wersjami mogą znajdować się dane projektu. Przejrzyj je przed publikacją. [Hooki](hooks.md) rozpoznają wybrane narzędzia edycji. Zapis przez powłokę może je ominąć. Osoba kontrolująca pliki może sama skonstruować zapis zgody. Lokalna zgodność wyników nie potwierdza tożsamości rozmówcy, uruchomienia modelu ani kolejności każdej edycji.
 
-Zadanie CI `factory` sprawdza kandydata narzędziami z gałęzi bazowej PR. Wymaga gałęzi `feature/<id>` i aktualnej podstawy. Oddzielny krok `verify` uruchamia testy. Dołącz starter jako pierwszy commit na `main`. W istniejącym repozytorium zaplanuj wprowadzenie tej reguły i ochrony gałęzi. Dzienniki ze starszego formatu wymagają nowego przebiegu.
+Zadanie CI `factory` sprawdza kandydata narzędziami z gałęzi bazowej PR. Wymaga gałęzi `feature/<id>` i aktualnej podstawy, poza [zmianami tylko w dokumentacji](#zmiany-tylko-w-dokumentacji). Po zmianie `main` podstawę aktualizuje `pnpm factory rebase <id>`. Oddzielny krok `verify` uruchamia testy. Dołącz starter jako pierwszy commit na `main`. W istniejącym repozytorium zaplanuj wprowadzenie tej reguły i ochrony gałęzi. Dzienniki ze starszego formatu wymagają nowego przebiegu.
+
+### Zmiany tylko w dokumentacji
+
+PR z gałęzi spoza `feature/<id>` przechodzi zadanie `factory` bez funkcji, gdy od wspólnego przodka z bazą zmienia wyłącznie `README.md` w katalogu głównym albo pliki `docs/*.md` leżące bezpośrednio w `docs/`. Każdy taki plik musi być zwykłym plikiem bez prawa wykonywania. Listę ustala `isProseDoc` w [gates.mjs](../tools/delivery/gates.mjs) z gałęzi bazowej, więc PR nie może jej poszerzyć. Inna ścieżka po dowolnej stronie zmiany, także stara nazwa przy przeniesieniu i usunięty plik, wymaga zwykłej funkcji. Wyjątek nie obejmuje kodu i testów, kart scenariuszy w `docs/features/`, procedur w `docs/addy/`, `AGENTS.md`, `CLAUDE.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md`, skilli, konfiguracji agentów i hooków, katalogów `tools/`, `.github/`, `db/` ani konfiguracji pakietów i narzędzi. Gałąź `feature/<id>` zawsze wymaga kompletnego `.features/<id>`. Lokalnie hook edycji nie traktuje tych plików jako produktu, a pre-commit poza `feature/<id>` sprawdza tylko lint TypeScript.
 
 ## Jak sprawdzić przebieg bez modelu
 

@@ -109,7 +109,7 @@ function fixture(t, ...evidence) {
   git('add', '.');
   git('commit', '-qm', 'Baseline');
   call('new', 'high', ...evidence);
-  return { call, git, patch, read, review, run, stage, submit, write };
+  return { call, cwd, git, patch, read, review, run, stage, submit, write };
 }
 
 void test('high risk requires reviewed failing cases and ordered passing slices through CI', (t) => {
@@ -270,4 +270,66 @@ void test('PLAN binds the exact failing HTTP leaf to its own slice and rejects s
   assert.deepEqual(JSON.parse(slices).slices.map((s) => s.result.anchors[0]), anchors);
   write(folder + 'slices.json', slices.replace(anchors[1], anchors[0]));
   assert.throws(() => call('run'), /Invalid or out-of-order slice evidence/);
+});
+
+void test('after main moves, high risk re-measures RED on the new base and repeats CASES and every slice', (t) => {
+  const { call, cwd, git, read, review, run, stage, submit, write } = fixture(t, 'legacy');
+  const slice = (task, name) => call('slice', task, 'http', name);
+  review('idea', 'Discounts for members.');
+  review('refine', 'Set member prices for silver and gold tiers only.');
+  review('spec', 'AC1 Silver pays 90. AC2 Gold pays 80. Regular price is 100.');
+  review('plan', plan);
+  write(folder + 'CASES.md', evidence);
+  stage(http, cases);
+  call('red');
+  submit(run('cases', 'spawn'));
+  stage(source, first);
+  slice('T1', silver);
+  stage(source, second);
+  slice('T2', gold);
+  call('prove');
+  review('build', evidence);
+  review('review', 'Verified both tiers and the regular price.');
+  review('pr', '# Set member prices\nChecked both tiers and the regular price.');
+  git('add', '.features');
+  git('commit', '-qm', 'Member prices');
+
+  // Another feature lands on main with its own test and metadata.
+  git('switch', '-q', 'main');
+  mkdirSync(join(cwd, '.features/other'), { recursive: true });
+  write('.features/other/config.json', '{}\n');
+  write(unit, control('../src/price.ts') + "test('other feature keeps the list price', () => assert.equal(price('x'), 100));\n");
+  git('add', '.');
+  git('commit', '-qm', 'Other feature');
+  const main = git('rev-parse', 'main');
+  git('switch', '-q', 'feature/' + id);
+  assert.throws(() => call('ci', main), /Base changed\. .*pnpm factory rebase member-prices/);
+  git('rebase', '-q', 'main');
+  assert.throws(() => call('run'), /Main moved into this branch.*pnpm factory rebase member-prices/);
+  call('rebase');
+  assert.deepEqual(JSON.parse(call('status')).passed, ['idea', 'refine', 'spec', 'plan']);
+  assert.match(run('cases', 'author').todo, /red/i);
+  assert.throws(() => call('prove'), /CASES|RED/i);
+  call('red');
+  const task = run('cases', 'spawn');
+  assert.equal(task.scope, 'full');
+  const { payload } = JSON.parse(read(task.packet));
+  assert.deepEqual(payload.files, [http]);
+  assert.equal(payload.red.base, main);
+  assert.equal(payload.red.replay, true);
+  assert.deepEqual([payload.red.unit.failed, payload.red.unit.passed], [0, 2]);
+  assert.deepEqual([payload.red.http.failed, payload.red.http.passed], [2, 1]);
+  submit(task);
+  assert.throws(() => call('prove'), /slice.*T1/i);
+  assert.throws(() => slice('T2', gold), /T1/);
+  slice('T1', silver);
+  slice('T2', gold);
+  call('prove');
+  for (const step of ['build', 'review', 'pr']) {
+    submit(run(step, 'spawn'));
+  }
+  git('add', '.features');
+  assert.equal(JSON.parse(call('check')).stage, 'ready');
+  git('commit', '-qm', 'Member prices on the current main');
+  assert.equal(JSON.parse(call('ci', main)).stage, 'ready');
 });

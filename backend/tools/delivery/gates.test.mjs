@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { isCasePath, runRed, runSlice } from './gates.mjs';
+import { isCasePath, runRed, runSlice, unitRed } from './gates.mjs';
 
 const unit = 'packages/orders/tests/price.test.ts';
 const http = 'tools/db/http.test.mjs';
@@ -144,6 +144,24 @@ void test('Vitest measures rendered titles, rejects skipped matches and keeps er
   assert.throws(runRed, /infrastructure/);
   writeFileSync(unit, "import { it } from 'vitest'; it.skip('later', () => {});");
   assert.throws(() => runSlice('unit', 'later'), /No matching passing test/);
+});
+
+void test('RED evidence has one digest whatever order Vitest runs the files in', (t) => {
+  const { configure, root } = fixture(t);
+  symlinkSync(join(root, 'node_modules'), 'node_modules', 'junction');
+  configure({ test: 'vitest run' });
+  for (const name of ['a', 'b', 'c', 'd']) {
+    writeFileSync('packages/orders/tests/' + name + '.test.ts',
+      "import { it, expect } from 'vitest';\nit('" + name + "', () => expect(1).toBe(1));\n");
+  }
+  writeFileSync(unit, "import { it, expect } from 'vitest';\nit('missing', () => expect(100).toBe(90));\n");
+  // These seeds run the five files in different orders.
+  const digests = new Set([1, 2, 3].map((seed) => {
+    writeFileSync('vitest.config.mjs', "export default { test: { include: ['packages/**/*.test.ts'], " +
+      'sequence: { shuffle: { files: true, tests: false }, seed: ' + seed + ' } } };');
+    return unitRed().digest;
+  }));
+  assert.equal(digests.size, 1);
 });
 
 void test('invalid input cannot initiate a slice', () => {

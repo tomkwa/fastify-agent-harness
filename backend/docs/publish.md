@@ -23,7 +23,7 @@ Identyfikator `order-discounts` oznacza gałąź `feature/order-discounts`. W pr
 3. Dla nowej gałęzi wysyła zatwierdzony commit bez wymuszania zapisu. Ponownie odczytuje identyfikatory obu gałęzi i tworzy PR. Zwraca adres, numer PR i SHA. W razie timeoutu sprawdź serwer. Powtórzenie z identycznym stanem pozwala odzyskać wynik.
 4. Przed ręcznym merge sprawdź aktualny SHA, wyniki CI oraz decyzje recenzentów na serwerze. Samo otwarcie PR nie potwierdza tych warunków.
 
-Zmiana `main` wymaga aktualizacji bazy oraz ponownej weryfikacji. Jeśli istniejący PR wymaga poprawek, wykonaj review zmienionego zakresu i zaktualizuj go oddzielnie. Publikator odmawia nadpisania istniejącej gałęzi z innym SHA. Dla historii sięgającej limitu jednej strony wyników zatrzymuje się i wymaga sprawdzenia ręcznego. Git push i REST są oddzielnymi operacjami. Równoległy zapis na serwerze po ostatnim odczycie może zmienić wynik. Uprawnienia i ochrona gałęzi pozostają po stronie hostingu.
+Zmiana `main` wymaga wprowadzenia go do gałęzi, aktualizacji bazy przez `pnpm factory rebase <id>` oraz ponownej weryfikacji, zgodnie z [przebiegiem rozmowy](factory-loop.md). Jeśli istniejący PR wymaga poprawek, wykonaj review zmienionego zakresu i zaktualizuj go oddzielnie. Publikator odmawia nadpisania istniejącej gałęzi z innym SHA. Dla historii sięgającej limitu jednej strony wyników zatrzymuje się i wymaga sprawdzenia ręcznego. Git push i REST są oddzielnymi operacjami. Równoległy zapis na serwerze po ostatnim odczycie może zmienić wynik. Uprawnienia i ochrona gałęzi pozostają po stronie hostingu.
 
 ## Lokalna próba Gitea
 

@@ -194,6 +194,7 @@
     "tools/db/price-owner.test.mjs",
     "tools/db/serve.mjs",
     "tools/db/test.mjs",
+    "tools/delivery/ci.test.mjs",
     "tools/delivery/cli.mjs",
     "tools/delivery/context.mjs",
     "tools/delivery/evidence.mjs",
@@ -246,6 +247,7 @@
     "tools/hooks/files.mjs",
     "tools/hooks/run.mjs",
     "tools/hooks/staged.mjs",
+    "tools/hooks/stop-red.test.mjs",
     "tools/routes/check.mjs",
     "tools/routes/generate.mjs",
     "tools/routes/public.json",
@@ -259,5 +261,5 @@
     "tsconfig.tests.json",
     "vitest.config.ts"
   ],
-  "sha256": "fa1e9f0f50805125169a7fd84d2697e5c893905ba650e0227bae03da0430791a"
+  "sha256": "912c6c4ed2faa7e791e974f17a7d8999611e74004710cded4e030f68554266af"
 }

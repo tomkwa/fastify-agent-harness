@@ -9,6 +9,10 @@ export const isCasePath = (path) =>
   typeof path === 'string' &&
   (path === httpFile ||
     /^packages\/[a-z][a-z0-9_]{0,62}\/tests\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.test\.ts$/.test(path));
+// Prose a pull request may change without a feature (docs/factory-loop.md). Never scenario cards,
+// docs/addy, agent instructions, tooling, configuration or product.
+export const isProseDoc = (path) =>
+  typeof path === 'string' && /^(?:README|docs\/[\w-][\w.-]*)\.md$/.test(path);
 
 // Keep this reporter local to the outer test runner. HTTP negative controls
 // launch their own node:test processes with a separate assertion reporter.
@@ -18,6 +22,10 @@ if (import.meta.url.endsWith('?node') && process.env.NODE_OPTIONS === reporter) 
   delete process.env.NODE_OPTIONS;
 }
 
+// Files finish in varying order. A stable order makes the report digest repeatable, so the
+// Stop hook can compare a rerun with red.json.
+const byFile = (a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+
 // Report actual test events only. An empty file gets an implicit pass in
 // node:test, even when the name filter matched no tests.
 async function* nodeReport(events) {
@@ -25,7 +33,7 @@ async function* nodeReport(events) {
   const parents = new Set();
   for await (const { type, data } of events) {
     if (type === 'test:summary' && !data.file) {
-      yield JSON.stringify({ cases, success: data.success, cancelled: data.counts.cancelled });
+      yield JSON.stringify({ cases: cases.sort(byFile), success: data.success, cancelled: data.counts.cancelled });
     }
     if (!['test:pass', 'test:fail'].includes(type)) {
       continue;
@@ -77,18 +85,18 @@ class VitestReport {
         });
       }
     }
-    process.stdout.write(JSON.stringify({ cases, success: reason === 'passed', cancelled }));
+    process.stdout.write(JSON.stringify({ cases: cases.sort(byFile), success: reason === 'passed', cancelled }));
   }
 }
 
 export default import.meta.url.endsWith('?node') ? nodeReport : VitestReport;
 
-function execute(args, options = '') {
+function execute(args, options = '', timeout = 180_000) {
   const env = { ...process.env, NO_COLOR: '1', NODE_OPTIONS: options };
   delete env.NODE_TEST_CONTEXT;
   delete env.FORCE_COLOR;
   return spawnSync(process.execPath, args, {
-    env, encoding: 'utf8', timeout: 180_000, maxBuffer: 4_000_000,
+    env, encoding: 'utf8', timeout, maxBuffer: 4_000_000,
   });
 }
 
@@ -148,14 +156,19 @@ function evidence(result, command, pattern, wrappers = [], proofs = []) {
   };
 }
 
-export function runRed(proofs = []) {
-  requirePass('build');
+// The unit half of RED. The Stop hook reruns it to recognise a recorded RED.
+export function unitRed(timeout) {
   const vitest = /\bvitest\b/.test(JSON.parse(readFileSync('package.json', 'utf8')).scripts.test);
   const unitRun = vitest
-    ? execute(['--run', 'test', '--', vitestReporter])
-    : execute(['--run', 'test'], reporter);
+    ? execute(['--run', 'test', '--', vitestReporter], '', timeout)
+    : execute(['--run', 'test'], reporter, timeout);
+  return evidence(unitRun, 'node --run test');
+}
+
+export function runRed(proofs = []) {
+  requirePass('build');
+  const unit = unitRed();
   const httpRun = execute(['--run', 'test:http'], reporter);
-  const unit = evidence(unitRun, 'node --run test');
   const http = evidence(httpRun, 'node --run test:http', undefined, [], proofs);
   ensure(unit.failed + http.failed > 0, 'RED requires a failing assertion.');
   ensure(unit.passed + http.passed > 0, 'RED requires a passing control.');
