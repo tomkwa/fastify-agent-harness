@@ -165,11 +165,15 @@ export function unitRed(timeout) {
   return evidence(unitRun, 'node --run test');
 }
 
+// The HTTP half of RED. The Stop hook reruns it too: pnpm check:agent never runs HTTP tests.
+export function httpRed(timeout, proofs = []) {
+  return evidence(execute(['--run', 'test:http'], reporter, timeout), 'node --run test:http', undefined, [], proofs);
+}
+
 export function runRed(proofs = []) {
   requirePass('build');
   const unit = unitRed();
-  const httpRun = execute(['--run', 'test:http'], reporter);
-  const http = evidence(httpRun, 'node --run test:http', undefined, [], proofs);
+  const http = httpRed(undefined, proofs);
   ensure(unit.failed + http.failed > 0, 'RED requires a failing assertion.');
   ensure(unit.passed + http.passed > 0, 'RED requires a passing control.');
   return { unit, http };

@@ -63,11 +63,22 @@ export function configOf(id, rebasing = false) {
   ensure(!git('ls-tree', base, '--', folder), 'Use a fresh ID for this feature.');
   // Without this, main's changes would be reviewed and proved as part of this feature.
   const moved = mains.filter((main) => main !== base && ancestor(base, main) && ancestor(main, 'HEAD'));
+  // Only `rebasing` callers see this state; the hooks read it to name the rebase.
+  const behind = !moved.every((main) => git('ls-tree', main, '--', folder));
   ensure(
-    rebasing || moved.every((main) => git('ls-tree', main, '--', folder)),
+    rebasing || !behind,
     'Main moved into this branch after its recorded base. Run pnpm factory rebase ' + id + '.',
   );
-  return { folder, config: { ...root, base }, root, moved };
+  return { folder, config: { ...root, base }, root, moved, behind };
+}
+
+// A merge in progress that brings in exactly main or origin/main. Its commit cannot complete the
+// feature: pnpm factory rebase records the new base afterwards, and needs this commit to do it.
+export function mergingMain() {
+  const path = git('rev-parse', '--git-path', 'MERGE_HEAD').trim();
+  const heads = existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean) : [];
+  const mains = mainCommits();
+  return heads.length > 0 && heads.every((head) => mains.includes(head) && !ancestor(head, 'HEAD'));
 }
 
 export const split = (s) => s.split('\0').filter(Boolean);

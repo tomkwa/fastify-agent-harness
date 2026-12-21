@@ -41,7 +41,7 @@ pnpm factory red historical-discounts
 pnpm factory run historical-discounts
 ```
 
-`red` buduje projekt i uruchamia testy jednostkowe oraz HTTP. Wymaga działającego testu kontrolnego i co najmniej jednej nieudanej asercji. W domyślnym trybie high każdy tytuł wskazany w Proof musi wystąpić dokładnie raz jako nieudana asercja HTTP. Błąd instalacji, uruchomienia bazy lub kompilacji trzeba najpierw usunąć. Program zapisuje w `red.json` wyniki obu zestawów, skróty raportów i przykładowe nazwy testów z błędami. Pełny komunikat asercji odczytaj z właściwego testu. Unikaj danych wrażliwych w nazwach testów i treści dokumentów. Dopóki zawodzi dokładnie zapisany RED, hook kończenia tury nie żąda poprawki ([szczegóły](hooks.md)). Nie zmieniaj testów, żeby go uciszyć.
+`red` buduje projekt i uruchamia testy jednostkowe oraz HTTP. Wymaga działającego testu kontrolnego i co najmniej jednej nieudanej asercji. W domyślnym trybie high każdy tytuł wskazany w Proof musi wystąpić dokładnie raz jako nieudana asercja HTTP. Błąd instalacji, uruchomienia bazy lub kompilacji trzeba najpierw usunąć. Program zapisuje w `red.json` wyniki obu zestawów, skróty raportów i przykładowe nazwy testów z błędami. Pełny komunikat asercji odczytaj z właściwego testu. Unikaj danych wrażliwych w nazwach testów i treści dokumentów. Dopóki zawodzi dokładnie zapisany RED, także w testach HTTP, hook kończenia tury nie żąda poprawki. W trakcie recenzji CASES przyjmuje też brak wiersza karty scenariusza dla ID z wierszy Proof, bo ten wiersz dopisuje się w BUILD ([szczegóły](hooks.md)). Nie zmieniaj testów, żeby go uciszyć.
 
 Sam licznik porażek nie mówi, czy test sprawdza właściwą regułę. Przy `spawn` główny agent przekazuje subagentowi przypadki, testy i wynik RED. Recenzent sprawdza m.in., czy test wykryje zwrócenie 400 **po** zapisaniu nowego zamówienia z rabatem 41% albo 200 bez uzupełnienia brakującej faktury przy poprawnym ponowieniu. Dopiero `APPROVE` dla tej wersji CASES otwiera BUILD.
 
@@ -73,6 +73,12 @@ Po ostatnim zadaniu wykonaj `pnpm check:task`. Uzupełnij `BUILD.md` o faktyczne
 | Oczekiwany wynik produktu lub zakres planu | Wróć do odpowiedniego dokumentu. `pnpm factory status <id>` wskazuje pierwszy brakujący krok. Pokaż użytkownikowi zmienioną wersję po recenzji. |
 
 Po wcześniejszym zatwierdzeniu CASES można zachować wdrożenie przy zmianie testów. Wtedy `pnpm factory red <id>` sprawdza poprawione testy na kodzie bazowym w katalogu tymczasowym. Używa `pnpm install --frozen-lockfile`, więc potrzebuje działającego pnpm i dostępu do zależności z pamięci podręcznej lub rejestru. W tym przypadku powtórz kontrole zadań na zachowanym wdrożeniu. Nie usuwaj pracy z katalogu roboczego. Zmiana przypadków unieważnia późniejsze oceny. Niezmienione SPEC i PLAN zachowują zgody.
+
+## Nowy moduł
+
+Test jednostkowy pakietu, którego jeszcze nie ma, nie kompiluje się na kodzie bazowym i nie dochodzi do żadnej asercji. `red` wymaga udanego `build`, a Vitest zgłasza wtedy jedynie brak pliku źródłowego. Taka porażka nie dowodzi, że test wykrywa brak zachowania, więc `red` jej nie przyjmuje. Do tego czasu `pnpm check` odrzuca też katalog pakietu bez wpisu w rejestrze.
+
+Zachowanie nowego modułu opisz w CASES testami w `tools/db/http.test.mjs`, przez jego nową trasę albo przez istniejącą trasę, która z niego skorzysta. Na kodzie bazowym trasa nie istnieje albo działa po staremu, więc asercje statusu, treści i zapisów w bazie zawodzą zgodnie z zasadami RED. Kroki tworzenia modułu w BUILD opisuje [procedura dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Testy jednostkowe nowego pakietu dodaj w późniejszej funkcji, gdy pakiet istnieje na gałęzi bazowej.
 
 ## Zakres kontroli
 

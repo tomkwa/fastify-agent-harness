@@ -47,6 +47,7 @@ Dostęp do `createBilling` w kodzie produkcyjnym innego modułu narusza regułę
 | ARCH-010 / 012 | Przenieś dostęp do bazy do adaptera, a odczyt środowiska do aplikacji |
 | ARCH-011 | Użyj jawnego, statycznego ESM zamiast dynamicznego ładowania |
 | ARCH-013 | Zarejestruj trasę we właściwym katalogu. Wstrzyknij jedną metodę, zostaw fabryki w `app.ts`. Do serwisu przekaż wybrane dane, bez całego żądania ani serwera |
+| ARCH-014 | Moduł jest podłączony tylko częściowo. Komunikat podaje moduł i brakujący element: role i schemat, hasło w Compose, tabelę we własnym schemacie, trasę w kontrakcie, wywołanie fabryki i adres bazy w `apps/api` albo testy. Uzupełnij krok z [procedury dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module) |
 | ROUTE-001 | Sprawdź katalog właściciela, nazwę funkcji, unikalność i dosłowną ścieżkę. Odtwórz plik przez `pnpm routes:generate` |
 | ROUTE-002 | Porównaj [kontrakt](../tools/routes/public.json), ślad `pnpm flow` i uruchomione Fastify. Przy `pure` usuń dodatkowe porty |
 | MAP | Sprawdź nazwę pliku scenariusza, metodę i ścieżkę oraz unikalne ID powiązane z tytułem testu |
@@ -58,7 +59,7 @@ Dostęp do `createBilling` w kodzie produkcyjnym innego modułu narusza regułę
 
 ## Rozbudowa projektu
 
-- **Trzeci moduł.** Po zatwierdzeniu specyfikacji i planu zacznij od [procedury create-module](../.agents/skills/create-module/SKILL.md). Dopisz go do rejestru, aplikacji i referencji TS w katalogu głównym oraz w konfiguracji testów. Utwórz własny login, schemat, migracje i kontrolę pozytywną. Rozszerz `tools/db/cluster.mjs`, `tools/db/test.mjs`, Compose oraz listę workspace'ów w izolowanej kopii w `tools/harness/boundaries.test.mjs`. Testy wymagają jawnego objęcia nowych modułów.
+- **Kolejny moduł.** Po zatwierdzeniu specyfikacji i planu wykonaj po kolei [kroki dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Narzędzia nie wymieniają modułów z nazwy. Listę modułów, ich role, schematy, katalogi migracji i adresy baz wyprowadza z rejestru [jeden plik](../tools/architecture/modules.ts). `pnpm check:policy` kończy się błędem z nazwą modułu, gdy brakuje któregoś elementu. `pnpm test:db` i `pnpm test:http` obejmują nowy moduł bez zmian w `tools/`.
 - **Biblioteka zewnętrzna.** W starterze lista jest zamknięta. Rozszerz funkcję `edge` w kontroli AST tylko dla potrzebnej warstwy i dopisz przypadek negatywny. Analogicznie potraktuj nowe, świadomie dopuszczane użycia I/O.
 - **Migracje.** Użyj numeru z co najmniej trzech cyfr oraz składni jak w istniejących plikach. Kontrola statyczna sprawdza konwencję pliku. PostgreSQL weryfikuje uprawnienia przy wykonaniu zapytania. Nie uruchamiaj niezaufanych migracji z dostępem administratora do trwałej bazy.
 - **Duplikacja.** JSCPD odrzuca każdy wykryty klon w kodzie produkcyjnym przy progach 8 linii i 70 tokenów. Krótsze fragmenty i odmienne implementacje tej samej reguły mogą przejść. Dla niezależnych kontekstów biznesowych oceń najpierw, czy reguła naprawdę ma jednego właściciela.

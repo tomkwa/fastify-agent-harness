@@ -5,7 +5,7 @@ alwaysApply: true
 
 A delegated read-only reviewer must return the ticket and JSON without starting any workflow or subagents.
 
-For questions, investigations, review only or documentation only, stay within that scope. Do not create a branch, start factory or change product files. CI accepts such a pull request without a feature only within the [documentation exemption](docs/factory-loop.md#zmiany-tylko-w-dokumentacji).
+For questions, investigations, review only or documentation only, stay within that scope. Do not create a branch, start factory or change product files. CI accepts such a pull request without a feature only within the [documentation exemption](docs/factory-loop.md#zmiany-tylko-w-dokumentacji). Scenario cards in `docs/features/` need a feature, see [AGENTS.md](AGENTS.md#default-chat-behavior) rule 2.
 
 For any product change, follow `.agents/skills/factory/SKILL.md` in the main conversation. Plain requests like “Zbuduj mi funkcję rabatów”, “Napraw błąd fakturowania” and “Build me a feature” start the full workflow. This includes product tests, refactors, database changes and SQL. Reply in the user’s language. Infer the feature ID. Never ask the user to type a command. An explicit stage shortcut selects one stage and retains its prerequisites.
 

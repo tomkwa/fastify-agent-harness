@@ -2,6 +2,7 @@ import { channel } from 'node:diagnostics_channel';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
+import { readModules } from '../architecture/modules.ts';
 
 function requireRule(value, fix) {
   if (!value) {
@@ -25,7 +26,8 @@ export async function observed(buildApi) {
   init.subscribe(attach);
   let api;
   try {
-    api = buildApi({ orders: 'postgresql://127.0.0.1:1/orders', billing: 'postgresql://127.0.0.1:1/billing' });
+    // One unreachable URL per registered module. Building the app opens no connection.
+    api = buildApi(Object.fromEntries(readModules().map(({ name }) => [name, 'postgresql://127.0.0.1:1/' + name])));
   } finally {
     init.unsubscribe(attach);
   }

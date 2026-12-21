@@ -22,6 +22,7 @@ export async function fixture(t) {
     'flow/overlay.mjs',
     'factory/brief.ts',
     'hooks/brief.mjs',
+    'architecture/modules.ts',
   ]) {
     mkdirSync(dirname(at('tools/' + file)), { recursive: true });
     copyFileSync(join(root, 'tools', file), at('tools/' + file));

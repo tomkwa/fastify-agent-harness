@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { currentGraph, inputs, root, version } from './snapshot.ts';
+import { modulePaths } from '../architecture/modules.ts';
 
 const launcher = join(import.meta.dirname, 'mcp.mjs');
 
@@ -95,10 +96,10 @@ void test('Graphify MCP rejects stale context before starting the server', (t) =
     'tools/graph/mcp.mjs',
     'tools/flow/analyze.ts',
     'tools/flow/overlay.mjs',
-    'packages/orders/package.json',
-    'packages/billing/package.json',
+    ...Object.keys(inputs().modules).map((name) => modulePaths(name).manifest),
     'apps/api/package.json',
     'tools/graph/snapshot.ts',
+    'tools/architecture/modules.ts',
     'tools/architecture/modules.json',
     ...inputs().sources.keys(),
   ]) {
@@ -108,10 +109,8 @@ void test('Graphify MCP rejects stale context before starting the server', (t) =
   }
   mkdirSync(join(dir, 'graphify-out'));
   copyFileSync(graph.path, join(dir, 'graphify-out/graph.json'));
-  appendFileSync(
-    join(dir, 'packages/billing/src/domain/validateInvoice.ts'),
-    '\n// Changed after extraction\n',
-  );
+  const source = [...inputs().sources.keys()].find((file) => file.startsWith('packages/'));
+  appendFileSync(join(dir, source), '\n// Changed after extraction\n');
   const result = spawnSync(process.execPath, ['tools/graph/mcp.mjs'], {
     cwd: dir,
     encoding: 'utf8',

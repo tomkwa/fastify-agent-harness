@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { readModules } from '../architecture/modules.ts';
 
 // Change only an isolated copy. The dependency store is read-only to the tests.
 const root = resolve(import.meta.dirname, '../..');
@@ -55,6 +56,7 @@ before(() => {
     'package.json',
     'pnpm-workspace.yaml',
     'pnpm-lock.yaml',
+    'compose.yaml',
     'tsconfig.base.json',
     'tsconfig.tests.json',
     'tsconfig.json',
@@ -73,7 +75,7 @@ before(() => {
     });
   }
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  for (const workspace of ['packages/billing', 'packages/orders', 'apps/api']) {
+  for (const workspace of [...readModules(dir).map((module) => module.package), 'apps/api']) {
     const deps = JSON.parse(raw(workspace + '/package.json'));
     for (const name of Object.keys({ ...deps.dependencies, ...deps.devDependencies })) {
       const target = name.startsWith('@app/')

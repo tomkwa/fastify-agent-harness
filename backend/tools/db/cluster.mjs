@@ -6,8 +6,10 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
 import { Client } from 'pg';
+import { readModules } from '../architecture/modules.ts';
 
 const root = new URL('../../', import.meta.url);
 const host = '127.0.0.1';
@@ -28,13 +30,13 @@ const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
 async function provision(admin, port, beforeMigration) {
   await admin.query(await sql('00-roles.sql'));
   const urls = {};
-  // Only these two built-in dev roles may be provisioned here.
-  for (const name of ['billing', 'orders']) {
+  // Every registered module, dependencies first. Only their login roles are provisioned here.
+  for (const { name, login, migrations } of readModules(fileURLToPath(root))) {
     const password = secret();
-    // Generated hex and fixed identifiers only. No user-supplied SQL.
-    await admin.query(`ALTER ROLE ${name}_app PASSWORD '${password}'`);
-    urls[name] = `postgresql://${name}_app:${password}@${host}:${port}/postgres`;
-    const path = `migrations/${name}/`;
+    // Generated hex and validated registry identifiers only. No user-supplied SQL.
+    await admin.query(`ALTER ROLE ${login} PASSWORD '${password}'`);
+    urls[name] = `postgresql://${login}:${password}@${host}:${port}/postgres`;
+    const path = migrations.slice('db/'.length) + '/';
     const files = await readdir(new URL('db/' + path, root));
     for (const file of files.filter((f) => f.endsWith('.sql')).sort()) {
       await beforeMigration?.(admin, path + file);
@@ -50,10 +52,7 @@ export async function demo(urls) {
     cwd: root,
     encoding: 'utf8',
     timeout: 15_000,
-    env: {
-      ORDERS_DATABASE_URL: urls.orders,
-      BILLING_DATABASE_URL: urls.billing,
-    },
+    env: Object.fromEntries(readModules(fileURLToPath(root)).map(({ name, env }) => [env, urls[name]])),
   });
   return JSON.parse(stdout);
 }

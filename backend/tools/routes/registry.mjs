@@ -2,6 +2,7 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
+import { readModules } from '../architecture/modules.ts';
 
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
 const sorted = (dir) => readdirSync(dir).sort();
@@ -31,7 +32,7 @@ function inspect(file, symbol) {
 }
 
 export function discover(root = '.') {
-  const modules = JSON.parse(readFileSync(join(root, 'tools/architecture/modules.json'), 'utf8')).modules;
+  const modules = Object.fromEntries(readModules(root).map((module) => [module.name, module]));
   const base = join(root, 'apps/api/src/routes');
   must(lstatSync(base).isDirectory(), 'Expected a routes directory.');
   const result = [];

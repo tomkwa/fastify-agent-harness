@@ -4,6 +4,7 @@ import { appendFlow } from '../flow/overlay.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -16,6 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { currentGraph, inputs, root, serialize, version } from './snapshot.ts';
+import { modulePaths } from '../architecture/modules.ts';
 
 const venv = join(root, 'node_modules/.cache/graphify-venv');
 const bin = join(venv, 'bin', 'graphify');
@@ -52,7 +54,7 @@ function refresh() {
       writeFileSync(target, body);
     }
     const paths = Object.fromEntries(
-      Object.keys(input.modules).map((name) => ['@app/' + name, ['./packages/' + name + '/src/index.ts']]),
+      Object.keys(input.modules).map((name) => ['@app/' + name, ['./' + modulePaths(name).entry]]),
     );
     writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths } }));
     writeFileSync(join(work, '.graphifyignore'), 'tsconfig.json\n');
@@ -130,8 +132,8 @@ function watchSources() {
   const names = Object.keys(inputs().modules);
   const folders = [
     'apps/api/src',
-    ...names.flatMap((n) => ['packages/' + n + '/src', 'packages/' + n + '/tests']),
-  ];
+    ...names.flatMap((n) => [modulePaths(n).src, modulePaths(n).tests]),
+  ].filter((path) => existsSync(join(root, path)));
   if (currentGraph().state !== 'local') {
     refresh();
   }

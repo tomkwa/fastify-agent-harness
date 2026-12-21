@@ -36,16 +36,17 @@ Oczekiwany wynik demonstracji
 
 Test sprawdza właścicieli tabel i zgodność schematów z `tools/architecture/modules.json`. Uruchamia dwie kopie demonstracji równolegle, następnie powtarza operację. Sprawdza faktyczny stan obu tabel i reakcję na różne kwoty pod tym samym identyfikatorem.
 
-Dla każdego z dwóch rzeczywistych loginów skrypt uruchamia 13 celowo zabronionych operacji. Każda musi zakończyć się dokładnie `SQLSTATE 42501`. Błędne hasło, brak tabeli lub błąd składni powodują porażkę testu.
+Moduły, loginy i schematy test bierze z rejestru, a tabele każdego schematu z katalogu PostgreSQL po migracjach. Każdy login jest sprawdzany wobec każdej tabeli każdego innego modułu. Moduł bez tabeli albo tabela poza schematami modułów kończą test błędem. W starterze dwa loginy przechodzą po 13 celowo zabronionych operacji, razem 26. Każda musi zakończyć się dokładnie `SQLSTATE 42501`. Błędne hasło, brak tabeli lub błąd składni powodują porażkę testu.
 
 | Próby na każdy login | Liczba |
 | --- | ---: |
-| Obcy SELECT, JOIN, UPDATE, INSERT, DELETE | 5 |
-| UPDATE i DELETE własnych niezmiennych wpisów | 2 |
-| Zmiana roli na obcy login lub właściciela migracji | 2 |
+| Obcy SELECT, JOIN, UPDATE, INSERT, DELETE | 5 na obcą tabelę |
+| UPDATE i DELETE własnych niezmiennych wpisów | 2 na własną tabelę |
+| Zmiana roli na obcy login | 1 na obcy moduł |
+| Zmiana roli na właściciela migracji | 1 |
 | CREATE TABLE w swoim schemacie i w public | 2 |
-| Obcy SELECT po zmianie search_path | 1 |
-| Obcy SELECT po chwilowym nadaniu samego USAGE na schemat | 1 |
+| Obcy SELECT po zmianie search_path | 1 na obcą tabelę |
+| Obcy SELECT po chwilowym nadaniu samego USAGE na schemat | 1 na obcą tabelę |
 
 Test kontroluje też zapis do nowej tabeli z sekwencją po migracji. To sprawdza, czy wdrożenie kolejnej tabeli zachowa dostęp aplikacji.
 
@@ -93,4 +94,4 @@ Przed wznowieniem ruchu możesz wrócić do zgodnej wersji aplikacji i bazy z ko
 1. Dodaj plik z kolejnym numerem w `db/migrations/<moduł>/`. Użyj `BEGIN`, `SET LOCAL ROLE <moduł>_owner` i `COMMIT`.
 2. Dodaj ścieżkę do `db/compose-init.sql` dla nowych wolumenów. Skrypt testowy zbiera pliki SQL automatycznie w kolejności nazw.
 3. Dla istniejącej bazy zastosuj nową migrację osobno, z konta uprawnionego do przejścia na właściciela. Wykonaj ją najpierw na kopii z danymi. Bootstrap tworzy role w całym klastrze i jest przeznaczony do jednorazowego użycia na nowej bazie deweloperskiej.
-4. Zaktualizuj typy Kysely i sprawdź `pnpm test:db`. Przy kolejnym module rozszerz też bootstrap, mapę tabel i scenariusze odmowy dostępu dla każdej pary modułów.
+4. Zaktualizuj typy Kysely i sprawdź `pnpm test:db`. Przy kolejnym module rozszerz bootstrap i Compose według [kroków dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Testy bazy biorą moduły z rejestru, a tabele z katalogu PostgreSQL.

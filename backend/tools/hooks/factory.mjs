@@ -2,18 +2,13 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { git, root } from './files.mjs';
 import { isCasePath } from '../delivery/gates.mjs';
-import { configOf, state } from '../delivery/workflow.mjs';
+import { configOf, nextStep, state } from '../delivery/workflow.mjs';
 
 const client = process.argv[2];
-const message = '[FACTORY] Product changes require separate reviews and chat approvals of SPEC and PLAN.';
-const reason = [
-  message,
-  'The main agent must automatically follow .agents/skills/factory/SKILL.md for ordinary Polish or English requests.',
-  'For an active feature run pnpm factory status <id> first. Never ask the user to type a command.',
-  'During design edit only Markdown in the active feature. High risk requires CASES review before product code. After PLAN, prepare only the acceptance tests.',
-].join(' ');
-const denial =
-  client === 'cursor'
+// The first sentence names what is missing now. Cursor shows only that one to the user.
+function deny(message, ...guidance) {
+  const reason = [message, ...guidance].join(' ');
+  return client === 'cursor'
     ? { permission: 'deny', user_message: message, agent_message: reason }
     : {
         hookSpecificOutput: {
@@ -22,6 +17,14 @@ const denial =
           permissionDecisionReason: reason,
         },
       };
+}
+// Outside a readable feature the guard cannot tell the stage, so it states the whole rule.
+const denial = deny(
+  '[FACTORY] Product changes require separate reviews and chat approvals of SPEC and PLAN.',
+  'The main agent must automatically follow .agents/skills/factory/SKILL.md for ordinary Polish or English requests.',
+  'For an active feature run pnpm factory status <id> first. Never ask the user to type a command.',
+  'During design edit only Markdown in the active feature. High risk requires CASES review before product code. After PLAN, prepare only the acceptance tests.',
+);
 
 function product(path) {
   return (
@@ -67,13 +70,27 @@ function guard() {
     return {};
   }
   if (files.some((p) => p.startsWith('.features/') && !p.endsWith('.md'))) {
-    return denial;
+    return deny(
+      '[FACTORY] Only the factory CLI writes feature state.',
+      'Never edit ledger.json, red.json or other non-Markdown files in .features/. Run pnpm factory status ' + id + '.',
+    );
   }
   process.chdir(root);
-  const { config } = configOf(id);
+  const { config, behind } = configOf(id, true);
+  if (behind) {
+    return deny(
+      '[FACTORY] Main moved into this branch after its recorded base.',
+      'Run pnpm factory rebase ' + id + ', then pnpm factory status ' + id + '. Never ask the user to type a command.',
+    );
+  }
   const design = state(id, 'plan');
   if (!design.passed.includes('plan')) {
-    return denial;
+    const missing = ['SPEC', 'PLAN'].filter((s) => !design.passed.includes(s.toLowerCase()));
+    return deny(
+      '[FACTORY] Product changes wait for the separate review and chat approval of ' + missing.join(' and ') + '.',
+      'Next factory step: ' + nextStep(design) + '.',
+      'Until then edit only Markdown in .features/' + id + '/. Follow .agents/skills/factory/SKILL.md and never ask the user to type a command.',
+    );
   }
   if (
     config.risk === 'standard' ||
@@ -81,7 +98,15 @@ function guard() {
   ) {
     return {};
   }
-  return state(id, true).passed.includes('cases') ? {} : denial;
+  const cases = state(id, true);
+  return cases.passed.includes('cases')
+    ? {}
+    : deny(
+        '[FACTORY] High risk: product code waits for an independent CASES APPROVE. SPEC and PLAN are already approved.',
+        'Next factory step: ' + nextStep(cases) + '.',
+        'Until then edit only the acceptance tests (packages/<module>/tests/*.test.ts, tools/db/http.test.mjs) and Markdown in .features/' +
+          id + '/. Never ask the user to approve CASES or to type a command.',
+      );
 }
 try {
   process.stdout.write(JSON.stringify(guard()) + '\n');

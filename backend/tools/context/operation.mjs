@@ -164,7 +164,7 @@ export function operationCard(flow, data = sources()) {
   return { owner, operation: method, ids, path, text: lines.join('\n') };
 }
 
-export function checkCards(flows, data = sources()) {
+function coverage(flows, data) {
   const covered = new Map();
   requireMap(flows.length, 'No routes. Inspect pnpm flow.');
   for (const flow of flows) {
@@ -177,8 +177,19 @@ export function checkCards(flows, data = sources()) {
       covered.set(id, card.path);
     }
   }
-  for (const id of data.sites.keys()) {
-    requireMap(covered.has(id), 'Missing map for test ID ' + id + '.');
-  }
+  return covered;
+}
+
+export function checkCards(flows, data = sources()) {
+  const covered = coverage(flows, data);
+  // List every one: during CASES the Proof IDs are expected here, another ID is not.
+  const missing = [...data.sites.keys()].filter((id) => !covered.has(id));
+  requireMap(!missing.length, 'Missing map for test ID ' + missing.join(', ') + '.');
   return covered.size;
+}
+
+// Literal titles of HTTP tests whose scenario ID has no card row yet. Every other card error throws.
+export function unmappedTitles(flows, data = sources()) {
+  const covered = coverage(flows, data);
+  return data.sites.entries().filter(([id]) => !covered.has(id)).map(([, site]) => site.title).toArray();
 }

@@ -1,9 +1,10 @@
 // Read-only context for one implementation step. No LLM, git history or network calls.
-import { readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import ts from 'typescript';
 import { z } from 'zod';
 import { context } from '../graph/trace.ts';
+import { modulePaths, registry as registryFile } from '../architecture/modules.ts';
 
 const root = realpathSync(join(import.meta.dirname, '../..'));
 const name = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
@@ -29,7 +30,7 @@ function api(module: string, exports: Array<string>) {
   const methods = new Set<string>();
   const files = [];
   for (const type of exports.filter((item) => /^[A-Z]/.test(item))) {
-    const path = 'packages/' + module + '/src/contracts/' + type + '.ts';
+    const path = modulePaths(module).src + '/contracts/' + type + '.ts';
     const file = source(path);
     files.push(path);
     for (const declaration of file.statements) {
@@ -56,15 +57,17 @@ const tokens = (s: string) =>
     .split(/[^a-z0-9]+/);
 
 function example(module: string, method: string, operations: Set<string>) {
-  const base = 'packages/' + module + '/';
-  const folder = base + 'src/operations/';
+  const { src, tests } = modulePaths(module);
+  const folder = src + '/operations/';
   const candidates = new Map<string, string>();
   // Pair by the test's actual import. Its filename need not match the operation name.
-  for (const test of readdirSync(local(base + 'tests')).sort()) {
+  // A module may have no unit tests yet; pnpm check:policy then requires route scenarios.
+  const files = existsSync(join(root, tests)) ? readdirSync(local(tests)) : [];
+  for (const test of files.sort()) {
     if (!/^[\w.-]+\.test\.ts$/.test(test)) {
       continue;
     }
-    const testPath = base + 'tests/' + test;
+    const testPath = tests + '/' + test;
     for (const stmt of source(testPath).statements) {
       if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) {
         continue;
@@ -86,13 +89,13 @@ function example(module: string, method: string, operations: Set<string>) {
     path: selected ? path(selected) : undefined,
     description: selected
       ? path(selected) + ' + ' + candidates.get(selected)
-      : folder + ' and ' + base + 'tests/ (find the closest behavior before starting)',
+      : folder + (files.length ? ' and ' + tests + '/' : '') + ' (find the closest behavior before starting)',
   };
 }
 
 export function modulePolicies() {
   const { modules } = registry.parse(
-    JSON.parse(readFileSync(local('tools/architecture/modules.json'), 'utf8')),
+    JSON.parse(readFileSync(local(registryFile), 'utf8')),
   );
   for (const [owner, policy] of Object.entries(modules)) {
     if (
@@ -181,14 +184,16 @@ export function brief(owner: string, method: string, dependency?: string): strin
     graph.hints(pair.path),
     'HTTP: list routes with pnpm flow, then pnpm card <METHOD> <path> for behavior and tests.',
     'Look for equivalent behavior and existing validation. Define the smallest contract delta, one success and one rejection. For high risk, run RED and review CASES before BUILD. For standard risk, start BUILD with a failing behavior test.',
-    'Target packages/' +
-      owner +
-      '/src/operations/' +
+    'Target ' +
+      modulePaths(owner).src +
+      '/operations/' +
       method +
       '/execute.ts. Keep decision.ts pure, SQL in postgres.ts, shared rules in domain, wiring in infrastructure. Omit unused ports.',
-    'Focused tests: pnpm exec vitest run packages/' +
-      owner +
-      '/tests. After one behavior: pnpm check:task. For persistence: pnpm test:db.',
+    'Focused tests: ' +
+      (existsSync(join(root, modulePaths(owner).tests))
+        ? 'pnpm exec vitest run ' + modulePaths(owner).tests
+        : 'none yet in ' + modulePaths(owner).tests + ', add one there or use pnpm test:http') +
+      '. After one behavior: pnpm check:task. For persistence: pnpm test:db.',
   );
   return lines.join('\n');
 }

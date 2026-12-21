@@ -3,16 +3,11 @@ import { posix } from 'node:path';
 import ts from 'typescript';
 
 import { z } from 'zod';
+import { modulePaths, registry as manifest, registrySchema, validName } from './modules.ts';
 
 const read = <T>(file: string, schema: z.ZodType<T>): T =>
   schema.parse(JSON.parse(readFileSync(file, 'utf8')));
-const manifest = 'tools/architecture/modules.json';
-const policy = z.strictObject({
-  schema: z.string(),
-  dependsOn: z.array(z.string()),
-  exports: z.array(z.string()),
-});
-const { modules } = read(manifest, z.strictObject({ modules: z.record(z.string(), policy) }));
+const { modules } = read(manifest, registrySchema);
 function getPolicy(name: string) {
   const value = modules[name];
   if (!value) {
@@ -79,15 +74,22 @@ const directoryNames = (dir: string) =>
   readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory() || e.isSymbolicLink())
     .map((e) => e.name);
-if (!names.length || !sameSet(directoryNames('packages'), names)) {
+const only = (left: Array<string>, right: Array<string>) => left.filter((name) => !right.includes(name));
+if (!names.length) {
   fail('ARCH-008', manifest, 'Register each package exactly once and remove unregistered modules.');
+}
+for (const name of only(directoryNames('packages'), names)) {
+  fail('ARCH-008', 'packages/' + name, 'Module ' + name + ' has a package but no entry in ' + manifest + '.');
+}
+for (const name of only(names, directoryNames('packages'))) {
+  fail('ARCH-008', manifest, 'Module ' + name + ' is registered but has no package in packages/' + name + '.');
 }
 if (!sameSet(directoryNames('apps'), ['api'])) {
   fail('ARCH-008', 'apps', 'Only apps/api is a registered composition root.');
 }
 for (const [name, spec] of Object.entries(modules)) {
   if (
-    !/^[a-z][a-z0-9_]{0,62}$/.test(name) ||
+    !validName(name) ||
     spec.schema !== name ||
     spec.dependsOn.some((dep) => !allowed.has(dep)) ||
     !spec.exports.length
@@ -99,12 +101,16 @@ checkDAG(new Map(names.map((n) => [n, new Set(getPolicy(n).dependsOn)])), manife
 
 // The SQL preflight enforces this starter's transaction convention. Real privileges are tested separately.
 const migrations = 'db/migrations';
-if (!sameSet(directoryNames(migrations), names)) {
-  fail('DB-002', migrations, 'Use one migration directory for each registered module.');
+for (const name of only(directoryNames(migrations), names)) {
+  fail('DB-002', migrations + '/' + name, 'Migration directory ' + name + ' has no registered module.');
+}
+for (const name of only(names, directoryNames(migrations))) {
+  fail('DB-002', migrations + '/' + name, 'Module ' + name + ' has no migration directory.');
 }
 const bootstrap = readFileSync('db/compose-init.sql', 'utf8');
+const tables = new Map(names.map((name) => [name, new Array<string>()]));
 for (const name of names) {
-  const folder = migrations + '/' + name;
+  const folder = modulePaths(name).migrations;
   if (!existsSync(folder)) {
     continue;
   }
@@ -122,17 +128,123 @@ for (const name of names) {
       .replaceAll(/--[^\n]*/g, '')
       .trim()
       .replaceAll(/\s+/g, ' ');
+    for (const [, table] of ddl.matchAll(/\bCREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?([\w".]+)/gi)) {
+      tables.get(name)?.push(table ?? '');
+    }
     if (
-      !ddl.startsWith('BEGIN; SET LOCAL ROLE ' + name + '_owner;') ||
+      !ddl.startsWith('BEGIN; SET LOCAL ROLE ' + modulePaths(name).owner + ';') ||
       !ddl.endsWith('COMMIT;') ||
       !bootstrap.includes('/opt/starter-' + file)
     ) {
       fail(
         'DB-002',
         file,
-        'Run within BEGIN, SET LOCAL ROLE ' + name + '_owner and COMMIT. Register in db/compose-init.sql.',
+        'Run within BEGIN, SET LOCAL ROLE ' + modulePaths(name).owner + ' and COMMIT. Register in db/compose-init.sql.',
       );
     }
+  }
+}
+
+// Tools derive every module from the registry, so a half-connected module must fail here by name
+// instead of being skipped by the database, route or test tooling.
+const text = (file: string) =>
+  existsSync(file)
+    ? readFileSync(file, 'utf8').replaceAll(/--[^\n]*|\/\*[\s\S]*?\*\/|(?:^|\s)#[^\n]*/g, ' ')
+    : '';
+// Identifiers in code, and the callee of each call, never comments or strings.
+function identifiers(file: string) {
+  const names = new Set<string>();
+  const calls = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isIdentifier(node)) {
+      names.add(node.text);
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      calls.add(node.expression.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (existsSync(file)) {
+    visit(ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true));
+  }
+  return { names, calls };
+}
+const app = identifiers('apps/api/src/app.ts');
+const entries = ['apps/api/src/server.ts', 'apps/api/src/demo.ts'].map((file) => [file, identifiers(file)] as const);
+// Statements hold only keywords and validated identifiers, so they need no escaping.
+const has = (source: string, statement: string) =>
+  new RegExp(String.raw`(?:^|\W)` + statement.split(' ').join(String.raw`\s+`) + String.raw`(?!\w)`, 'i').test(source);
+const roles = text('db/00-roles.sql');
+const contract = new Set(Object.keys(read('tools/routes/public.json', z.record(z.string(), z.unknown()))));
+const rootRefs = new Set(
+  read('tsconfig.json', z.object({ references: z.array(z.object({ path: z.string() })) })).references.map((ref) =>
+    posix.normalize(ref.path),
+  ),
+);
+const valid = names.filter(validName);
+for (const [, role] of roles.matchAll(/\bCREATE\s+ROLE\s+(\w+)/gi)) {
+  if (!valid.some((name) => [modulePaths(name).owner, modulePaths(name).login].includes(role ?? ''))) {
+    fail('ARCH-014', 'db/00-roles.sql', 'Role ' + role + ' belongs to no registered module.');
+  }
+}
+for (const [, schema] of roles.matchAll(/\bCREATE\s+SCHEMA\s+(\w+)/gi)) {
+  if (!valid.includes(schema ?? '')) {
+    fail('ARCH-014', 'db/00-roles.sql', 'Schema ' + schema + ' belongs to no registered module.');
+  }
+}
+for (const id of [...contract].filter((key) => !valid.includes(key.split('.')[0] ?? ''))) {
+  fail('ARCH-014', 'tools/routes/public.json', 'Route ' + id + ' belongs to no registered module.');
+}
+for (const name of valid) {
+  const paths = modulePaths(name);
+  const missing = (file: string, what: string) =>
+    fail('ARCH-014', file, 'Module ' + name + ' is not fully connected: ' + what + '.');
+  const lacking = (file: string, statements: Array<string>) => {
+    const source = text(file);
+    const absent = statements.filter((statement) => !has(source, statement));
+    if (absent.length) {
+      missing(file, 'missing ' + absent.join('; '));
+    }
+  };
+  lacking('db/00-roles.sql', [
+    'CREATE ROLE ' + paths.owner + ' NOLOGIN',
+    'CREATE ROLE ' + paths.login + ' LOGIN',
+    'CREATE SCHEMA ' + name + ' AUTHORIZATION ' + paths.owner,
+    'GRANT USAGE ON SCHEMA ' + name + ' TO ' + paths.login,
+    'ALTER DEFAULT PRIVILEGES FOR ROLE ' + paths.owner + ' IN SCHEMA ' + name,
+  ]);
+  lacking('db/compose-init.sql', ['ALTER ROLE ' + paths.login + ' PASSWORD']);
+  lacking('compose.yaml', [paths.password]);
+  const own = tables.get(name) ?? [];
+  for (const table of own.filter((t) => t.replaceAll('"', '').split('.')[0] !== name || !t.includes('.'))) {
+    missing(paths.migrations, 'table ' + table + ' is outside schema ' + name + ', so pnpm test:db would not probe it');
+  }
+  if (existsSync(paths.migrations) && !own.length) {
+    missing(paths.migrations, 'no CREATE TABLE ' + name + '.<table>, so pnpm test:db has nothing to probe');
+  }
+  const routes = existsSync(paths.routes)
+    ? readdirSync(paths.routes)
+        .filter((file) => file.endsWith('.route.ts'))
+        .map((file) => name + '.' + file.slice(0, -'.route.ts'.length))
+    : [];
+  for (const id of routes.filter((route) => !contract.has(route))) {
+    missing(paths.routes, 'route ' + id + ' is not in the contract tools/routes/public.json');
+  }
+  for (const id of [...contract].filter((key) => key.startsWith(name + '.') && !routes.includes(key))) {
+    missing('tools/routes/public.json', 'contract entry ' + id + ' has no ' + paths.routes + '/<method>.route.ts');
+  }
+  if (!getPolicy(name).exports.some((symbol) => /^create[A-Z]/.test(symbol) && app.calls.has(symbol))) {
+    missing('apps/api/src/app.ts', 'apps/api does not call its create<Name> factory');
+  }
+  for (const [file, code] of entries.filter(([, code]) => !code.names.has(paths.env))) {
+    missing(file, 'it does not read ' + paths.env + (code.names.size ? '' : ' (file missing)'));
+  }
+  if (!rootRefs.has(paths.package)) {
+    missing('tsconfig.json', 'no project reference to ./' + paths.package);
+  }
+  const tests = existsSync(paths.tests) ? readdirSync(paths.tests, { recursive: true }).map(String) : [];
+  if (!tests.some((file) => file.endsWith('.test.ts')) && !routes.length) {
+    missing(paths.package, 'no tests. Add ' + paths.tests + '/<name>.test.ts or a route with card scenarios');
   }
 }
 
@@ -542,7 +654,7 @@ function scan(dir: string, owner: string, base: string) {
   }
 }
 
-for (const [base, owner] of [...names.map((n) => ['packages/' + n, n] as const), ['apps/api', ''] as const]) {
+for (const [base, owner] of [...names.map((n) => [modulePaths(n).package, n] as const), ['apps/api', ''] as const]) {
   const pkg = base + '/package.json';
   if (!existsSync(pkg)) {
     fail('ARCH-008', pkg, 'Restore missing package.');
@@ -574,10 +686,14 @@ for (const [base, owner] of [...names.map((n) => ['packages/' + n, n] as const),
   if (
     !sameSet(
       refs,
-      expected.map((n) => 'packages/' + n),
+      expected.map((n) => modulePaths(n).package),
     )
   ) {
-    fail('ARCH-002', base + '/tsconfig.json', 'Match project references to the registered dependency graph.');
+    fail(
+      'ARCH-002',
+      base + '/tsconfig.json',
+      'Match project references to the registered dependency graph: ' + expected.map((n) => modulePaths(n).package).join(', ') + '.',
+    );
   }
   const deps = Object.keys(p.dependencies).filter((k) => k.startsWith('@app/'));
   if (
@@ -587,7 +703,7 @@ for (const [base, owner] of [...names.map((n) => ['packages/' + n, n] as const),
     ) ||
     deps.some((d) => p.dependencies[d] !== 'workspace:*')
   ) {
-    fail('ARCH-002', pkg, 'Align dependencies with ' + manifest + ' using workspace:*.');
+    fail('ARCH-002', pkg, 'Align dependencies with ' + manifest + ' using workspace:*: ' + expected.map((n) => '@app/' + n).join(', ') + '.');
   }
   const entry = {
     '.': { 'harness-source': './src/index.ts', types: './dist/index.d.ts', import: './dist/index.js' },
@@ -603,7 +719,7 @@ for (const [base, owner] of [...names.map((n) => ['packages/' + n, n] as const),
   const src = base + '/src';
   if (
     !existsSync(src + (owner ? '/index.ts' : '/app.ts')) ||
-    (owner && !existsSync('db/migrations/' + owner))
+    (owner && !existsSync(modulePaths(owner).migrations))
   ) {
     fail('ARCH-008', src, 'Restore the entry point and module migrations.');
   }

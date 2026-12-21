@@ -1,8 +1,9 @@
 // The prompt hook only reads local files. Hash bytes, including new files outside Git.
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { modulePaths, registry } from '../architecture/modules.ts';
 
 export const root = realpathSync(join(import.meta.dirname, '../..'));
 export const version = '0.9.131';
@@ -44,14 +45,18 @@ function paths(base: string, files: Set<string>) {
 }
 
 export function inputs() {
-  const config = read(join(root, 'tools/architecture/modules.json'), 1024 * 1024);
+  const config = read(join(root, registry), 1024 * 1024);
   const { modules } = policy.parse(JSON.parse(config));
   const names = Object.keys(modules).sort();
   const files = new Set<string>();
   paths('apps/api/src', files);
   for (const owner of names) {
-    paths('packages/' + owner + '/src', files);
-    paths('packages/' + owner + '/tests', files);
+    const { src, tests } = modulePaths(owner);
+    paths(src, files);
+    // A module may have only HTTP scenario tests. A missing src still fails above.
+    if (existsSync(join(root, tests))) {
+      paths(tests, files);
+    }
   }
   const sources = new Map<string, string>();
   const digest = createHash('sha256').update('ts-v2:' + version + ':' + config);
@@ -61,7 +66,7 @@ export function inputs() {
       'tools/flow/analyze.ts',
       'tools/flow/overlay.mjs',
       'apps/api/package.json',
-      ...names.map((n) => 'packages/' + n + '/package.json'),
+      ...names.map((n) => modulePaths(n).manifest),
     ]) {
       digest.update(hash(read(join(root, item), 2 * 1024 * 1024)));
     }

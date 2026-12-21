@@ -65,11 +65,9 @@ function prepare() {
   git('apply', '--index', join(sources, 'before.patch'));
   for (const path of [
     '.gitignore',
-    'tsconfig.json',
     'tsconfig.base.json',
     'tsconfig.tests.json',
     'tools/tsconfig.json',
-    'apps/api/src/demo.ts',
     'packages/orders/src/index.ts',
     'db/00-roles.sql',
     'db/migrations/billing/001-invoices.sql',
@@ -77,7 +75,7 @@ function prepare() {
   ]) {
     cpSync(join(root, path), join(cwd, path), { recursive: true });
   }
-  // The recorded pilot predates operation directories. Keep its historical dependencies in the fixture.
+  // The recorded pilot predates operation directories and later modules. Keep its historical files in the fixture.
   for (const [file, body] of Object.entries(JSON.parse(read('legacy.json')))) {
     assert.ok(!file.startsWith('/') && !file.includes('..') && /^[a-zA-Z0-9._/-]+$/.test(file));
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -85,7 +83,9 @@ function prepare() {
   }
   for (const workspace of ['packages/billing', 'packages/orders', 'apps/api']) {
     for (const name of ['package.json', 'tsconfig.json']) {
-      cpSync(join(root, workspace, name), join(cwd, workspace, name));
+      if (!existsSync(join(cwd, workspace, name))) {
+        cpSync(join(root, workspace, name), join(cwd, workspace, name));
+      }
     }
     const pkg = JSON.parse(readFileSync(join(cwd, workspace, 'package.json'), 'utf8'));
     for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {

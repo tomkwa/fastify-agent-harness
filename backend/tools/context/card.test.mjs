@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contextText } from '../delivery/context.mjs';
 import { report } from '../flow/report.ts';
-import { checkCards, operationCard, testSites } from './operation.mjs';
+import { checkCards, operationCard, testSites, unmappedTitles } from './operation.mjs';
 
 const route = {
   method: 'GET',
@@ -49,6 +49,17 @@ void test('titles can change, IDs stay unique and resolve to literal test declar
   }
   const orphan = testSites(example + '\n' + example.replace('PLAN-01', 'PLAN-02'));
   assert.throws(() => checkCards([route], { ...data, sites: orphan }), /Missing map for test ID PLAN-02/);
+});
+
+void test('the Stop hook gets every title without a row, and every other card error still throws', () => {
+  const orphans = testSites([example, example.replace('PLAN-01', 'PLAN-02'), example.replace('PLAN-01 summary', 'PLAN-03 total')].join('\n'));
+  assert.deepEqual(unmappedTitles([route], { ...data, sites: orphans }), ['PLAN-02 summary', 'PLAN-03 total']);
+  // check:cards names every missing ID, so an unexpected one is not hidden behind an expected one.
+  assert.throws(() => checkCards([route], { ...data, sites: orphans }), /Missing map for test ID PLAN-02, PLAN-03\./);
+  assert.deepEqual(unmappedTitles([route], data), []);
+  assert.throws(() => unmappedTitles([{ ...route, problems: ['missing port'] }], { ...data, sites: orphans }), /Partial flow/);
+  assert.throws(() => unmappedTitles([route], { ...data, sites: testSites('') }), /Missing literal/);
+  assert.throws(() => unmappedTitles([], data), /No routes/);
 });
 
 void test('unresolved paths, invalid graphs and map drift stop context capture', () => {

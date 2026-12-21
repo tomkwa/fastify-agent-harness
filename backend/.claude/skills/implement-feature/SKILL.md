@@ -5,7 +5,7 @@ description: Implement one task in factory BUILD after the user separately appro
 
 # Implement one behavior
 
-This is a BUILD procedure for the main agent. A delegated reviewer stays read-only and returns only the assigned ticket and verdict. Questions, investigations, review only and documentation only stay within their scope, without a new branch or implementation.
+This is a BUILD procedure for the main agent. A delegated reviewer stays read-only and returns only the assigned ticket and verdict. Questions, investigations, review only and documentation only stay within their scope, without a new branch or implementation. A scenario card in `docs/features/` is not documentation-only (AGENTS.md rule 2).
 
 For any product request, including a plain-language feature, domain fix, test or SQL change, start or resume `.agents/skills/factory/SKILL.md` first. Use this procedure only when `pnpm factory status <id>` confirms the reviewed SPEC and PLAN have both passed their separate chat decisions. For high risk also require CASES in the passed stages. A brief, marker or request to implement cannot approve either document.
 

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { root } from './files.mjs';
+import { isProseDoc } from '../delivery/gates.mjs';
 
 const read = (file) => readFileSync(join(root, file), 'utf8');
 
@@ -115,4 +116,15 @@ void test('project instructions route plain requests and keep the parent in the 
   assert.equal(setup.length, 1);
   assert.equal(setup[0].command, 'pnpm install --frozen-lockfile');
   assert.equal(setup[0].async, false);
+});
+
+void test('instructions state once, where agents start, that a scenario card needs a feature, and point there', () => {
+  const rule = /scenario card in `docs\/features\/` is not documentation-only/i;
+  assert.match(read('AGENTS.md'), rule);
+  for (const path of ['CONSTRAINTS.md', '.cursor/rules/feature.mdc', '.agents/skills/trace-request/SKILL.md', '.agents/skills/implement-feature/SKILL.md']) {
+    assert.match(read(path), /AGENTS\.md[^\n]*rule 2/, path);
+  }
+  // The CI rule itself is unchanged.
+  assert.equal(isProseDoc('docs/features/orders.place.md'), false);
+  assert.equal(isProseDoc('docs/hooks.md'), true);
 });

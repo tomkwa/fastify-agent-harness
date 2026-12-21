@@ -60,13 +60,15 @@ function fixture(t, ...evidence) {
     write(file, value);
     git('add', '--', file);
   }
-  function patch(...paths) {
+  function guard(...paths) {
     const headers = paths.map((path) => '*** Update File: ' + path);
     const command = ['*** Begin Patch', ...headers, '*** End Patch'].join('\n');
     const input = JSON.stringify({ cwd, tool_name: 'apply_patch', tool_input: { command } });
     const result = execFileSync(process.execPath, ['tools/hooks/factory.mjs', 'codex'], { ...options, input });
-    return JSON.parse(result).hookSpecificOutput?.permissionDecision;
+    return JSON.parse(result).hookSpecificOutput;
   }
+  const patch = (...paths) => guard(...paths)?.permissionDecision;
+  const why = (...paths) => guard(...paths)?.permissionDecisionReason;
   function run(step, action) {
     const task = JSON.parse(call('run'));
     assert.equal(task.stage, step);
@@ -109,16 +111,20 @@ function fixture(t, ...evidence) {
   git('add', '.');
   git('commit', '-qm', 'Baseline');
   call('new', 'high', ...evidence);
-  return { call, cwd, git, patch, read, review, run, stage, submit, write };
+  return { call, cwd, git, patch, read, review, run, stage, submit, why, write };
 }
 
 void test('high risk requires reviewed failing cases and ordered passing slices through CI', (t) => {
-  const { call, git, patch, read, review, run, stage, submit, write } = fixture(t, 'legacy');
+  const { call, git, patch, read, review, run, stage, submit, why, write } = fixture(t, 'legacy');
   const slice = (task, name) => call('slice', task, 'http', name);
   review('idea', 'Discounts for members.');
   review('refine', 'Set member prices for silver and gold tiers only.');
   review('spec', 'AC1 Silver pays 90. AC2 Gold pays 80. Regular price is 100.');
   assert.equal(patch(http), 'deny');
+  // The guard names what is missing now: the PLAN, not the SPEC that the user already approved.
+  assert.match(why(http), /^\[FACTORY\] Product changes wait for the separate review and chat approval of PLAN\. Next factory step: Write \.features\/member-prices\/PLAN\.md\./);
+  assert.doesNotMatch(why(http), /SPEC/);
+  assert.match(why(folder + 'ledger.json'), /^\[FACTORY\] Only the factory CLI writes feature state\./);
   write(folder + 'PLAN.md', '## T1 AC1 Silver\n## T2 AC2 Gold');
   assert.throws(() => call('run'), /table/i);
   write(folder + 'PLAN.md', plan.replace('T2 AC2', 'T2 AC1'));
@@ -129,6 +135,10 @@ void test('high risk requires reviewed failing cases and ordered passing slices 
   assert.equal(patch(unit), undefined);
   assert.equal(patch(source), 'deny');
   assert.equal(patch(http, source), 'deny');
+  const waiting = /^\[FACTORY\] High risk: product code waits for an independent CASES APPROVE\. SPEC and PLAN are already approved\. /;
+  assert.match(why(source), waiting);
+  assert.match(why(source), /Next factory step: Write \.features\/member-prices\/CASES\.md\./);
+  assert.doesNotMatch(why(source), /require separate reviews/);
 
   const config = read(folder + 'config.json');
   write(folder + 'config.json', config.replace('high', 'standard'));
@@ -143,6 +153,8 @@ void test('high risk requires reviewed failing cases and ordered passing slices 
   call('red');
   const stale = run('cases', 'spawn');
   assert.equal(patch(source), 'deny');
+  assert.match(why(source), waiting);
+  assert.match(why(source), /Next factory step: pnpm factory run member-prices \(cases review\)\./);
   assert.throws(() => call('approve', stale.ticket), /Wrong role/);
   write(folder + 'CASES.md', evidence + ' Keep the regular price unchanged.');
   assert.throws(() => submit(stale), /Stale/);
@@ -273,7 +285,7 @@ void test('PLAN binds the exact failing HTTP leaf to its own slice and rejects s
 });
 
 void test('after main moves, high risk re-measures RED on the new base and repeats CASES and every slice', (t) => {
-  const { call, cwd, git, read, review, run, stage, submit, write } = fixture(t, 'legacy');
+  const { call, cwd, git, read, review, run, stage, submit, why, write } = fixture(t, 'legacy');
   const slice = (task, name) => call('slice', task, 'http', name);
   review('idea', 'Discounts for members.');
   review('refine', 'Set member prices for silver and gold tiers only.');
@@ -306,7 +318,9 @@ void test('after main moves, high risk re-measures RED on the new base and repea
   assert.throws(() => call('ci', main), /Base changed\. .*pnpm factory rebase member-prices/);
   git('rebase', '-q', 'main');
   assert.throws(() => call('run'), /Main moved into this branch.*pnpm factory rebase member-prices/);
+  assert.match(why(source), /^\[FACTORY\] Main moved into this branch after its recorded base\. Run pnpm factory rebase member-prices,/);
   call('rebase');
+  assert.match(why(source), /CASES APPROVE\. .*Next factory step: Stage only the acceptance tests and run pnpm factory red member-prices\./);
   assert.deepEqual(JSON.parse(call('status')).passed, ['idea', 'refine', 'spec', 'plan']);
   assert.match(run('cases', 'author').todo, /red/i);
   assert.throws(() => call('prove'), /CASES|RED/i);

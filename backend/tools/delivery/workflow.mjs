@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { digest, ensure, inspectAnswer, stages, stagesFor, verifyEvent } from './protocol.mjs';
-import { ancestor, configOf, file, git, readJSON, save, split, codeArgs, tree } from './repository.mjs';
+import { ancestor, configOf, file, git, mergingMain, readJSON, save, split, codeArgs, tree } from './repository.mjs';
 import { caseEvidence, sliceEvidence, tasksFor } from './evidence.mjs';
 
-export { configOf, file, git, readJSON, save, tree };
+export { configOf, file, git, mergingMain, readJSON, save, tree };
 
 const tips = {
   idea: 'Who needs this? Define an observable outcome and non-goals.',
@@ -277,6 +277,12 @@ export function state(id, designOnly = false) {
   }
   return { id, stage: 'ready', passed, todo: 'check', head: parent };
 }
+
+// The step the hooks name: the pending review or decision, otherwise the first missing artifact.
+export const nextStep = (status) =>
+  status.request
+    ? 'pnpm factory run ' + status.id + ' (' + status.stage + ' ' + status.todo + ')'
+    : status.todo.replace(/\.$/, '');
 
 export function accept(id, event) {
   const current = state(id);

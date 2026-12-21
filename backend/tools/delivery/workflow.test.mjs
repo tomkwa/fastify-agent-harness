@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -353,6 +354,72 @@ void test('main changing a file the feature also changes reopens the plan review
   assert.equal(state(id).todo, 'decision');
   f.submit();
   assert.equal(state(id).stage, 'build');
+});
+
+function commit(...args) {
+  const result = spawnSync('git', ['commit', ...args], { encoding: 'utf8' });
+  return { status: result.status, out: result.stdout + result.stderr };
+}
+const short = (out) => assert.doesNotMatch(out, /^\s+at |node:internal|Node\.js v/m);
+// Lefthook skips the hook when the index equals HEAD, so each resolution keeps something of both sides.
+function resolve(theirs) {
+  writeFileSync('amount.ts', 'export const amount = 90; // over ' + theirs + '\n');
+  git('add', 'amount.ts');
+}
+
+void test('with the git hooks installed, a merge of main commits and names the rebase; other commits get a short message', (t) => {
+  const f = fixture(t);
+  f.ready();
+  git('commit', '-qm', 'Feature');
+  // The project's own pre-commit hook. Its files stay out of the feature tree.
+  const real = join(import.meta.dirname, '../..');
+  writeFileSync('.git/info/exclude', 'tools/\nnode_modules/\nlefthook.yml\n');
+  for (const path of ['tools/hooks/staged.mjs', 'tools/hooks/files.mjs', 'tools/delivery', 'lefthook.yml']) {
+    cpSync(join(real, path), path, { recursive: true });
+  }
+  mkdirSync('node_modules/.bin', { recursive: true });
+  for (const name of ['lefthook', 'oxlint']) {
+    symlinkSync(join(real, 'node_modules/.bin', name), 'node_modules/.bin/' + name);
+  }
+  execFileSync('node_modules/.bin/lefthook', ['install'], { stdio: 'pipe' });
+
+  // Merging another branch is no exemption: the hook refuses with the factory's own message.
+  git('switch', '-qc', 'side', f.base);
+  writeFileSync('amount.ts', 'export const amount = 80;\n');
+  git('commit', '-qam', 'Side change');
+  git('switch', '-q', 'feature/' + id);
+  assert.throws(() => git('merge', '-q', 'side'));
+  resolve(80);
+  const side = commit('--no-edit');
+  assert.notEqual(side.status, 0, side.out);
+  assert.match(side.out, /\[FACTORY\] Blocked at build\. Stale proof\. Run pnpm factory prove order-discounts/);
+  short(side.out);
+  git('merge', '--abort');
+
+  // Main touching the same file: the merge commit goes through and names the next step.
+  mainMoves({ 'amount.ts': 'export const amount = 95;\n' });
+  assert.throws(() => git('merge', '-q', 'main'));
+  resolve(95);
+  assert.throws(() => rebase(id), /Update main and bring it/);
+  const merged = commit('--no-edit');
+  assert.equal(merged.status, 0, merged.out);
+  assert.match(merged.out, /\[FACTORY\] Committing the merge of main\. Next factory step: pnpm factory rebase order-discounts\./);
+  // Until the rebase, a feature commit is refused with the same step, never a stack trace.
+  writeFileSync('early.ts', 'export const early = 1;\n');
+  git('add', 'early.ts');
+  const early = commit('-qm', 'Too early');
+  assert.notEqual(early.status, 0, early.out);
+  assert.match(early.out, /\[FACTORY\] Main moved into this branch after its recorded base\. Run pnpm factory rebase order-discounts\./);
+  short(early.out);
+  rebase(id);
+  assert.equal(state(id).stage, 'plan');
+  assert.deepEqual(state(id).request.payload.main.files, ['amount.ts']);
+  // A hand-written MERGE_HEAD of a main the branch already contains is no merge.
+  writeFileSync('.git/MERGE_HEAD', git('rev-parse', 'main'));
+  const forged = commit('-qm', 'Forged merge');
+  assert.notEqual(forged.status, 0, forged.out);
+  assert.match(forged.out, /\[FACTORY\] Blocked at plan\. review/);
+  short(forged.out);
 });
 
 void test('a recorded base must be a commit of main inside the branch, and cannot be dropped later', (t) => {

@@ -181,6 +181,7 @@
     "t3.json",
     "tools/architecture/check.ts",
     "tools/architecture/modules.json",
+    "tools/architecture/modules.ts",
     "tools/architecture/oxlint-plugin.mjs",
     "tools/context/card.mjs",
     "tools/context/card.test.mjs",
@@ -236,6 +237,7 @@
     "tools/graph/trace.ts",
     "tools/graph/uv.lock",
     "tools/harness/boundaries.test.mjs",
+    "tools/harness/modules.test.mjs",
     "tools/harness/owners.mjs",
     "tools/harness/run.mjs",
     "tools/hooks/brief.mjs",
@@ -261,5 +263,5 @@
     "tsconfig.tests.json",
     "vitest.config.ts"
   ],
-  "sha256": "912c6c4ed2faa7e791e974f17a7d8999611e74004710cded4e030f68554266af"
+  "sha256": "de058eaf6c9d5739678ede4689ef769fefe670c1304e7d6c4e3adb134cd3b5de"
 }

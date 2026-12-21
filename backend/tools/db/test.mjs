@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { Client } from 'pg';
+import { readModules } from '../architecture/modules.ts';
 import { demo, temporaryDatabase } from './cluster.mjs';
 
 const report = (line) => process.stdout.write(line + '\n');
-const manifest = new URL('../architecture/modules.json', import.meta.url);
-const { modules } = JSON.parse(await readFile(manifest, 'utf8'));
-const tables = { orders: 'orders.orders', billing: 'billing.invoices' };
+const modules = readModules();
+// The shipped example: what its demo writes. Every other check below covers each module alike.
 const expected = { orderId: 'demo-001', amountCents: 12_990, status: 'invoiced' };
+const demoRows = {
+  'orders.orders': 'SELECT id, amount_cents FROM orders.orders',
+  'billing.invoices': 'SELECT order_id AS id, amount_cents FROM billing.invoices',
+};
+const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
 let blocked = 0;
 
 async function denied(client, sql, label) {
@@ -17,50 +21,74 @@ async function denied(client, sql, label) {
   report(`PASS 42501  ${label}`);
 }
 
-async function probe(admin, url, name, peer) {
-  const role = name + '_app';
+// Every table each module's migrations created, with one real column for UPDATE probes.
+async function tablesOf(admin, { name, schema, owner }) {
+  const { rows } = await admin.query(
+    `SELECT t.tablename, t.tableowner, c.column_name FROM pg_tables t
+     JOIN information_schema.columns c ON c.table_schema = t.schemaname AND c.table_name = t.tablename
+     WHERE t.schemaname = $1 AND c.ordinal_position = 1 ORDER BY t.tablename`,
+    [schema],
+  );
+  assert.ok(rows.length, `Module ${name} has no table in schema ${schema}, so no denial can be probed`);
+  return rows.map((row) => {
+    assert.equal(row.tableowner, owner, `${schema}.${row.tablename} must belong to ${owner}`);
+    return { label: `${schema}.${row.tablename}`, sql: quote(schema) + '.' + quote(row.tablename), column: quote(row.column_name) };
+  });
+}
+
+// Every login is checked against every other module, so a new module cannot skip a pair.
+async function probe(admin, url, module, tables) {
+  const { name, login: role, owner } = module;
+  const own = tables.get(name);
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
     const { rows } = await client.query('SELECT current_user AS role, session_user AS login');
     assert.deepEqual(rows, [{ role, login: role }]);
-    // The sample app must have written the expected records to the real tables.
-    const pk = name === 'orders' ? 'id' : 'order_id';
-    const result = await client.query(`SELECT ${pk} AS id, amount_cents FROM ${tables[name]}`);
-    assert.deepEqual(result.rows, [{ id: expected.orderId, amount_cents: expected.amountCents }]);
-    report(`PASS read    ${role} → ${tables[name]}`);
-
-    const acl = await client.query("SELECT has_schema_privilege($1, 'USAGE') AS visible", [peer]);
-    assert.equal(acl.rows[0].visible, false, 'Foreign schema leaked USAGE');
-    const reject = (sql, label) => denied(client, sql, role + ' · ' + label);
-    await reject(`SELECT * FROM ${tables[peer]}`, 'foreign SELECT');
-    await reject('SELECT * FROM orders.orders o JOIN billing.invoices i ON o.id = i.order_id', 'cross JOIN');
-    await reject(`UPDATE ${tables[peer]} SET amount_cents = 1`, 'foreign UPDATE');
-    const foreignValues = peer === 'orders' ? "('other-id', 1, 1, 0)" : "('other-id', 1)";
-    await reject(`INSERT INTO ${tables[peer]} VALUES ${foreignValues}`, 'foreign INSERT');
-    await reject(`DELETE FROM ${tables[peer]}`, 'foreign DELETE');
-    await reject(`UPDATE ${tables[name]} SET amount_cents = 1`, 'immutable ledger UPDATE');
-    await reject(`DELETE FROM ${tables[name]}`, 'immutable ledger DELETE');
-    await reject(`SET ROLE ${peer}_app`, 'switch module');
-    await reject(`SET ROLE ${name}_owner`, 'elevate to migration owner');
-    await reject(`CREATE TABLE ${name}.forbidden (id integer)`, 'DDL on own schema');
-    await reject('CREATE TABLE public.forbidden (id integer)', 'DDL on public');
-    await client.query(`SET search_path = ${peer}, pg_catalog`);
-    await reject(`SELECT * FROM ${tables[peer]}`, 'changed search_path');
-
-    // Isolate the table-level defense from the schema-level defense.
-    await admin.query(`GRANT USAGE ON SCHEMA ${peer} TO ${role}`);
-    try {
-      await reject(`SELECT * FROM ${tables[peer]}`, 'foreign SELECT even with schema USAGE');
-    } finally {
-      await admin.query(`REVOKE USAGE ON SCHEMA ${peer} FROM ${role}`);
+    for (const table of own) {
+      // The login reads exactly what the migration owner stored in its own tables.
+      const sql = `SELECT * FROM ${table.sql} ORDER BY 1`;
+      assert.deepEqual((await client.query(sql)).rows, (await admin.query(sql)).rows);
+      report(`PASS read    ${role} → ${table.label}`);
     }
 
+    const reject = (sql, label) => denied(client, sql, role + ' · ' + label);
+    for (const peer of modules.filter((other) => other.name !== name)) {
+      const acl = await client.query("SELECT has_schema_privilege($1, 'USAGE') AS visible", [peer.schema]);
+      assert.equal(acl.rows[0].visible, false, 'Foreign schema leaked USAGE');
+      for (const foreign of tables.get(peer.name)) {
+        await reject(`SELECT * FROM ${foreign.sql}`, 'foreign SELECT ' + foreign.label);
+        await reject(`SELECT * FROM ${own[0].sql} a JOIN ${foreign.sql} b ON true`, 'cross JOIN ' + foreign.label);
+        await reject(`UPDATE ${foreign.sql} SET ${foreign.column} = ${foreign.column}`, 'foreign UPDATE ' + foreign.label);
+        await reject(`INSERT INTO ${foreign.sql} DEFAULT VALUES`, 'foreign INSERT ' + foreign.label);
+        await reject(`DELETE FROM ${foreign.sql}`, 'foreign DELETE ' + foreign.label);
+        await client.query(`SET search_path = ${peer.schema}, pg_catalog`);
+        await reject(`SELECT * FROM ${foreign.sql}`, 'changed search_path ' + foreign.label);
+        await client.query('RESET search_path');
+
+        // Isolate the table-level defense from the schema-level defense.
+        await admin.query(`GRANT USAGE ON SCHEMA ${peer.schema} TO ${role}`);
+        try {
+          await reject(`SELECT * FROM ${foreign.sql}`, 'foreign SELECT even with schema USAGE ' + foreign.label);
+        } finally {
+          await admin.query(`REVOKE USAGE ON SCHEMA ${peer.schema} FROM ${role}`);
+        }
+      }
+      await reject(`SET ROLE ${peer.login}`, 'switch module ' + peer.name);
+    }
+    for (const table of own) {
+      await reject(`UPDATE ${table.sql} SET ${table.column} = ${table.column}`, 'immutable ledger UPDATE ' + table.label);
+      await reject(`DELETE FROM ${table.sql}`, 'immutable ledger DELETE ' + table.label);
+    }
+    await reject(`SET ROLE ${owner}`, 'elevate to migration owner');
+    await reject(`CREATE TABLE ${module.schema}.forbidden (id integer)`, 'DDL on own schema');
+    await reject('CREATE TABLE public.forbidden (id integer)', 'DDL on public');
+
     // Exercise defaults on an actual table created after initial migrations.
-    await admin.query(`BEGIN; SET LOCAL ROLE ${name}_owner;
-      CREATE TABLE ${name}.acl_probe (id serial PRIMARY KEY);
+    await admin.query(`BEGIN; SET LOCAL ROLE ${owner};
+      CREATE TABLE ${module.schema}.acl_probe (id serial PRIMARY KEY);
       COMMIT;`);
-    const created = await client.query(`INSERT INTO ${name}.acl_probe DEFAULT VALUES RETURNING id`);
+    const created = await client.query(`INSERT INTO ${module.schema}.acl_probe DEFAULT VALUES RETURNING id`);
     assert.equal(created.rows[0].id, 1);
     report(`PASS grants  ${role} can use a newly migrated table and sequence`);
   } finally {
@@ -71,27 +99,35 @@ async function probe(admin, url, name, peer) {
 await temporaryDatabase(async ({ admin, urls }) => {
   const { rows } = await admin.query('SHOW server_version');
   report('PostgreSQL ' + rows[0].server_version);
-  assert.deepEqual(Object.keys(modules).sort(), Object.keys(tables).sort(), 'Cover every registered module');
-  for (const [name, table] of Object.entries(tables)) {
-    assert.equal(modules[name].schema, table.split('.')[0]);
-    const created = await admin.query(
-      'SELECT tableowner FROM pg_tables WHERE schemaname = $1 AND tablename = $2',
-      table.split('.'),
-    );
-    assert.equal(created.rows[0]?.tableowner, name + '_owner');
+  assert.deepEqual(Object.keys(urls).sort(), modules.map(({ name }) => name).sort(), 'Provision every registered module');
+  const tables = new Map();
+  for (const module of modules) {
+    tables.set(module.name, await tablesOf(admin, module));
   }
+  // A table outside every module schema would escape the probes below.
+  const stray = await admin.query(
+    `SELECT schemaname || '.' || tablename AS name FROM pg_tables
+     WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND NOT schemaname = ANY($1)`,
+    [modules.map(({ schema }) => schema)],
+  );
+  assert.deepEqual(stray.rows, [], 'Every table must live in a registered module schema');
+
   const race = await Promise.all([demo(urls), demo(urls)]);
   assert.deepEqual(race, [expected, expected]);
   assert.deepEqual(await demo(urls), expected);
   report('PASS demo    concurrent and repeated runs with the same ID');
+  for (const sql of Object.values(demoRows)) {
+    assert.deepEqual((await admin.query(sql)).rows, [{ id: expected.orderId, amount_cents: expected.amountCents }]);
+  }
   // Simulate conflicting data in the disposable cluster, restoring it before ACL checks.
-  for (const table of ['orders.orders', 'billing.invoices']) {
+  for (const table of Object.keys(demoRows)) {
     await admin.query(`UPDATE ${table} SET amount_cents = 1`);
     await assert.rejects(demo(urls), (err) => err.code === 1 && err.stderr.includes('POST /orders status 409'));
     await admin.query(`UPDATE ${table} SET amount_cents = $1`, [expected.amountCents]);
     report(`PASS demo    conflicting amount rejected on ${table}`);
   }
-  await probe(admin, urls.orders, 'orders', 'billing');
-  await probe(admin, urls.billing, 'billing', 'orders');
-  report(`PASS DB      ${blocked} forbidden operations rejected with SQLSTATE 42501`);
+  for (const module of modules) {
+    await probe(admin, urls[module.name], module, tables);
+  }
+  report(`PASS DB      ${blocked} forbidden operations rejected with SQLSTATE 42501 for ${modules.length} logins`);
 });

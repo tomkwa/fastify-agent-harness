@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from '../graph/snapshot.ts';
+import { readModules } from '../architecture/modules.ts';
 import { report, render } from './report.ts';
 
 void test('fresh checker ties both contracts to instantiated factories and follows both injected persistence callbacks', () => {
@@ -90,6 +91,7 @@ function copy(t) {
     'tools/flow',
     'tools/graph',
     'tools/architecture/modules.json',
+    'tools/architecture/modules.ts',
     'package.json',
   ]) {
     cpSync(join(root, path), join(dir, path), {
@@ -98,7 +100,7 @@ function copy(t) {
     });
   }
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  for (const pkg of ['apps/api', 'packages/orders', 'packages/billing']) {
+  for (const pkg of ['apps/api', ...readModules(dir).map((module) => module.package)]) {
     const manifest = JSON.parse(readFileSync(join(dir, pkg, 'package.json'), 'utf8'));
     for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
       const target = name.startsWith('@app/')

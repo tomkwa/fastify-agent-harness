@@ -1,0 +1,283 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// A synthetic extra module, added by the create-module steps to an isolated copy, so this guard
+// needs no third example in the repository and names none of the shipped ones.
+const root = resolve(import.meta.dirname, '../..');
+const dir = mkdtempSync(join(tmpdir(), 'synthetic module '));
+const raw = (f) => readFileSync(join(dir, f), 'utf8');
+const put = (f, body) => {
+  mkdirSync(dirname(join(dir, f)), { recursive: true });
+  writeFileSync(join(dir, f), body);
+};
+const edit = (f, change) => {
+  const before = raw(f);
+  const after = change(before);
+  assert.notEqual(after, before, 'Update the synthetic step for ' + f);
+  put(f, after);
+};
+const load = (f) => import(pathToFileURL(join(dir, f)).href);
+const env = { ...process.env, NO_COLOR: '1' };
+for (const key of Object.keys(env).filter((k) => k.startsWith('GIT_') || k === 'FORCE_COLOR' || k === 'NODE_TEST_CONTEXT')) {
+  delete env[key];
+}
+function exec(args, ok = true) {
+  const result = spawnSync(process.execPath, args, { cwd: dir, env, encoding: 'utf8', timeout: 120_000 });
+  assert.ifError(result.error);
+  const output = result.stdout + result.stderr;
+  assert.equal(result.status === 0, ok, args.join(' ') + '\n' + output);
+  return output;
+}
+const policy = (ok = true) => exec(['tools/architecture/check.ts'], ok);
+const workspaces = (base) => [...readdirSync(join(base, 'packages')).map((name) => 'packages/' + name), 'apps/api'];
+const notes = {
+  name: 'notes',
+  registry: { dependsOn: [], schema: 'notes', exports: ['Notes', 'createNotes'] },
+  roles: [
+    'CREATE ROLE notes_owner NOLOGIN;',
+    'CREATE ROLE notes_app LOGIN;',
+    'CREATE SCHEMA notes AUTHORIZATION notes_owner;',
+    'REVOKE ALL ON SCHEMA notes FROM PUBLIC;',
+    'GRANT USAGE ON SCHEMA notes TO notes_app;',
+    'ALTER ROLE notes_app SET search_path = pg_catalog, notes;',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE notes_owner IN SCHEMA notes GRANT SELECT, INSERT ON TABLES TO notes_app;',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE notes_owner IN SCHEMA notes GRANT USAGE, SELECT ON SEQUENCES TO notes_app;',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE notes_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;',
+  ].join('\n'),
+  migration: 'BEGIN;\nSET LOCAL ROLE notes_owner;\nCREATE TABLE notes.notes (id text PRIMARY KEY);\nCOMMIT;\n',
+};
+
+// Each block is one step of .agents/skills/create-module/SKILL.md, in that order.
+before(() => {
+  cpSync(root, dir, {
+    recursive: true,
+    filter: (file) => !/(^|\/)(node_modules|dist|\.git|reports|graphify-out|\.features|\.stryker-tmp)$/.test(file),
+  });
+  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  // 1. Register the module.
+  edit('tools/architecture/modules.json', (s) => {
+    const registry = JSON.parse(s);
+    registry.modules[notes.name] = notes.registry;
+    return JSON.stringify(registry, null, 2) + '\n';
+  });
+  // 2. Package, public entry, one operation and the root project reference.
+  put('packages/notes/package.json', JSON.stringify({
+    name: '@app/notes',
+    private: true,
+    type: 'module',
+    version: '0.0.1',
+    exports: { '.': { 'harness-source': './src/index.ts', types: './dist/index.d.ts', import: './dist/index.js' } },
+    dependencies: { pg: '8.23.1' },
+    devDependencies: { '@types/node': '24.19.5', '@types/pg': '8.23.1' },
+  }, null, 2) + '\n');
+  put('packages/notes/tsconfig.json', JSON.stringify({
+    extends: '../../tsconfig.base.json',
+    compilerOptions: { rootDir: './src', outDir: './dist', tsBuildInfoFile: './dist/.tsbuildinfo' },
+    include: ['src/**/*.ts'],
+    references: [],
+  }, null, 2) + '\n');
+  put('packages/notes/src/index.ts',
+    "export type { Notes } from './contracts/Notes.js';\nexport { createNotes } from './infrastructure/createNotes.js';\n");
+  put('packages/notes/src/contracts/Notes.ts',
+    'export interface Notes {\n  count(this: void, text: string): number;\n  close(): Promise<void>;\n}\n');
+  put('packages/notes/src/operations/count/execute.ts',
+    "export function countWords(text: string): number {\n  return text.split(' ').filter(Boolean).length;\n}\n");
+  put('packages/notes/src/infrastructure/createNotes.ts', [
+    "import pg from 'pg';",
+    "import type { Notes } from '../contracts/Notes.js';",
+    "import { countWords } from '../operations/count/execute.js';",
+    '',
+    'export function createNotes(connectionString: string, onIdleError: () => void): Notes {',
+    '  const pool = new pg.Pool({ connectionString, max: 1 });',
+    "  pool.on('error', onIdleError);",
+    '  return { count: (text) => countWords(text), close: () => pool.end() };',
+    '}',
+    '',
+  ].join('\n'));
+  // 6. Unit tests. The route variant of this step is covered by the HTTP scenario tests.
+  put('packages/notes/tests/count.test.ts', [
+    "import { expect, it } from 'vitest';",
+    "import { countWords } from '../src/operations/count/execute.js';",
+    '',
+    "it('counts words separated by spaces', () => {",
+    "  expect(countWords(' two  words ')).toBe(2);",
+    '});',
+    '',
+  ].join('\n'));
+  edit('tsconfig.json', (s) => s.replace('"references": [', '"references": [\n    { "path": "./packages/notes" },'));
+  // 3. Database roles, schema and grants, also for the Docker Compose bootstrap.
+  edit('db/00-roles.sql', (s) => s.replace(/\nCOMMIT;\s*$/, '\n' + notes.roles + '\nCOMMIT;\n'));
+  edit('db/compose-init.sql', (s) =>
+    s.replace(/\n\\i /, "\n\\getenv notes_password NOTES_PASSWORD\nALTER ROLE notes_app PASSWORD :'notes_password';\n\\i ") +
+    '\\i /opt/starter-db/migrations/notes/001-notes.sql\n');
+  edit('compose.yaml', (s) => s.replace(/^(\s+)POSTGRES_PASSWORD:.*$/m, (line, indent) =>
+    line + '\n' + indent + 'NOTES_PASSWORD: ${NOTES_PASSWORD:?Set a local notes password}'));
+  // 4. The first migration creates the module's table in its own schema.
+  put('db/migrations/notes/001-notes.sql', notes.migration);
+  // 5. Compose the module in apps/api and pass its own database URL.
+  edit('apps/api/package.json', (s) => s.replace('"dependencies": {', '"dependencies": {\n    "@app/notes": "workspace:*",'));
+  edit('apps/api/tsconfig.json', (s) => s.replace('"references": [', '"references": [\n    { "path": "../../packages/notes" },'));
+  edit('apps/api/src/app.ts', (s) => "import { createNotes } from '@app/notes';\n" + s
+    .replace(/urls: \{ ([^}]*) \}/, 'urls: { $1; notes: string }')
+    .replace("api.addHook('onClose'", "const notes = createNotes(urls.notes, disconnected);\n  api.addHook('onClose'")
+    .replace('Promise.all([', 'Promise.all([notes.close(), '));
+  for (const file of ['apps/api/src/server.ts', 'apps/api/src/demo.ts']) {
+    edit(file, (s) => s.replace('const { ', 'const { NOTES_DATABASE_URL, ')
+      .replace('if (!', 'if (!NOTES_DATABASE_URL || !')
+      .replace('buildApi({ ', 'buildApi({ notes: NOTES_DATABASE_URL, '));
+  }
+  // 7. What pnpm install links: workspaces to each other, packages to an installed copy.
+  for (const workspace of workspaces(dir)) {
+    const manifest = JSON.parse(raw(workspace + '/package.json'));
+    for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
+      const installed = workspaces(root).map((w) => join(root, w, 'node_modules', name)).find((p) => existsSync(p));
+      const link = join(dir, workspace, 'node_modules', name);
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(name.startsWith('@app/') ? join(dir, 'packages', name.slice(5)) : installed, link, 'dir');
+    }
+  }
+  put('tsconfig.tests.json', raw('tsconfig.tests.json').replace('./node_modules/.cache/', './'));
+  exec(['--run', 'build']);
+});
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+void test('every tool derives the synthetic module from the registry', async () => {
+  assert.match(policy(), /Policy OK: .*notes/);
+  const { readModules } = await load('tools/architecture/modules.ts');
+  const found = readModules(dir).find((module) => module.name === 'notes');
+  assert.deepEqual(
+    [found.login, found.owner, found.schema, found.migrations, found.entry, found.env],
+    ['notes_app', 'notes_owner', 'notes', 'db/migrations/notes', 'packages/notes/src/index.ts', 'NOTES_DATABASE_URL'],
+  );
+  assert.match(exec(['--run', 'test', '--', '--reporter=verbose']), /packages\/notes\/tests\/count\.test\.ts > counts words/);
+  // Route verification builds the app with one URL per registered module.
+  const urls = exec(['--input-type=module', '-e', [
+    "import { observed } from './tools/routes/verify.mjs';",
+    'let seen;',
+    'await observed((urls) => { seen = urls; return { ready: async () => {}, close: async () => {} }; });',
+    'process.stdout.write(Object.keys(seen).sort().join(","));',
+  ].join('\n')]);
+  assert.deepEqual(urls.split(','), readModules(dir).map(({ name }) => name).sort());
+  const { inputs } = await load('tools/graph/snapshot.ts');
+  assert.ok(inputs().sources.has('packages/notes/tests/count.test.ts'));
+  assert.ok(inputs().sources.has('packages/notes/src/index.ts'));
+  const { brief } = await load('tools/factory/brief.ts');
+  assert.match(brief('notes', 'count'), /packages\/notes\/src\/operations\/count\/execute\.ts \+ packages\/notes\/tests\/count\.test\.ts/);
+});
+
+void test('the database test provisions the synthetic login and probes every pair', () => {
+  const output = exec(['tools/db/test.mjs']);
+  const modules = JSON.parse(raw('tools/architecture/modules.json')).modules;
+  const names = Object.keys(modules);
+  for (const login of names) {
+    for (const peer of names.filter((name) => name !== login)) {
+      assert.match(output, new RegExp(`PASS 42501  ${login}_app · foreign SELECT ${peer}\\.`));
+      assert.match(output, new RegExp(`PASS 42501  ${login}_app · switch module ${peer}\\n`));
+    }
+  }
+  // One table per module here: 8 denials for each foreign module and 5 in the own schema.
+  const expected = names.length * (8 * (names.length - 1) + 5);
+  assert.match(output, new RegExp(`PASS DB      ${expected} forbidden operations rejected .* for ${names.length} logins`));
+});
+
+// Remove one piece, expect a failure that names the module and the gap, then restore the copy.
+function broken(label, change, expected) {
+  void test('half-connected module fails by name: ' + label, () => {
+    const restore = change();
+    try {
+      assert.match(policy(false), expected);
+    } finally {
+      restore();
+    }
+  });
+}
+const without = (file, change) => () => {
+  const original = raw(file);
+  put(file, change(original));
+  return () => put(file, original);
+};
+const moved = (path) => () => {
+  renameSync(join(dir, path), join(dir, path + '.off'));
+  return () => renameSync(join(dir, path + '.off'), join(dir, path));
+};
+const roleLines = (s) => s.split('\n').filter((line) => !/\bnotes_|SCHEMA notes\b/.test(line)).join('\n');
+broken('no database role', without('db/00-roles.sql', roleLines),
+  /\[ARCH-014\] db\/00-roles\.sql — Module notes is not fully connected: missing CREATE ROLE notes_owner NOLOGIN; CREATE ROLE notes_app LOGIN/);
+broken('no package for a registered module', moved('packages/notes'),
+  /\[ARCH-008\] tools\/architecture\/modules\.json — Module notes is registered but has no package in packages\/notes\./);
+broken('no root project reference', without('tsconfig.json', (s) => s.replace('\n    { "path": "./packages/notes" },', '')),
+  /\[ARCH-014\] tsconfig\.json — Module notes is not fully connected: no project reference to \.\/packages\/notes\./);
+broken('no password in the Compose bootstrap', without('compose.yaml', (s) => s.replace(/\n\s+NOTES_PASSWORD:[^\n]*/, '')),
+  /\[ARCH-014\] compose\.yaml — Module notes is not fully connected: missing NOTES_PASSWORD\./);
+broken('no migration directory', moved('db/migrations/notes'),
+  /\[DB-002\] db\/migrations\/notes — Module notes has no migration directory\./);
+broken('a package that is not registered', without('tools/architecture/modules.json', (s) => {
+  const registry = JSON.parse(s);
+  delete registry.modules.notes;
+  return JSON.stringify(registry);
+}), /\[ARCH-008\] packages\/notes — Module notes has a package but no entry in tools\/architecture\/modules\.json\./);
+broken('roles and a migration directory without a package', () => {
+  const unregister = without('tools/architecture/modules.json', (s) => {
+    const registry = JSON.parse(s);
+    delete registry.modules.notes;
+    return JSON.stringify(registry);
+  })();
+  const unpack = moved('packages/notes')();
+  return () => {
+    unpack();
+    unregister();
+  };
+}, /(?=[\s\S]*\[ARCH-014\] db\/00-roles\.sql — Role notes_owner belongs to no registered module\.)(?=[\s\S]*\[DB-002\] db\/migrations\/notes — Migration directory notes has no registered module\.)/);
+broken('a route outside the contract', () => {
+  put('apps/api/src/routes/notes/count.route.ts', "import type { FastifyInstance } from 'fastify';\nexport function registerNotesCount(api: FastifyInstance) {\n  api.post('/notes', {}, async () => ({}));\n}\n");
+  return () => rmSync(join(dir, 'apps/api/src/routes/notes'), { recursive: true });
+}, /\[ARCH-014\] apps\/api\/src\/routes\/notes — Module notes is not fully connected: route notes\.count is not in the contract tools\/routes\/public\.json/);
+broken('a table the permission test would not probe', without('db/migrations/notes/001-notes.sql', (s) =>
+  s.replace('CREATE TABLE notes.notes', 'CREATE TABLE public.notes')),
+  /Module notes is not fully connected: table public\.notes is outside schema notes, so pnpm test:db would not probe it/);
+broken('no table at all', without('db/migrations/notes/001-notes.sql', (s) => s.replace(/CREATE TABLE[^;]*;/, '')),
+  /Module notes is not fully connected: no CREATE TABLE notes\.<table>, so pnpm test:db has nothing to probe/);
+broken('not wired by the application', without('apps/api/src/app.ts', (s) =>
+  s.replace('const notes = createNotes(urls.notes, disconnected);', '// const notes = createNotes(urls.notes, disconnected);')),
+  /\[ARCH-014\] apps\/api\/src\/app\.ts — Module notes is not fully connected: apps\/api does not call its create<Name> factory/);
+broken('no database URL for the server', without('apps/api/src/server.ts', (s) => s.replaceAll('NOTES_DATABASE_URL', 'NOTES_URL')),
+  /\[ARCH-014\] apps\/api\/src\/server\.ts — Module notes is not fully connected: it does not read NOTES_DATABASE_URL/);
+broken('no tests', moved('packages/notes/tests'),
+  /\[ARCH-014\] packages\/notes — Module notes is not fully connected: no tests\./);
+
+void test('a module without unit tests still gets a brief and a graph inventory', async () => {
+  const restore = moved('packages/notes/tests')();
+  try {
+    const { brief } = await load('tools/factory/brief.ts');
+    assert.match(brief('notes', 'count'), /none yet in packages\/notes\/tests/);
+    const { inputs } = await load('tools/graph/snapshot.ts');
+    assert.ok(inputs().sources.has('packages/notes/src/index.ts'));
+  } finally {
+    restore();
+  }
+});
+
+void test('a module whose workspace link is missing fails the import graph by name', () => {
+  const restore = moved('apps/api/node_modules/@app/notes')();
+  try {
+    assert.match(exec(['--run', 'check:graph'], false), /ARCH-004-unresolved: apps\/api\/src\/app\.ts → @app\/notes/);
+  } finally {
+    restore();
+  }
+});

@@ -9,7 +9,7 @@ Preserve unrelated work and keep the diff focused.
 Read the request for intent. Answer in the user's language. Never require commands, a skill name, a branch name or a slug from the user.
 
 1. If you are a delegated reviewer, perform only your assigned read-only review and return the ticket and verdict. Never start the author workflow or delegate again.
-2. Questions, "how would you", exploration, estimates, reviews, and documentation-only requests stay within that scope. Do not initialize Git, start a feature or change product files for them. Their pull request skips factory only within the [documentation exemption](docs/factory-loop.md#zmiany-tylko-w-dokumentacji). If the user asks only for a proposal, stop there. A hypothetical or quoted command is not a request to execute it.
+2. Questions, "how would you", exploration, estimates, reviews, and documentation-only requests stay within that scope. Do not initialize Git, start a feature or change product files for them. Their pull request skips factory only within the [documentation exemption](docs/factory-loop.md#zmiany-tylko-w-dokumentacji). **A scenario card in `docs/features/` is not documentation-only:** the CI `factory` job refuses it without a feature, so change it through an ordinary feature (rule 3), like any path outside the exemption. If the user asks only for a proposal, stop there. A hypothetical or quoted command is not a request to execute it.
 3. **Every product change starts with [factory](.agents/skills/factory/SKILL.md) in this chat.** Read and execute that file immediately, even when no slash command was used. Examples include "Zrób mi taki feature…", "Dodaj rabaty", "Chcę, żeby faktury miały termin płatności", "Napraw naliczanie rabatu" and "Add a new endpoint". This includes product tests, business bug fixes and schema changes. Naming a helper skill does not skip the decision gates. If the desired behavior is missing, ask one focused question before starting.
 4. Resume an active feature on natural follow-ups, including "Akceptuję", corrections and questions. Check the branch and `pnpm factory status <id>` first. Answer questions without advancing. Only the exact pending version can be approved. A broad request to build is never advance approval for either checkpoint. Keep the two decisions in the main chat.
 5. The main agent runs the local tools, automatically delegates each review to a fresh subagent and waits for the response. In T3 Code, stay in the thread workspace and follow the delegation rules in factory. Do not write product code or tests until both SPEC and PLAN have independent review and user approval. When work is blocked, report the actual obstacle. Never substitute self-review.
@@ -55,6 +55,8 @@ For other tasks, go straight to the matching local procedure below.
   `@app/orders` → `@app/billing`. In an operation or factory, import the public type
   from the package root and invoke the injected service.
   Cross-package relative imports, deep imports and private type imports are forbidden.
+- To add a module, follow [Add a module](.agents/skills/create-module/SKILL.md#add-a-module)
+  in order. The tools derive modules from the registry, and `pnpm check` names any missing step.
 - Use explicit named exports in `src/index.ts`. Keep repositories and clients private.
   Shared rules live in `domain`, public shapes in `contracts`. For one behavior use
   `operations/<method>/execute.ts`, optional `decision.ts` and `postgres.ts`. Wire in `infrastructure`.
