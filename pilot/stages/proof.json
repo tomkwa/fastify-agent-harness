@@ -1,0 +1,6 @@
+{
+  "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+  "tree": "4e6356983cf2435a0616ce3d09ed9a642bf25c7a43790d49d6bab9635fc848af",
+  "command": "pnpm verify",
+  "exit": 0
+}

@@ -1,0 +1,16 @@
+{
+  "id": "price-preview",
+  "stage": "ready",
+  "passed": [
+    "idea",
+    "refine",
+    "spec",
+    "plan",
+    "cases",
+    "build",
+    "review",
+    "pr"
+  ],
+  "todo": "check",
+  "head": "5271d1701bfcec17ff886d0a154a43508a15a9e14d6af2f7352037fe8ce9ffe5"
+}

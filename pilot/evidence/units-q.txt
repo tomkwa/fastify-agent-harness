@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v4.1.12 backend
+
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+   Start at  21:40:01
+   Duration  475ms (transform 197ms, setup 0ms, import 449ms, tests 41ms, environment 0ms)
+

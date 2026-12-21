@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+reports/
+.stryker-tmp/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+*.local.json
+*.local.*
+/graphify-out/
+/tools/graph/.venv/
+__pycache__/
+/tools/graph/starter/cache/last_query_stamp

@@ -1,1 +1,0 @@
-{"verdict":"APPROVE","findings":[],"summary":"Fastify zwraca HTTP 400 dla rabatów powyżej 40%, a Orders.place odrzuca je przed zapisem i fakturowaniem. Testy obejmują granicę 40/41% i ponowienia historycznych zamówień z rabatem 50% bez zmiany danych."}

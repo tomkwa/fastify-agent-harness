@@ -1,0 +1,33 @@
+{
+  "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+  "parent": "f12b846c0468f5150cc482571ed40debe6b2a4f924539aa9997492b6af1e3600",
+  "replay": true,
+  "tests": "49c44c9d513e94bffdcb454c6932f099d60b8dfe6a5489f1a67a9cc74de2324d",
+  "unit": {
+    "command": "node --run test",
+    "exit": 1,
+    "digest": "c62e10bd9e0fe0083258801a8cc948ef1ea848f6edd6fd1ded1c8ad86730a4fb",
+    "passed": 49,
+    "failed": 2,
+    "excerpt": [
+      "uses the Orders domain price once even when it differs from the usual answer",
+      "validates preview inputs without Fastify or an invoice port"
+    ]
+  },
+  "http": {
+    "command": "node --run test:http",
+    "exit": 1,
+    "digest": "9184699910044ed076227556735984d63724ed1d7cca7842ff8a0c74d09acea8",
+    "anchors": [
+      "59b8b79476c19921e960d4c67aeeec5f02d8034e2282382e26a4fc1a888c2490"
+    ],
+    "passed": 20,
+    "failed": 4,
+    "excerpt": [
+      "QTE-01 previews the same price without writes",
+      "QTE-02 rounds once and accepts both price limits and optional zero",
+      "QTE-03 rejects malformed previews and never acquires a connection",
+      "QTE-04 previews even when neither database is reachable"
+    ]
+  }
+}

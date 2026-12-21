@@ -1,0 +1,15 @@
+$ node tools/delivery/cli.mjs slice price-preview T1 http 'QTE-01 previews the same price without writes'
+{
+  "id": "price-preview",
+  "stage": "build",
+  "passed": [
+    "idea",
+    "refine",
+    "spec",
+    "plan",
+    "cases"
+  ],
+  "tip": "Show RED and GREEN for each AC, executed checks and limits. Inspect actual changes against the plan.",
+  "cap": 5,
+  "todo": "Stale proof. Run pnpm factory prove price-preview"
+}

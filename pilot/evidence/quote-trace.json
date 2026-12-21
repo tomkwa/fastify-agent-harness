@@ -1,0 +1,68 @@
+{
+  "method": "POST",
+  "path": "/orders/quote",
+  "steps": [
+    {
+      "kind": "route",
+      "label": "POST /orders/quote",
+      "at": "apps/api/src/routes/orders/quote.route.ts:28",
+      "parent": null,
+      "registrations": [
+        "apps/api/src/app.ts:45",
+        "apps/api/src/routes.generated.ts:9"
+      ]
+    },
+    {
+      "kind": "port",
+      "label": "Orders.quote",
+      "at": "apps/api/src/routes/orders/quote.route.ts:29",
+      "contract": "packages/orders/src/contracts/Orders.ts:18",
+      "target": "packages/orders/src/infrastructure/createOrders.ts:24",
+      "parent": 0,
+      "factory": "createOrders",
+      "wiring": "apps/api/src/app.ts:40"
+    },
+    {
+      "kind": "call",
+      "label": "quoteOrder",
+      "at": "packages/orders/src/infrastructure/createOrders.ts:24",
+      "target": "packages/orders/src/operations/quote/execute.ts:5",
+      "parent": 1
+    },
+    {
+      "kind": "call",
+      "label": "validatePrice",
+      "at": "packages/orders/src/operations/quote/execute.ts:6",
+      "target": "packages/orders/src/domain/validatePrice.ts:3",
+      "parent": 2
+    },
+    {
+      "kind": "call",
+      "label": "discountedAmount",
+      "at": "packages/orders/src/operations/quote/execute.ts:7",
+      "target": "packages/orders/src/domain/discountedAmount.ts:10",
+      "parent": 2
+    },
+    {
+      "kind": "call",
+      "label": "verifyPayable",
+      "at": "packages/orders/src/domain/discountedAmount.ts:13",
+      "target": "packages/orders/src/domain/discountedAmount.ts:4",
+      "parent": 4
+    }
+  ],
+  "problems": [],
+  "graph": {
+    "state": "local",
+    "nativeCalls": [
+      "packages/orders/src/domain/discountedAmount.ts:13",
+      "packages/orders/src/infrastructure/createOrders.ts:24",
+      "packages/orders/src/operations/quote/execute.ts:6",
+      "packages/orders/src/operations/quote/execute.ts:7"
+    ],
+    "tests": [
+      "packages/orders/tests/placeOrder.test.ts",
+      "packages/orders/tests/quote.test.ts"
+    ]
+  }
+}

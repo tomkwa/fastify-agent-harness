@@ -1,25 +1,25 @@
-# Ogranicz nowe rabaty do 40% i zachowaj ponowienia dawnych zamówień
+# Podgląd ceny po rabacie bez utworzenia zamówienia
 
-## Cel i zachowanie
+## Problem i zmiana dla klienta
 
-Nowe zamówienie z rabatem 41–50% zostaje odrzucone przed zapisem i fakturowaniem. Fastify zwraca 400. Orders nadal rozpoznaje zgodne ponowienia objęte poprzednim limitem 50%. Po awarii fakturowania ponowienie może uzupełnić brakującą fakturę. Zmiana danych przy tym samym kluczu i poprawnym formacie daje 409, również przy identycznej należności. Błąd odczytu daje 500.
+Koszyk potrzebuje kwoty do wyświetlenia przed zakupem. POST /orders utworzyłby zamówienie i fakturę. Dodajemy POST /orders/quote dla zaufanego klienta serwerowego. Dla {"amountCents":101,"discountPct":50} zwraca HTTP 200 z {"amountCents":51}. Nie wymaga orderId, połączenia z bazą ani faktury. Przy zakupie wyślij pierwotne 101, 50% i nowe ID. Wycena nie gwarantuje ceny po zmianie reguły.
 
-Próg jest w domenie Orders. W ścieżce 41–50% adapter sprawdza istniejący wiersz bez próby tworzenia. Przy 0–40% zachowano INSERT ON CONFLICT bez wstępnego odczytu. Billing przyjmuje wyliczoną kwotę przez swój kontrakt. Brak zmian DDL, grantów i zależności.
+Cena wejściowa to 1–2147483647 centów, opcjonalny rabat to 0–50% z domyślnym zerem. Podgląd wymaga liczb całkowitych. Odrzuca dodatkowe pola i wartości ułamkowe, także zaokrąglane przez JSON.parse. Błędne dane to 400 INVALID_QUOTE. Obowiązują 413 PAYLOAD_TOO_LARGE i 415 UNSUPPORTED_MEDIA_TYPE.
 
-## Weryfikacja
+## Implementacja i weryfikacja
 
-- Wywołanie Orders.place i POST /orders sprawdzone niezależnie. Równoległe ponowienia historycznego zamówienia za 101 centów przy 50% zostawiają jedną fakturę na 51 centów.
-- Konflikt z fakturą na 1 cent zwraca 409 i nie zmienia kwot. Przy 101 centach i rabacie 40% należność wynosi 61 centów. Nowy zakup z rabatem 41% zwraca 400. Potwierdzono to dla 101 centów przy zwykłych uprawnieniach oraz dla 15 centów bez uprawnienia INSERT.
-- Pełne pnpm verify zakończone powodzeniem. 43 testy Vitest, 140 kontroli harnessu, 30 pozycji HTTP z grupą nadrzędną, 26 potwierdzonych odmów w PostgreSQL oraz 82 wykryte mutacje w pięciu plikach. Szczegóły w BUILD.md.
+Fastify przekazuje żądanie do Orders.quote. Ta operacja dostaje wyłącznie dane i korzysta z istniejących validatePrice oraz discountedAmount. Kontrakt pure wyklucza pobranie portu zapisu. Brak zmian w Billing, schemacie i uprawnieniach. Warstwa transportowa dodaje obsługę ścisłej reprezentacji liczb włączoną dla podglądu.
 
-## Wdrożenie i ryzyka
+- QTE-01–04 sprawdzają równoległość, kwoty, błędy transportowe, migawki tabel i pobrania połączeń oraz działanie przy niedostępnej bazie. Dopiero zakup tworzy po jednym rekordzie na 51. Zachowano próby konfliktów i ponowień.
+- Wykonano pnpm factory prove z pnpm verify. Przeszło 51 testów Vitest, 189 testów narzędzi, 25 pozycji HTTP z nadrzędnym testem oraz 26 prób odmowy w PostgreSQL. Stryker dotyczy domeny i wskazanych operacji.
+- Niezależnie od powyższego w laboratorium sprawdzono 10 302 wyceny i 420 surowych reprezentacji pól liczbowych. Próba kontrolna wykrywa drugi wzór w handlerze nawet wtedy, gdy zgadzają się wszystkie zwykłe przykłady. Po podmianie domeny oczekiwana jest kwota 47.
 
-Wstrzymać ruch do starszych procesów i zakończyć obsługę rozpoczętych żądań. Po przełączeniu wszystkich klientów obserwować 400, 409, 500 i zamówienia bez faktur. Klient nadal odpowiada za ponowienie po przerwaniu drugiego zapisu. Brak rezerwacji starego limitu dla zamówienia, które nie zostało zapisane.
+## Wdrożenie i wycofanie
 
-W razie regresji zatrzymać sprzedaż i przywrócić poprzedni obraz. Przed przywróceniem ruchu potwierdzić zgodę na ponowne dopuszczenie nowych rabatów do 50%. Dane pozostają zgodne w obu wersjach.
+Wymień wersję API przed włączeniem wywołań klienta. Sprawdź podgląd 101 i 50% oraz stan tabel. Brak migracji. Przy wycofaniu wyłącz wywołania klienta i przywróć poprzedni artefakt z poprzednim rejestrem tras. Nie trzeba migrować danych z podglądu.
 
-Pozostaje uwaga dokumentacyjna R1. Ogólny opis w docs/example.md przedstawia standardową ścieżkę zapisu. Powyżej 40% po stronie Orders wykonywany jest wyłącznie odczyt.
+## Ograniczenia i ryzyka
 
-## Zakres próby
+Kontrola surowych liczb kosztuje dodatkowy odczyt JSON na wycenie, przy limicie 16 KiB. Zakup zachowuje dotychczasową interpretację JSON. Podgląd jest informacyjny. Brak uwierzytelnienia i sprawdzania prawa do ceny w tym przykładzie. Nie należy traktować danych z przeglądarki jako źródła ceny do rozliczeń.
 
-Lokalny szkic z pilotażu w osobnym repozytorium. Obie decyzje produktowe zasymulowano. Brak publikacji i wdrożenia na produkcję.
+Pilotaż lokalny. Obie decyzje produktowe to oznaczone symulacje. Weryfikacja nie obejmuje klienta graficznego, publicznej sprzedaży, zdalnej publikacji ani wdrożenia.

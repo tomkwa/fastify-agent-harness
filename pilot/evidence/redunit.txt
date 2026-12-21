@@ -1,0 +1,41 @@
+$ vitest run
+
+ RUN  v4.1.12 backend
+
+ ❯ packages/orders/tests/quote.test.ts (2 tests | 2 failed) 5ms
+   × uses the Orders domain price once even when it differs from the usual answer 4ms
+   × validates preview inputs without Fastify or an invoice port 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/orders/tests/quote.test.ts > uses the Orders domain price once even when it differs from the usual answer
+AssertionError: Missing public Orders.quote
+ ❯ packages/orders/tests/quote.test.ts:23:14
+     21|   try {
+     22|     if (!orders.quote) {
+     23|       assert.fail('Missing public Orders.quote');
+       |              ^
+     24|     }
+     25|     const sentinel = discountedAmount(47, 0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  packages/orders/tests/quote.test.ts > validates preview inputs without Fastify or an invoice port
+AssertionError: Missing public Orders.quote
+ ❯ packages/orders/tests/quote.test.ts:39:14
+     37|   try {
+     38|     if (!orders.quote) {
+     39|       assert.fail('Missing public Orders.quote');
+       |              ^
+     40|     }
+     41|     for (const amountCents of [0, -1, 0.1, 2_147_483_648, 2 ** 53, Num…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 49 passed (51)
+   Start at  21:35:03
+   Duration  309ms (transform 111ms, setup 0ms, import 281ms, tests 31ms, environment 0ms)
+
+[ELIFECYCLE] Test failed. See above for more details.

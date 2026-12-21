@@ -1,0 +1,68 @@
+[
+  {
+    "name": "pinned dependencies",
+    "exit": 0
+  },
+  {
+    "name": "build",
+    "exit": 0
+  },
+  {
+    "name": "unmodified application",
+    "exit": 0,
+    "matched": "QTE-01"
+  },
+  {
+    "name": "write compiles",
+    "exit": 0
+  },
+  {
+    "name": "static effects fail",
+    "exit": 1,
+    "matched": "ROUTE-002"
+  },
+  {
+    "name": "correct JSON but actual INSERT",
+    "exit": 1,
+    "matched": "A successful preview changed persisted data"
+  },
+  {
+    "name": "restore",
+    "exit": 0
+  },
+  {
+    "name": "duplicated float calculation loses a cent",
+    "exit": 1,
+    "matched": "amountCents: 31[\\s\\S]{1,60}amountCents: 32"
+  },
+  {
+    "name": "duplicate formula passes normal amounts",
+    "exit": 0,
+    "matched": "QTE-01"
+  },
+  {
+    "name": "duplicate formula ignores the Orders result",
+    "exit": 1,
+    "matched": "amountCents: 61[\\s\\S]{1,60}amountCents: 47"
+  },
+  {
+    "name": "extra plugin in compiled server",
+    "exit": 1,
+    "matched": "Fastify registered.*GET \\/status"
+  },
+  {
+    "name": "missing case anchor",
+    "exit": 1,
+    "matched": "Missing literal.*QTE-02"
+  },
+  {
+    "name": "overbroad capability projection",
+    "exit": 1,
+    "matched": "ROUTE-001"
+  },
+  {
+    "name": "restored application",
+    "exit": 0,
+    "matched": "QTE-04"
+  }
+]

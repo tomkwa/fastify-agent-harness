@@ -1,0 +1,10 @@
+Graphify EXTRACTED | @app/orders | discountedAmount | up to three call hops
+Match   packages/orders/src/domain/discountedAmount.ts:10
+Call    packages/orders/src/domain/discountedAmount.ts:13 -> packages/orders/src/domain/discountedAmount.ts:4
+Call    packages/orders/src/domain/validateOrder.ts:7 -> packages/orders/src/domain/validatePrice.ts:3
+Call    packages/orders/src/infrastructure/createOrders.ts:23 -> packages/orders/src/operations/place/execute.ts:10
+Call    packages/orders/src/operations/place/execute.ts:15 -> packages/orders/src/domain/validateOrder.ts:3
+Call    packages/orders/src/operations/place/execute.ts:16 -> packages/orders/src/domain/discountedAmount.ts:10
+Call    packages/orders/src/operations/place/execute.ts:19 -> packages/orders/src/operations/place/decision.ts:14
+Test    packages/orders/tests/placeOrder.test.ts (imports a related file)
+Check injected calls and behavior in source. Imports alone do not prove execution or test coverage.

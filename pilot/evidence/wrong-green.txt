@@ -1,0 +1,3 @@
+$ node tools/delivery/cli.mjs slice price-preview T1 http 'QTE-04 previews even when neither database is reachable'
+[FACTORY] Use the exact HTTP test from PLAN: QTE-01 previews the same price without writes
+[ELIFECYCLE] Command failed with exit code 1.

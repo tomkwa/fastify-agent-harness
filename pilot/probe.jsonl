@@ -1,3 +1,0 @@
-{"label":"corrected implementation and reviewed tests","exit":0,"pass":30,"fail":0}
-{"label":"fault injected, without C1","exit":0,"pass":29,"fail":0}
-{"label":"same fault, with C1","exit":1,"pass":28,"fail":2}

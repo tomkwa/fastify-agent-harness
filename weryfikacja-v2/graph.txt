@@ -1,0 +1,15 @@
+$ node --test tools/graph/*.integration.mjs tools/flow/*.integration.mjs
+✔ native Graphify follows the typed route to INSERT orders.orders (222.709651ms)
+✔ native Graphify follows the typed route to INSERT billing.invoices (165.950558ms)
+✔ real graphifyy extraction resolves pnpm facades, excludes secrets and yields a stable traversal (2631.777965ms)
+✔ watcher refreshes after edits while a stale graph stays out of the brief (1940.545156ms)
+✔ Graphify MCP negotiates stdio, lists tools and traces the actual invoice validator (1004.165611ms)
+✔ Graphify MCP rejects stale context before starting the server (188.970021ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4742.371408

@@ -1,0 +1,390 @@
+$ node tools/delivery/cli.mjs prove price-preview
+PASS pnpm check:skills (77 ms)
+PASS pnpm check:policy (552 ms)
+PASS pnpm check:graph (843 ms)
+PASS pnpm check:types (2339 ms)
+PASS pnpm check:duplicates (179 ms)
+PASS pnpm check:lint (1348 ms)
+PASS pnpm test (1886 ms)
+PASS pnpm check:dead (2677 ms)
+PASS pnpm check:cards (3797 ms)
+PASS pnpm check:flow (4098 ms)
+PASS pnpm check:routes (4810 ms)
+✔ the first public contract selects a local map even without SQL or Graphify (2.022325ms)
+✔ titles can change, IDs stay unique and resolve to literal test declarations (5.36001ms)
+✔ unresolved paths, invalid graphs and map drift stop context capture (0.680374ms)
+✔ Factory keeps the current TS trail for a stale index but refuses the wrong entry port (3222.801657ms)
+✔ CASES accepts only package test files and the HTTP acceptance suite (1.322682ms)
+✔ HTTP proof requires one exact leaf, even when other leaves have similar names (3541.177122ms)
+✔ RED needs a passing control and a real assertion with a successful build (2552.354623ms)
+✔ RED refuses mixed assertion and infrastructure errors, runner chatter and empty suites (2262.480101ms)
+✔ HTTP selects a concrete nested leaf literally despite an unrelated failure (3097.5161ms)
+✔ Vitest measures rendered titles, rejects skipped matches and keeps errors out of evidence (5606.738543ms)
+✔ invalid input cannot initiate a slice (0.298019ms)
+✔ high risk requires reviewed failing cases and ordered passing slices through CI (14338.402491ms)
+✔ PLAN binds the exact failing HTTP leaf to its own slice and rejects stale or swapped evidence (5514.082149ms)
+✔ native review waits for a response, rejects prose and requires each open ID on re-review (1975.703317ms)
+✔ losing the local comparison restores full review and preserves open blockers (1494.606113ms)
+✔ two distinct chat approvals bind the reviewed versions, then build, review and PR run locally (6779.474562ms)
+✔ publish pushes one pinned commit, opens one PR and returns it on retry (1295.764122ms)
+✔ publish stops before mutation on invalid input, dirty tree, wrong branch, push URL or base (734.180074ms)
+✔ a fresh ZIP gets one local main commit containing precisely the distribution (318.602749ms)
+✔ unborn main can start without changing existing Git settings (488.243808ms)
+✔ changed content or a changed path list stops before git init (415.197209ms)
+✔ a containing checkout cannot receive a nested repository or commit (170.580314ms)
+✔ unsafe paths and missing files cannot be included in the baseline (415.824645ms)
+✔ do not adopt a different branch, staged files or orphaned history (420.387983ms)
+✔ all seven stages and both product checkpoints verify again after commit (1574.859617ms)
+✔ a PR draft cannot skip the idea, and a product decision cannot replace review (67.193153ms)
+✔ a reviewer cannot register the chat decision (152.040425ms)
+✔ an altered verdict or an event for an older revision fails before import (62.216438ms)
+✔ removing a receipt breaks the recorded dependency chain (261.06872ms)
+✔ editing approved SPEC reopens specification and invalidates the plan (396.756685ms)
+✔ a changed plan must be reviewed again even when the code tree is unchanged (1491.975112ms)
+✔ changed or untracked implementation files invalidate the reviewed build (1421.158998ms)
+✔ a forged state file is outside the permitted feature artifacts (1335.817913ms)
+✔ a plan must cover every acceptance criterion before review (217.213734ms)
+✔ an unresolved blocker prevents resubmitting unchanged work or silently dropping the ID (252.920957ms)
+✔ standard review budget stops at 3 and requires a chat restart, not approval (401.027588ms)
+✔ high review budget stops at 5 and requires a chat restart, not approval (369.563136ms)
+✔ feature IDs reject traversal and shell fragments (0.481655ms)
+✔ restarting an exhausted code review after re-verifying build still requires pending IDs (1321.018207ms)
+✔ review is portable across user Git diff preferences (1265.834335ms)
+✔ three clients block business writes before plan, permit Markdown, then reopen after edits (1722.147779ms)
+✔ starts in a clean linked checkout at main from t3/start (285.093422ms)
+✔ starts in a clean linked checkout at main from feature/discount-cap (346.749188ms)
+✔ starts in a clean linked checkout at main from detached HEAD (524.060986ms)
+✔ preserves dirty work, existing names and commits outside the main baseline (535.219255ms)
+✔ new provider method gets the owner contract and an existing example without consumer internals (42.377073ms)
+✔ existing method suggests reuse within its owner and from a dependent module (43.523148ms)
+✔ provider before caller, with only the public surface of the provider (10.095888ms)
+✔ unknown, self and reverse dependencies cannot produce a normal implementation brief (1.974712ms)
+✔ the exact reference and section chosen for each task exist in the pinned snapshot (27.673439ms)
+✔ fresh checker ties both contracts to instantiated factories and follows both injected persistence callbacks (2828.324385ms)
+✔ .codex/hooks.json injects the route, both ports, both writes and the HTTP test, without the prompt body (3608.970863ms)
+✔ .claude/settings.json injects the route, both ports, both writes and the HTTP test, without the prompt body (3118.46312ms)
+✔ a renamed endpoint and SQL table are traced from edited sources without dist or a matching graph (5545.005336ms)
+✔ unbound service cannot be connected to a same-named method by guessing (2524.175438ms)
+✔ static flow gate rejects the missing billing call even when the response is unchanged (2475.385984ms)
+✔ a route file is not a registration when its generated mount is unreachable (2220.819927ms)
+✔ a structurally compatible stub cannot masquerade as an injected public operation (2405.935147ms)
+✔ an operation hidden behind a nested closure leaves a partial trace (2578.922004ms)
+✔ graph path overrides alphabetical pairing and separates test imports from calls (362.72813ms)
+✔ registry veto has priority, including when a graph suggests a cross-module call (31.014077ms)
+✔ untrusted graph values and inferred links cannot inject instructions or advice (37.801194ms)
+✔ rejects stale snapshot after edit and preserves contract search (33.238777ms)
+✔ rejects stale snapshot after create and preserves contract search (27.965679ms)
+✔ rejects stale snapshot after delete and preserves contract search (38.841952ms)
+✔ rejects stale snapshot after rename and preserves contract search (21.162988ms)
+✔ rejects stale snapshot after registry and preserves contract search (141.280269ms)
+✔ corrupt local result never falls through to a misleading starter snapshot (19.465933ms)
+✔ linked snapshots and linked input files are rejected (16.559558ms)
+✔ prompt hook consults the current graph without any external executable (1313.0474ms)
+✔ positive control: real workspace API, local imports, graph and lint are clean (5089.55499ms)
+✔ native Node ESM refuses a private subpath of an installed sibling (237.752223ms)
+✔ deep package path (460.777006ms)
+✔ relative path to a private adapter (534.812398ms)
+✔ relative path even to a public facade (463.5178ms)
+✔ type-only deep import (439.337877ms)
+✔ inline import type (643.862892ms)
+✔ dynamic literal import (591.070051ms)
+✔ computed dynamic import (468.364913ms)
+✔ CJS require (508.94584ms)
+✔ undeclared alias (598.275751ms)
+✔ reverse dependency creates module cycle without a file cycle (478.546586ms)
+✔ reverse dependency not on allowlist (486.038263ms)
+✔ domain cannot reach a public sibling API (428.44155ms)
+✔ HTTP framework belongs in the API only (459.341369ms)
+✔ endpoint may not reach a private module file (674.225918ms)
+✔ database inside an operation (436.09502ms)
+✔ legacy operation folder (491.151266ms)
+✔ unclassified operation file (440.434829ms)
+✔ execute importing SQL (481.194886ms)
+✔ decision reaching a public port (772.318629ms)
+✔ SQL executing the decision (535.826239ms)
+✔ SQL creating a second pool (509.250826ms)
+✔ raw SQL constructor (493.012855ms)
+✔ SQL in a factory (917.312905ms)
+✔ wrong client schema (468.300648ms)
+✔ cross-schema SQL join (434.303959ms)
+✔ raw SQL in factory (430.578828ms)
+✔ pure operation importing a private type (615.500745ms)
+✔ pure operation importing a factory (618.013033ms)
+✔ binding unverified money (416.048673ms)
+✔ pure operation reaching a network client (430.444128ms)
+✔ pure operation accessing global environment (414.836153ms)
+✔ domain reaching a decision (510.183361ms)
+✔ indirectly reaching operations via contracts (547.891172ms)
+✔ route cannot import factory (420.918594ms)
+✔ route cannot import factory as a type (471.780495ms)
+✔ route cannot import inline import type (411.028605ms)
+✔ route cannot import foreign contract (632.356431ms)
+✔ route cannot import composition root (476.967368ms)
+✔ route cannot import route registry (443.370123ms)
+✔ route cannot import another endpoint (456.719573ms)
+✔ route cannot read credentials (425.01358ms)
+✔ helper cannot create clients (679.599386ms)
+✔ handler cannot forward the request using api.inject(data) (420.677252ms)
+✔ handler cannot forward the request using req.server (410.144634ms)
+✔ handler cannot forward the request using res['server'] (462.057775ms)
+✔ handler cannot forward the request using const alias = api (773.839461ms)
+✔ database import in API bootstrap (465.79569ms)
+✔ reading credentials in a module (425.717278ms)
+✔ unknown layer (426.9319ms)
+✔ JS outside TS classification (450.869813ms)
+✔ unreviewed private re-export (811.740936ms)
+✔ wildcard barrel (397.993877ms)
+✔ disguised public export (401.002627ms)
+✔ package exports wildcard (397.092409ms)
+✔ workspace dependency drift (398.361765ms)
+✔ declared cycle even without source imports (753.103716ms)
+✔ reuse of sibling factory outside the composition root (473.266734ms)
+✔ domain reaches own package facade (449.175467ms)
+✔ shadow a workspace via paths (421.916375ms)
+✔ weaken compiler settings (705.313417ms)
+✔ wrong DDL role (387.925867ms)
+✔ silent fallback (409.557499ms)
+✔ disable a rule (439.38289ms)
+✔ suppress compilation error (597.533912ms)
+✔ unregistered shared workspace cannot bridge modules (643.596332ms)
+✔ dependency-cruiser resolves type-only imports to private TS source (647.564368ms)
+✔ dependency-cruiser sees ESM .js pointing to TS infrastructure (653.424822ms)
+✔ operation to infrastructure (1003.148058ms)
+✔ private decisions cannot be shared between operations (641.138251ms)
+✔ a route cannot reach the server root (608.301377ms)
+✔ file cycle within allowed module (975.916494ms)
+✔ unresolved import (697.14393ms)
+✔ silent numeric fallback (585.131942ms)
+✔ swallowed promise rejection (812.460077ms)
+✔ double cast (601.541439ms)
+✔ explicit any (595.838187ms)
+✔ floating promise (867.635918ms)
+✔ type-proven redundant fallback (625.945765ms)
+✔ strict indexed access (1615.1837ms)
+✔ unused helper (892.512347ms)
+✔ copy of existing code (113.354502ms)
+✔ skill drift (79.811865ms)
+✔ helper used only by tests must fail production scan (2041.649418ms)
+✔ weak green tests must fail the mutation threshold (4324.331044ms)
+✔ Postgres regression check rejects an accidental cross-schema grant (2327.010412ms)
+✔ a leaked table grant is detected even if schema USAGE is still revoked (2925.496473ms)
+✔ .codex/hooks.json ignores non-leading markers and malformed input (327.271228ms)
+✔ .codex/hooks.json injects only the brief for a single module or a valid dependency (1471.000065ms)
+✔ .codex/hooks.json reports a forbidden reverse dependency before implementation (650.477218ms)
+✔ .claude/settings.json ignores non-leading markers and malformed input (315.426768ms)
+✔ .claude/settings.json injects only the brief for a single module or a valid dependency (1707.5611ms)
+✔ .claude/settings.json reports a forbidden reverse dependency before implementation (787.857833ms)
+✔ on main each configured client blocks product edits and directs the parent to factory (775.964816ms)
+✔ mixed patches and moves check both endpoints on another branch and detached HEAD (554.792671ms)
+✔ ordinary maintenance stays open and indeterminate writes fail closed (1160.038045ms)
+✔ codex post-edit passes a clean file and reports a real lint error (751.482252ms)
+✔ codex stop on dirty repository accepts success and requests exactly one repair (2087.321321ms)
+✔ claude post-edit passes a clean file and reports a real lint error (596.019172ms)
+✔ claude stop on dirty repository accepts success and requests exactly one repair (1834.033628ms)
+✔ cursor post-edit passes a clean file and reports a real lint error (461.223575ms)
+✔ cursor stop on dirty repository accepts success and requests exactly one repair (2196.946809ms)
+✔ Ignore linked targets outside source directories, deleted files and unknown stop states (299.356469ms)
+✔ A clean working tree does not trigger a retry, even when a check would fail (171.451031ms)
+✔ Git pre-commit rejects lint and pre-push propagates the project result (3085.738054ms)
+✔ factory context uses only a validated ID without invoking a client, Git or a reviewer (402.98857ms)
+✔ factory header rejects malformed slugs, shell syntax and embedded mentions (720.685608ms)
+✔ factory and all shortcut instructions exist for Codex, Claude Code and Cursor (1.498626ms)
+✔ both clients load the same one-round reviewer contract and inherit the session model (0.762858ms)
+✔ unmarked chat gives static guidance without inferring an ID or granting approval (475.477715ms)
+✔ project instructions route plain requests and keep the parent in the current T3 workspace (5.765837ms)
+✔ generator refuses drift, nonliteral paths, duplicates and unknown owners without evaluating code (36.035585ms)
+✔ a pure projection accepts one input and rejects injected IO, aliases and hidden work (1.873461ms)
+✔ catches an extra Fastify registration via plugin (84.597913ms)
+✔ catches an extra Fastify registration via api.route (3.449152ms)
+✔ catches an extra Fastify registration via prefix (6.698476ms)
+✔ catches an extra Fastify registration via explicit HEAD (3.012516ms)
+✔ detects an absent route, incomplete TS or matching drift on both sides (1.172676ms)
+ℹ tests 189
+ℹ suites 0
+ℹ pass 189
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75768.059908
+PostgreSQL 18.7
+PASS demo    concurrent and repeated runs with the same ID
+PASS demo    conflicting amount rejected on orders.orders
+PASS demo    conflicting amount rejected on billing.invoices
+PASS read    orders_app → orders.orders
+PASS 42501  orders_app · foreign SELECT
+PASS 42501  orders_app · cross JOIN
+PASS 42501  orders_app · foreign UPDATE
+PASS 42501  orders_app · foreign INSERT
+PASS 42501  orders_app · foreign DELETE
+PASS 42501  orders_app · immutable ledger UPDATE
+PASS 42501  orders_app · immutable ledger DELETE
+PASS 42501  orders_app · switch module
+PASS 42501  orders_app · elevate to migration owner
+PASS 42501  orders_app · DDL on own schema
+PASS 42501  orders_app · DDL on public
+PASS 42501  orders_app · changed search_path
+PASS 42501  orders_app · foreign SELECT even with schema USAGE
+PASS grants  orders_app can use a newly migrated table and sequence
+PASS read    billing_app → billing.invoices
+PASS 42501  billing_app · foreign SELECT
+PASS 42501  billing_app · cross JOIN
+PASS 42501  billing_app · foreign UPDATE
+PASS 42501  billing_app · foreign INSERT
+PASS 42501  billing_app · foreign DELETE
+PASS 42501  billing_app · immutable ledger UPDATE
+PASS 42501  billing_app · immutable ledger DELETE
+PASS 42501  billing_app · switch module
+PASS 42501  billing_app · elevate to migration owner
+PASS 42501  billing_app · DDL on own schema
+PASS 42501  billing_app · DDL on public
+PASS 42501  billing_app · changed search_path
+PASS 42501  billing_app · foreign SELECT even with schema USAGE
+PASS grants  billing_app can use a newly migrated table and sequence
+PASS DB      26 forbidden operations rejected with SQLSTATE 42501
+✔ HTTP audit detects reversed writes despite an invoiced response (3193.0396ms)
+✔ HTTP audit detects a missing invoice despite an invoiced response (3570.329868ms)
+▶ Fastify POST /orders over TCP and both PostgreSQL logins
+  ✔ rejects malformed or coerced input before either write (160.425548ms)
+  ✔ backfills legacy orders and accepts a replay at zero discount (247.315932ms)
+  ✔ invoices 2 cents at 25% off for 2 (39.051114ms)
+  ✔ invoices 6 cents at 25% off for 5 (29.164972ms)
+  ✔ invoices 101 cents at 50% off for 51 (30.666989ms)
+  ✔ invoices 1 cents at 50% off for 1 (57.412344ms)
+  ✔ invoices 102 cents at 49% off for 52 (51.488954ms)
+  ✔ invoices 2147483647 cents at 50% off for 1073741824 (30.968669ms)
+  ✔ treats omitted and zero discounts as the same request (57.395128ms)
+  ✔ ORD-01 rejects different inputs even when they round to the same total (144.481369ms)
+  ✔ ORD-02 discount retries require the original inputs after a failed invoice (104.150985ms)
+  ✔ inserts the order before its invoice under separate logins (25.527485ms)
+  ℹ POST /orders 200 — [{"login":"orders_app","target":"orders.orders","id":"http-001","amount":12990},{"login":"billing_app","target":"billing.invoices","id":"http-001","amount":12990}]
+  ✔ concurrent submissions and a repeat produce exactly one order and one invoice (41.200697ms)
+  ✔ rejects a changed amount for the same order without overwriting data (30.816014ms)
+  ✔ ORD-03 rejects inconsistent billing data on retry (23.022818ms)
+  ✔ a denied order INSERT prevents both writes (10.06762ms)
+  ✔ a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice (74.217354ms)
+  ✔ QTE-01 previews the same price without writes (38.100774ms)
+  ✔ QTE-02 rounds once and accepts both price limits and optional zero (24.640675ms)
+  ✔ QTE-03 rejects malformed previews and never acquires a connection (77.10048ms)
+  ✔ QTE-04 previews even when neither database is reachable (51.450406ms)
+✔ Fastify POST /orders over TCP and both PostgreSQL logins (2725.559568ms)
+✔ the order, invoice and HTTP response use the price returned by Orders domain (1452.635615ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6922.568859
+21:40:31 (12527) INFO ProjectReader Found 8 of 346 file(s) to be mutated using incremental report with 117 mutant(s), and 49 test(s).
+21:40:31 (12527) INFO Instrumenter Instrumented 8 source file(s) with 120 mutant(s)
+21:40:31 (12527) INFO ConcurrencyTokenProvider Creating 2 test runner process(es).
+21:40:33 (12527) INFO DryRunExecutor Starting initial test run (vitest test runner with "perTest" coverage analysis). This may take a while.
+21:40:34 (12527) INFO DryRunExecutor Initial test run succeeded. Ran 51 tests in 1 second (net 44.65570599999967 ms, overhead 1082.3442940000004 ms).
+21:40:34 (12527) INFO IncrementalDiffer Incremental report:
+	Mutants:	1 files changed (+3 -0)
+	Tests:		1 files changed (+2 -0)
+	Result:		117 of 120 mutant result(s) are reused.
+
+All tests
+  billing/tests/issueInvoice.test.ts
+    ✓ invoice validation accepts boundary total 1 [line 7] (killed 6)
+    ✓ invoice validation accepts boundary total 2147483647 [line 7] (killed 1)
+    ✓ invoice validation rejects invalid total 0 [line 11] (killed 9)
+    ~ invoice validation rejects invalid total -5 [line 11] (covered 17)
+    ~ invoice validation rejects invalid total 1.5 [line 11] (covered 14)
+    ✓ invoice validation rejects invalid total 2147483648 [line 11] (killed 1)
+    ~ invoice validation rejects invalid total Infinity [line 11] (covered 14)
+    ~ invoice validation rejects invalid total NaN [line 11] (covered 14)
+    ✓ invoice validation requires an invoice reference [line 18] (killed 5)
+    ✓ billing boundary accepts an invoice already recorded at the same amount [line 26] (killed 4)
+    ✓ billing boundary refuses reuse of a reference with a different total [line 32] (killed 5)
+    ✓ billing boundary validates data even when called independently of orders [line 39] (killed 1)
+  orders/tests
+    placeOrder.test.ts
+      ✓ order invariants accepts 1 cents [line 8] (killed 12)
+      ✓ order invariants accepts 2147483647 cents [line 8] (killed 1)
+      ✓ order invariants rejects 0 cents [line 12] (killed 10)
+      ~ order invariants rejects -1 cents [line 12] (covered 18)
+      ~ order invariants rejects 1.1 cents [line 12] (covered 15)
+      ✓ order invariants rejects 2147483648 cents [line 12] (killed 1)
+      ~ order invariants rejects 9007199254740992 cents [line 12] (covered 15)
+      ~ order invariants rejects NaN cents [line 12] (covered 15)
+      ✓ order invariants refuses an unsafe or out-of-range calculated price from 100 at 100% undefined [line 20] (killed 11)
+      ✓ order invariants refuses an unsafe or out-of-range calculated price from 100 at -1% undefined [line 20] (killed 4)
+      ✓ order invariants refuses an unsafe or out-of-range calculated price from NaN at 25% undefined [line 20] (killed 1)
+      ✓ order invariants rejects a whitespace id [line 24] (killed 4)
+      ✘ order coordination only accepts a calculated total at the invoice port [line 32] (covered 0)
+      ✓ order coordination replays a matching row after a partial failure [line 41] (killed 13)
+      ✓ order coordination refuses a replay against a conflicting row 102/50/51 [line 61] (killed 13)
+      ✓ order coordination refuses a replay against a conflicting row 101/49/51 [line 61] (killed 1)
+      ✓ order coordination refuses a replay against a conflicting row 101/50/52 [line 61] (killed 1)
+      ✓ order coordination writes before billing, then acknowledges the invoice [line 74] (killed 3)
+      ✓ order coordination charges 1 cents at 50 percent off as 1 cents [line 102] (killed 1)
+      ~ order coordination charges 2 cents at 25 percent off as 2 cents [line 102] (covered 62)
+      ~ order coordination charges 6 cents at 25 percent off as 5 cents [line 102] (covered 62)
+      ~ order coordination charges 101 cents at 50 percent off as 51 cents [line 102] (covered 62)
+      ~ order coordination charges 102 cents at 49 percent off as 52 cents [line 102] (covered 62)
+      ~ order coordination charges 100 cents at 10 percent off as 90 cents [line 102] (covered 62)
+      ~ order coordination charges 51 cents at 1 percent off as 50 cents [line 102] (covered 62)
+      ~ order coordination charges 49 cents at 1 percent off as 49 cents [line 102] (covered 62)
+      ~ order coordination charges 2147483647 cents at 0 percent off as 2147483647 cents [line 102] (covered 62)
+      ~ order coordination charges 2147483647 cents at 50 percent off as 1073741824 cents [line 102] (covered 62)
+      ✓ order coordination rejects discount -1 before either write without HTTP validation [line 122] (killed 8)
+      ~ order coordination rejects discount 0.1 before either write without HTTP validation [line 122] (covered 29)
+      ✓ order coordination rejects discount 51 before either write without HTTP validation [line 122] (killed 1)
+      ~ order coordination rejects discount NaN before either write without HTTP validation [line 122] (covered 29)
+      ~ order coordination rejects discount Infinity before either write without HTTP validation [line 122] (covered 29)
+      ~ order coordination rejects discount 9007199254740992 before either write without HTTP validation [line 122] (covered 29)
+      ~ order coordination never sends an invalid amount to storage or billing [line 134] (covered 20)
+      ~ order coordination does not invoice a failed save [line 143] (covered 53)
+      ~ order coordination propagates billing failures and retries with the original id [line 151] (covered 62)
+    quote.test.ts
+      ✓ uses the Orders domain price once even when it differs from the usual answer [line 19] (killed 2)
+      ✓ validates preview inputs without Fastify or an invoice port [line 35] (killed 1)
+
+Ran 2.99 tests per mutant on average.
+------------------------|------------------|----------|-----------|------------|----------|----------|
+                        | % Mutation score |          |           |            |          |          |
+File                    |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+------------------------|--------|---------|----------|-----------|------------|----------|----------|
+All files               | 100.00 |  100.00 |      120 |         0 |          0 |        0 |        0 |
+ billing                | 100.00 |  100.00 |       32 |         0 |          0 |        0 |        0 |
+  src                   | 100.00 |  100.00 |       32 |         0 |          0 |        0 |        0 |
+   domain               | 100.00 |  100.00 |       22 |         0 |          0 |        0 |        0 |
+    validateInvoice.ts  | 100.00 |  100.00 |       22 |         0 |          0 |        0 |        0 |
+   operations           | 100.00 |  100.00 |       10 |         0 |          0 |        0 |        0 |
+    issue               | 100.00 |  100.00 |       10 |         0 |          0 |        0 |        0 |
+     execute.ts         | 100.00 |  100.00 |       10 |         0 |          0 |        0 |        0 |
+ orders                 | 100.00 |  100.00 |       88 |         0 |          0 |        0 |        0 |
+  src                   | 100.00 |  100.00 |       88 |         0 |          0 |        0 |        0 |
+   domain               | 100.00 |  100.00 |       58 |         0 |          0 |        0 |        0 |
+    discountedAmount.ts | 100.00 |  100.00 |       21 |         0 |          0 |        0 |        0 |
+    validateOrder.ts    | 100.00 |  100.00 |        8 |         0 |          0 |        0 |        0 |
+    validatePrice.ts    | 100.00 |  100.00 |       29 |         0 |          0 |        0 |        0 |
+   operations           | 100.00 |  100.00 |       30 |         0 |          0 |        0 |        0 |
+    place               | 100.00 |  100.00 |       27 |         0 |          0 |        0 |        0 |
+     decision.ts        | 100.00 |  100.00 |       20 |         0 |          0 |        0 |        0 |
+     execute.ts         | 100.00 |  100.00 |        7 |         0 |          0 |        0 |        0 |
+    quote               | 100.00 |  100.00 |        3 |         0 |          0 |        0 |        0 |
+     execute.ts         | 100.00 |  100.00 |        3 |         0 |          0 |        0 |        0 |
+------------------------|--------|---------|----------|-----------|------------|----------|----------|
+21:40:35 (12527) INFO MutationTestReportHelper Final mutation score of 100.00 is greater than or equal to break threshold 80
+21:40:35 (12527) INFO JsonReporter Your report can be found at: file://backend/reports/mutation/mutation.json
+21:40:35 (12527) INFO HtmlReporter Your report can be found at: file://backend/reports/mutation/mutation.html
+21:40:35 (12527) INFO MutationTestExecutor Done in 4 seconds.
+{
+  "id": "price-preview",
+  "stage": "build",
+  "passed": [
+    "idea",
+    "refine",
+    "spec",
+    "plan",
+    "cases"
+  ],
+  "tip": "Show RED and GREEN for each AC, executed checks and limits. Inspect actual changes against the plan.",
+  "cap": 5,
+  "todo": "Write .features/price-preview/BUILD.md"
+}

@@ -1,0 +1,29 @@
+{
+  "stage": "refine",
+  "header": {
+    "id": "price-preview",
+    "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+    "risk": "high",
+    "stage": "refine",
+    "kind": "review",
+    "role": "reviewer",
+    "parent": "8891f6f2fa2a5ce3693803c245d7267f4f8f7c03b61db34398c812ad6a73563d",
+    "link": "8891f6f2fa2a5ce3693803c245d7267f4f8f7c03b61db34398c812ad6a73563d",
+    "target": "8f34f989d901547e14d9ebc5823c5f7eddbe121ebdebeb914add718c887ca2ea",
+    "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "round": 1,
+    "pending": []
+  },
+  "previous": null,
+  "payload": {
+    "documents": {
+      "IDEA.md": "# Ile zapłacę po rabacie?\n\nW koszyku systemu sprzedaży klient chce zobaczyć kwotę końcową przed potwierdzeniem zakupu. Dzisiejszy POST /orders w tym celu utworzyłby zamówienie i fakturę. Zaufany klient API ma otrzymać należność identyczną z wynikiem złożenia zamówienia z tą samą ceną i procentem w tej samej wersji reguł. Wielokrotne wyświetlenie podglądu nie może tworzyć, zmieniać ani rezerwować danych, także przy błędnym żądaniu.\n\nPodgląd dotyczy jednej ceny w centach i opcjonalnego procentu. Nie gwarantuje ceny na przyszłość. Poza zakresem są kody kuponów, płatności, wyszukiwanie produktu, koszyk wielopozycyjny i zmiana istniejącego zamówienia.\n\nTo pilotaż w lokalnym repozytorium testowym. Odpowiedzi klienta przy SPEC i PLAN są danymi testowymi, a recenzje są niezależne. Celem jest lokalny PR, bez publikacji.\n",
+      "REFINE.md": "# Decyzja o podglądzie\n\nPrzyjmujemy taki sam zaufany system sprzedaży i zakres danych jak przy zakupie. Cena jest wejściem klienta serwerowego. Użytkownik sklepu nie ustala sam uprawnień do rabatu. Wyliczenie służy wyłącznie do prezentacji. Sprzedaż nadal wymaga oddzielnego wywołania z pierwotną ceną.\n\n| Wariant | Spójność wzoru | Ryzyko zapisu | Koszt |\n| --- | --- | --- | --- |\n| Liczyć w sklepie | Dwa miejsca do synchronizacji | Brak | Rozjazd zaokrągleń po zmianie |\n| Flaga dryRun w place | Jeden wzór | Zapis przy pominięciu warunku | Niejednoznaczne ID i faktura |\n| Osobna Orders.quote | Reguła i walidacja Orders | Operacja nie dostaje portów zapisu | Jeden nowy kontrakt i trasa |\n\nWybieramy osobny POST /orders/quote z body JSON. Jest spójny z formatem zakupu i nie wymaga zmian istniejącego adresu. Brak identyfikatora, utrwalonej wyceny, ważności, rezerwacji i migracji. Przykład liczy jedną cenę przy rabacie 0–50% zgodnie z bieżącą regułą. Wyliczamy należność raz. Nie ma zmiany źródła autoryzacji ani obietnicy niezmienności po aktualizacji reguł.\n\nDo rozstrzygnięcia w SPEC pozostają kształt odpowiedzi, błędy wejścia i dowód braku efektów. Warunkiem zmiany projektu byłoby wymaganie honorowania historycznej wyceny.\n"
+    },
+    "brief": "Compare the smallest viable options. List assumptions, product choices and exclusions."
+  },
+  "focus": {
+    "mode": "full",
+    "reason": "First review or missing local comparison. Inspect the complete packet."
+  }
+}

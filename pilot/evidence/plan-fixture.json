@@ -1,0 +1,21 @@
+{
+  "current": {
+    "id": "price-preview",
+    "stage": "plan",
+    "ticket": "de250fbb1ac5b06f7741",
+    "round": 1,
+    "kind": "decision",
+    "action": "wait-for-user",
+    "document": ".features/price-preview/PLAN.md",
+    "reference": "de250fbb",
+    "prompt": "Present the current document and tradeoffs. Stop for explicit user approval in chat. Never infer consent from silence."
+  },
+  "denied": "[FACTORY] Stale or missing ticket. Present the current revision again.\n",
+  "answer": {
+    "stage": "plan",
+    "verdict": "APPROVE",
+    "summary": "DEMO. Symulowana odpowiedź klienta testowego. Brak rzeczywistej decyzji użytkownika.",
+    "findings": [],
+    "resolved": []
+  }
+}

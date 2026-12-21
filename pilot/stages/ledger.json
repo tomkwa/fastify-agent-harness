@@ -1,0 +1,461 @@
+[
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "idea",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "18b8d39027657f0573f95b82c961857f05bd783639b31f29599fbe2d72462816",
+      "link": "18b8d39027657f0573f95b82c961857f05bd783639b31f29599fbe2d72462816",
+      "target": "895d0b3e06640dd420697e8b5ffdc764d4d87c35d1fd48531efc046b5d07738f",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "idea",
+      "verdict": "APPROVE",
+      "summary": "Klient sklepu chce poznać należność przed zakupem. Obecne POST /orders zapisuje zamówienie i wystawia fakturę. Wynik podglądu można porównać z należnością dla tych samych danych i reguł oraz sprawdzić brak zmian w danych po kolejnych i błędnych żądaniach. Zakres obejmuje jedną cenę i opcjonalny rabat. Wyłączenia są jasne.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "2d4883623760e204ec8009cd5397a40c4646dde5959efba5fca82c5b7c790b4d"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "refine",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "8891f6f2fa2a5ce3693803c245d7267f4f8f7c03b61db34398c812ad6a73563d",
+      "link": "8891f6f2fa2a5ce3693803c245d7267f4f8f7c03b61db34398c812ad6a73563d",
+      "target": "8f34f989d901547e14d9ebc5823c5f7eddbe121ebdebeb914add718c887ca2ea",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "refine",
+      "verdict": "APPROVE",
+      "summary": "Porównano obliczenie w sklepie, flagę dryRun i osobne Orders.quote. Wybrany POST /orders/quote pozwala wykorzystać istniejące validatePrice i discountedAmount bez przekazywania operacji zapisu ani fakturowania. Założono zaufanego klienta serwerowego, jedną cenę w centach i opcjonalny rabat 0–50%. Podgląd służy wyłącznie do prezentacji. Zakup wymaga osobnego żądania z pierwotną ceną. Wykluczono utrwalanie wyceny, rezerwację, gwarancję przyszłej ceny i zmianę uprawnień. Do SPEC pozostają kształt odpowiedzi, błędy wejścia i sposób wykazania braku efektów ubocznych.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "6ae31b60452159fd3bfb09e81c9477429b42c7324bbf39b0f7ab05ad2b4076eb"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "spec",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "807ca6f43abb0ed2c5354581ca3b831994f88987f9e861a81f8f8bbb65288d76",
+      "link": "807ca6f43abb0ed2c5354581ca3b831994f88987f9e861a81f8f8bbb65288d76",
+      "target": "0417a084a7a5cff5caaf4a58e0804ba0a2a91f7cacc406aef4692b36bcb50a50",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "spec",
+      "verdict": "APPROVE",
+      "summary": "AC1–AC4 są spójne z regułami Orders. Dla 101 i 102 centów przy 50% wycena wynosi 51, lecz zmiana ceny przy ponowieniu zakupu z tym samym ID nadal skutkuje 409. Po awarii zapisu faktury wycena nie uzupełnia brakującego dokumentu. Robi to ponowienie zakupu z pierwotnymi danymi. AC2 i AC3 określają reakcję na błędne wejście i niedostępność bazy.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "9646bca9b33ec5ae13b801ddd7699789c0899bdb5f7e974f59fa2f2870a03a03"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "spec",
+      "kind": "decision",
+      "role": "product",
+      "parent": "e3d458b82e85bdb201a2cb988202eda068e8d7f22a9b2e2cbe939825d8abee6d",
+      "link": "e3d458b82e85bdb201a2cb988202eda068e8d7f22a9b2e2cbe939825d8abee6d",
+      "target": "0417a084a7a5cff5caaf4a58e0804ba0a2a91f7cacc406aef4692b36bcb50a50",
+      "previous": "2c774701695c575bbb4f39a96abc8a16cbc5d6b2efbe4a607e7e5242d41bb78d",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "spec",
+      "verdict": "APPROVE",
+      "summary": "DEMO. Symulowana odpowiedź klienta testowego. Brak rzeczywistej decyzji użytkownika.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "chat",
+    "checksum": "d20ecbcb09b156427aede3d36f75117f8f0460b7ce73d85e8ee2e3724fcc1768"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "plan",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "2cdee5601f4c14f34eb79e920760a9f502adff5f660c62be7afad61e971d4d45",
+      "link": "2cdee5601f4c14f34eb79e920760a9f502adff5f660c62be7afad61e971d4d45",
+      "target": "0798fa1210ba20a06767b126f908660605b6f3012a862981007985a63da14b9b",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "plan",
+      "verdict": "CHANGES",
+      "summary": "T1 obejmuje AC1–AC4 od publicznego kontraktu Orders przez trasę Fastify po testy HTTP i kontrolę obu tabel. Ścieżka zakupu zachowuje Billing, a wycena ma dostać wyłącznie dane wejściowe. Brak migracji i zmian uprawnień jest spójny z projektem. Wycofanie klienta i poprzedni artefakt z rejestrem przywracają stare API. W tabeli decyzji brakuje dwóch rozróżniających przykładów.",
+      "findings": [
+        {
+          "id": "P1",
+          "priority": "P2",
+          "severity": "should",
+          "where": ".features/price-preview/PLAN.md:7–8,13 (AC1, AC4)",
+          "evidence": "Każdy przykład z dodatnim rabatem daje dokładnie pół centa. Wycena zaokrąglająca każdą niecałkowitą należność w górę przejdzie te przykłady i porównanie z zakupem za 101 przy 50%. Dla 102 przy 49% poda 53 zamiast 52. Ten przypadek jest już sprawdzany dla zakupu w tools/db/http.test.mjs.",
+          "fix": "Dodać do T1 wycenę 102 przy 49% z oczekiwanym HTTP 200, dokładnie {\"amountCents\":52} i bez efektów ubocznych."
+        },
+        {
+          "id": "P2",
+          "priority": "P2",
+          "severity": "should",
+          "where": ".features/price-preview/PLAN.md:9,12,19 (AC4)",
+          "evidence": "Bez Fastify plan sprawdza jedynie cenę 0 i rabat 51. Cena 0 powoduje RangeError także w samym verifyPayable. Metoda sprawdzająca tylko rabat i przekazująca cenę wprost do discountedAmount przejdzie oba przykłady, a dla 2147483648 bez rabatu zwróci niedozwoloną kwotę. Schemat apps/api/src/pricing.ts zatrzyma takie żądanie przed wywołaniem metody, więc test HTTP nie wykryje luki.",
+          "fix": "Dodać bezpośrednie wywołanie Orders.quote({amountCents:2147483648}) z oczekiwanym odrzuceniem RangeError i brakiem wywołania Billing. Dla rabatu 51 ustalić cenę 100, by sam wynik obliczenia nie powodował wyjątku."
+        }
+      ],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "7f3454360a4b3d3abf653479e207969d88b984f73f35ee3fb917ca15b11043db"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "plan",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "2cdee5601f4c14f34eb79e920760a9f502adff5f660c62be7afad61e971d4d45",
+      "link": "bf054c1e48266ab456f64b504823cabda4aa55c76331f333decd44bc36be4eb8",
+      "target": "c6af5493e5a89cdaf325fb0c856151361ac92153de2a158c3af062dd80f10ecc",
+      "previous": "b691d76c4cc97c1effa46419a6336f2c226f6b714c4cafd049368e81623b03d4",
+      "round": 2,
+      "pending": [
+        "P1",
+        "P2"
+      ]
+    },
+    "answer": {
+      "stage": "plan",
+      "verdict": "APPROVE",
+      "summary": "P1 rozwiązano w PLAN.md:8. Dla 102 centów i 49% rabatu należność 52,02 zaokrągla się do 52. Wymaganie HTTP 200 z jedynym polem amountCents równym 52 wykryje błędne zaokrąglenie do 53. P2 rozwiązano w PLAN.md:13. Bezpośrednie quote dla 2147483648 bez rabatu oraz 100 przy 51% musi odrzucić wejście przez RangeError bez wywołania Billing i bez zapisu. Sam verifyPayable przepuściłby oba wyniki. T1 obejmuje AC1–AC4 od kontraktu Orders.quote po trasę Fastify, testy HTTP i kontrolę obu tabel. Wycenę i zakup łączą validatePrice oraz discountedAmount. Tylko zakup zachowuje porty zapisu i Billing.issue. Plan sprawdza też błędy transportowe, równoległość i działanie bez bazy. Nie wymaga migracji ani zmian uprawnień. Wycofanie obejmuje wyłączenie klienta podglądu i przywrócenie poprzedniego API z rejestrem tras.",
+      "findings": [],
+      "resolved": [
+        "P1",
+        "P2"
+      ]
+    },
+    "channel": "subagent",
+    "checksum": "9e2a93d8d0db160f62d77bba07bf7c6e6d035f628ac182cedd6028532b13d9ff"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "plan",
+      "kind": "decision",
+      "role": "product",
+      "parent": "c32dda90ddcdcef7a7bb8850083216b7727020ab0cc4d6ac98a383ff9c013525",
+      "link": "c32dda90ddcdcef7a7bb8850083216b7727020ab0cc4d6ac98a383ff9c013525",
+      "target": "c6af5493e5a89cdaf325fb0c856151361ac92153de2a158c3af062dd80f10ecc",
+      "previous": "9ad5ce2e7c31f2b63a7c2d427a7f41905013dc4f1662452b4ac80e9b6c8d7321",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "plan",
+      "verdict": "APPROVE",
+      "summary": "DEMO. Symulowana odpowiedź klienta testowego. Brak rzeczywistej decyzji użytkownika.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "chat",
+    "checksum": "9b51920e0de8885ffbd6073901d0feb71c59d9ee64052897ea5cc2ec7dd84ff5"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "cases",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "f12b846c0468f5150cc482571ed40debe6b2a4f924539aa9997492b6af1e3600",
+      "link": "f12b846c0468f5150cc482571ed40debe6b2a4f924539aa9997492b6af1e3600",
+      "target": "fe332db21899c16ed1c856474e2016bd6ca8b01f4e81e85059f8ef186f7b7bc9",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "cases",
+      "verdict": "CHANGES",
+      "summary": "RED potwierdza brak metody i trasy oraz błędną treść odpowiedzi 400. QTE-03 sprawdza obie tabele i dziennik po odrzuceniach. ORD-02 potwierdza po błędzie zamówienie na 90 bez faktury, brak zmian po konflikcie i jedną fakturę po ponowieniu. Pozostaje luka w sprawdzeniu kwoty zwracanej przez HTTP.",
+      "findings": [
+        {
+          "id": "C1",
+          "priority": "P2",
+          "severity": "should",
+          "where": "tools/db/http.test.mjs:313–335, packages/orders/tests/quote.test.ts:19–29",
+          "evidence": "Podmiana wyniku domeny na 47 obejmuje wyłącznie bezpośrednie Orders.quote. Test tools/db/price-owner.test.mjs sprawdza tylko POST /orders. Trasa podglądu może wywołać poprawne Orders.quote, a następnie zwrócić kwotę obliczoną ponownie jako Math.round(amountCents * ((100 - (discountPct ?? 0)) / 100)). Ten wzór daje wszystkie oczekiwane wyniki QTE-01–04. Dla 45 centów przy 30% mnożenie daje jednak 31.499999999999996, więc klient zobaczy 31, a zakup wyniesie 32. Narusza to AC1 i AC4.",
+          "fix": "Dodaj do QTE-02 przypadek [45, 30, 32] wykrywający wskazany błąd. Alternatywnie sprawdź w tools/db/http.test.mjs, że POST /orders/quote przekazuje podmieniony wynik domeny 47 dla 101 przy 40% po dokładnie jednym wywołaniu."
+        }
+      ],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "a012d37c5c3a48f10ac66cdc57aae1c66db27a324f63a6ef8b4920fd0077ff54"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "cases",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "f12b846c0468f5150cc482571ed40debe6b2a4f924539aa9997492b6af1e3600",
+      "link": "b4a277b1085a0377a85a3a41f0fe849a366b78cc689cb5ccc0aa45cd61fed999",
+      "target": "02c74a20c8f5bf14b39be4ba4a10e275019fdf82aece8558826021fd0a24dd3e",
+      "previous": "1c1c1b228502ff256f827c3ec1602d9904ffb3fb43bf36b36cf0a2a6be87ad5d",
+      "round": 2,
+      "pending": [
+        "C1"
+      ]
+    },
+    "answer": {
+      "stage": "cases",
+      "verdict": "APPROVE",
+      "summary": "C1 rozwiązano. QTE-02 i CASES.md wymagają 32 centów dla 45 przy 30%. Błędne mnożenie przez 0,7 daje 31,499999999999996 i po zaokrągleniu 31, więc asercja odpowiedzi HTTP wykryje rozbieżność z zakupem. RED potwierdza brak metody i trasy oraz błędną treść odpowiedzi 400. QTE-03 porównuje obie tabele i dziennik zapisów po odrzuceniach. ORD-02 potwierdza po błędzie zamówienie na 90 bez faktury, brak zmian po konflikcie i dokładnie jedną fakturę na 90 po ponowieniu pierwotnego żądania.",
+      "findings": [],
+      "resolved": [
+        "C1"
+      ]
+    },
+    "channel": "subagent",
+    "checksum": "95969775b9d75331b10ab51e3d5f837a64e90c28f06ae41dc86b4b4711961dab"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "build",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "129f9c79a46606e849035315d710a8b7fc8e68192b30ed662e5fa6b4905c8257",
+      "link": "129f9c79a46606e849035315d710a8b7fc8e68192b30ed662e5fa6b4905c8257",
+      "target": "c5c4651bd81cf4145881e0757fcea86c0ed273655680aac3402ee0a1869e95b5",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "build",
+      "verdict": "APPROVE",
+      "summary": "Zmiany odpowiadają planowi T1. Skrót zatwierdzonych testów zgadza się z red.json. AC1. QTE-01 i QTE-02 przeszły z 404 do 200 z dokładną kwotą, w tym 51 dla 101 przy 50% i 32 dla 45 przy 30%. AC2. QTE-03 zamiast domyślnego błędu Fastify potwierdza 400 INVALID_QUOTE oraz odpowiedzi 413 i 415. AC3. Po początkowych 404 QTE-01 i QTE-04 potwierdzają równoległe wyceny i pracę bez dostępnej bazy. Migawki obu tabel, dziennik INSERT i licznik pobrań połączeń pozostają bez zmian także po odrzuceniach. AC4. Dwa testy zgłaszały brak Orders.quote. Teraz potwierdzają RangeError, jedno użycie reguły zwracającej kontrolne 47 i brak wywołań Billing. Kod współdzieli validatePrice i discountedAmount z zakupem. Po podglądzie zakup tworzy po jednym rekordzie na 51. ORD-01–03 przeszły. Według logów dokładny test QTE-01 przeszedł dla tego samego drzewa co pnpm verify z kodem 0. Przeszło 51 testów Vitest, 189 testów narzędzi, 25 pozycji HTTP z testem nadrzędnym i 26 prób odmowy PostgreSQL. Stryker wykrył 120/120 mutacji, w tym 117 wyników z pamięci podręcznej. Dodatkowe próby błędnego zapisu i zaokrąglenia oraz 10 302 porównania z BigInt są poza prove. Ocena opiera się na kodzie i dostarczonych wynikach lokalnego pilota.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "e8b0ffd7035fdf82cab0e5115974ea95e2777c204b8a00e378a3e2df07e20da3"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "review",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "bd4b05267ff4c1af4a8c964b16bf2e9a96ebeff522e66aa48e862fb3479392a3",
+      "link": "bd4b05267ff4c1af4a8c964b16bf2e9a96ebeff522e66aa48e862fb3479392a3",
+      "target": "d9723ab33b2d54acb4d7f4bd331db6e2b26beaa648b9045c727a5a02ca53c24e",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "review",
+      "verdict": "CHANGES",
+      "summary": "Wycena korzysta ze wspólnej reguły Orders i nie ma dostępu do zapisu. AC2 nie jest spełnione dla części ułamków przesłanych w JSON. Brakuje też kontroli, czy odpowiedź HTTP przekazuje wynik domeny bez ponownego liczenia.",
+      "findings": [
+        {
+          "id": "R1",
+          "priority": "P1",
+          "severity": "blocker",
+          "where": "apps/api/src/routes/orders/quote.route.ts:8–14 oraz tools/db/http.test.mjs:338–353",
+          "evidence": "Wyślij surowy JSON przez curl -sS -i http://127.0.0.1:3000/orders/quote -H 'content-type: application/json' --data-binary '{\"amountCents\":2147483647.0000001}'. Wynik to 200 z {\"amountCents\":2147483647}, choć cena jest ułamkiem i przekracza maksimum. Podobnie {\"amountCents\":101,\"discountPct\":50.000000000000001} daje 200 z kwotą 51. AC2 wymaga 400 INVALID_QUOTE. Parser zaokrągla liczbę do reprezentowalnego Number przed walidacją schematu.",
+          "fix": "Sprawdź dokładną wartość tokenów liczbowych w parserze JSON dla wyceny przed utratą precyzji. Zachowaj obsługę poprawnych zapisów liczb całkowitych, limit body i błędy transportowe. Dodaj obie próby do QTE-03 jako surowe napisy JSON."
+        },
+        {
+          "id": "R2",
+          "priority": "P2",
+          "severity": "should",
+          "where": "tools/db/price-owner.test.mjs oraz packages/orders/tests/quote.test.ts:19–32",
+          "evidence": "Podmiana wyniku na 47 obejmuje Orders.quote bez Fastify, a osobny test HTTP z podmianą obejmuje tylko zakup. Zamiana send(quote) w quote.route.ts na send({ ...quote, amountCents: Math.round(request.body.amountCents * (100 - (request.body.discountPct ?? 0)) / 100) }) ponownie liczy cenę w handlerze i zachowuje wszystkie wyniki QTE-01–04, także 32 dla 45 przy 30%. Po podmianie domeny na 47 taki handler zwróci 61 dla 101 przy 40%.",
+          "fix": "W istniejącym teście price-owner przed zakupem wyślij POST /orders/quote z 101 i 40%, sprawdź dokładnie {\"amountCents\":47} i jedno wywołanie domeny. Wyzeruj licznik przed dotychczasową próbą zakupu."
+        }
+      ],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "186b5c7ecf39222d6f6ece030bff15feec8ab613a4e349fb4f6f0979d25963d2"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "cases",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "f12b846c0468f5150cc482571ed40debe6b2a4f924539aa9997492b6af1e3600",
+      "link": "0f97f0929f4d166db0f5ba7deca9098ce4ea70424a4ab7653bde821f52dbf59d",
+      "target": "7f5ce551a5fe87c3dc4869ff134b3e809ab2d681979f77b08d2d7d227408de34",
+      "previous": "9cee145655a368602cfce1f2d1b8288b4d9c3d54f21b892ce6c1ddb1b425f225",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "cases",
+      "verdict": "APPROVE",
+      "summary": "QTE-03 wysyła ułamki jako surowy JSON. Walidacja dopiero po JSON.parse przepuściłaby 2147483647.0000001 jako 2147483647. Log fraction-red potwierdza w QTE-03 odpowiedź 200 zamiast 400. QTE-02 chroni poprawne zapisy wykładnicze przed odrzuceniem. Po każdym odrzuceniu ułamka test porównuje obie tabele i dziennik zapisów. ORD-02 sprawdza, że po błędzie fakturowania i konflikcie pozostaje zamówienie na 90 bez faktury, a ponowienie pierwotnego żądania tworzy jedną fakturę na 90. Kontrola przekazania wyniku domeny przez HTTP pozostaje do weryfikacji w BUILD zgodnie z CASES.md.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "bf52a27fe60e09ab099c9c0a9589bf80edb7e12b1170fd8a9aad5fab4568d32a"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "cases",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "f12b846c0468f5150cc482571ed40debe6b2a4f924539aa9997492b6af1e3600",
+      "link": "1cff168bc4a47472d7c8db10943973bf9632bb9f0fb9574a78874fd9e2985d10",
+      "target": "9a8a19624bec16f29aedd4381c67fda6f56a677c88bc79d97294b2f7eb7b7a91",
+      "previous": "8ff4ac673d09d8dab40e13f597b5e922fa3bbe6d2483e57da1cda4564529a363",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "cases",
+      "verdict": "APPROVE",
+      "summary": "W QTE-03 zapis String.raw zachowuje identyczną treść żądania z jednym ukośnikiem przed u0043. Walidator sprawdzający surową liczbę wyłącznie przy dosłownym kluczu amountCents pominąłby ten przypadek. JSON.parse odczytuje klucz jako amountCents i zaokrągla ułamek do 1. Test wymaga 400 INVALID_QUOTE oraz niezmienionych obu tabel i dziennika INSERT. Log fraction-red potwierdza 200 zamiast 400 w QTE-03, bez wskazania konkretnego wejścia. Ponowny RED na bazie potwierdza dwie nieudane asercje jednostkowe i cztery przypadki HTTP. ORD-02 nadal sprawdza zamówienie na 90 bez faktury po błędzie i konflikcie oraz jedną fakturę na 90 po ponowieniu pierwotnego żądania.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "0d8c8cdcc769535a62bd836f059005b13102bebcfd920a553f7ba08ec554bbab"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "build",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "7c8dc5c86e4f215847191111fcacf27126c3d7641dcebdf11a087ba773c3d208",
+      "link": "7c8dc5c86e4f215847191111fcacf27126c3d7641dcebdf11a087ba773c3d208",
+      "target": "0f1a13b1294da63c1f67417f5bb18ed1d776959a93f97a07a4f4421913d45174",
+      "previous": "b2f4bf00c890cd10c3929a0d4e5abad3bd02f9da101bc265a0b164b84e9620e6",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "build",
+      "verdict": "APPROVE",
+      "summary": "Skrót zatwierdzonej łatki testów zgadza się z red.json. T1 ma ten sam identyfikator QTE-01 co RED i to samo drzewo co udane pnpm verify. AC1. QTE-01 i QTE-02 przeszły z 404 do 200, w tym 51 dla 101 przy 50%, 32 dla 45 przy 30% i 1 dla 100e-2. AC2. QTE-03 wykrył domyślną treść błędu Fastify, a przed R1 również 200 dla ułamka. Teraz podgląd sprawdza oryginalny zapis liczb i zwraca 400 INVALID_QUOTE, zachowując 413 i 415. AC3. QTE-01 i QTE-04 po wcześniejszych 404 potwierdzają równoległą wycenę i działanie bez bazy. Migawki, dziennik INSERT i licznik połączeń pozostają bez zmian także po odmowach. AC4. Dwa testy wykazały brak Orders.quote. Teraz metoda współdzieli validatePrice i discountedAmount z zakupem, odrzuca błędne liczby przez RangeError i nie wywołuje Billing. Kontrola R2 potwierdza jedno wywołanie i odpowiedź 47. Dodatkowy wzór dałby 61 i oblał test. Dopiero zakup tworzy po jednym rekordzie na 51. ORD-01–03 przeszły. Według logów przeszło 51 testów Vitest, 189 testów narzędzi, 25 pozycji HTTP z testem nadrzędnym oraz 26 prób odmowy PostgreSQL. Stryker ponownie użył wszystkich 120 wyników. Poza prove pilot wykazał zgodność 420 surowych wartości i 10 302 wycen z BigInt. Ocena na podstawie kodu i zapisanych wyników.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "a6f05a5c0d1b60113e90d4f0277a1e1c33493c75f31d74f384708c9b85f991c3"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "review",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "54eca2396ea41504ea9cad8ac8bace76d8be3bbcbca78db65ec6eb6b3af7135e",
+      "link": "54eca2396ea41504ea9cad8ac8bace76d8be3bbcbca78db65ec6eb6b3af7135e",
+      "target": "ac3f8db34c95677caefa8b57942af131ac2e440cda2c4425f9aad69c0d3bff9e",
+      "previous": "9d36bb7da1d03ab0596aa7c0d5f94845fc9bc7f7f8648a5cf8327fc39121076e",
+      "round": 2,
+      "pending": [
+        "R1",
+        "R2"
+      ]
+    },
+    "answer": {
+      "stage": "review",
+      "verdict": "APPROVE",
+      "summary": "R1 rozwiązano. Tylko wycena sprawdza oryginalny zapis liczb w JSON. QTE-03 potwierdza 400 INVALID_QUOTE dla obu zgłoszonych ułamków i 1e-500, a QTE-02 potwierdza przyjęcie 4.50e1 i 100e-2. Zachowano limit treści, błędy transportowe i reguły zakupu. R2 rozwiązano. Test HTTP wymaga kwoty 47 i dokładnie jednego wywołania domeny dla 101 przy 40%, po czym zeruje licznik przed zakupem. Dostarczona próba ponownego obliczenia w handlerze wykazała, że test wykrywa 61 zamiast 47. W wynikach weryfikacji przeszły też kontrole braku zapisów, konfliktów i ponowień.",
+      "findings": [],
+      "resolved": [
+        "R1",
+        "R2"
+      ]
+    },
+    "channel": "subagent",
+    "checksum": "91c836047ae55e5b0129f4bc819e5863ad0df1e879c24b685c10de15942ee50c"
+  },
+  {
+    "header": {
+      "id": "price-preview",
+      "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+      "risk": "high",
+      "stage": "pr",
+      "kind": "review",
+      "role": "reviewer",
+      "parent": "576819c31e7ae8442d6282b9345dc16076fcb81d4a8f51186905b3afc35e5966",
+      "link": "576819c31e7ae8442d6282b9345dc16076fcb81d4a8f51186905b3afc35e5966",
+      "target": "a6ee1b6dff5ed28a5096dfe82122da65908091627e254db675e16c59c48880cd",
+      "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "round": 1,
+      "pending": []
+    },
+    "answer": {
+      "stage": "pr",
+      "verdict": "APPROVE",
+      "summary": "Opis PR odpowiada zmianom i wynikom weryfikacji. Orders.quote korzysta ze wspólnej reguły ceny bez portów zapisu. QTE-01–04 potwierdzają zgodność z zakupem, obsługę błędów i brak pobrań połączeń. Logi potwierdzają podane liczby testów, 10 302 wyceny i 420 prób zapisu liczb. Próba z podmienioną regułą wykryła ponowne obliczenie w handlerze. Opisano kolejność wdrożenia i wycofania, brak migracji, ograniczenia zaufania do klienta i informacyjny charakter wyceny. Obie decyzje produktowe oznaczono jako symulacje.",
+      "findings": [],
+      "resolved": []
+    },
+    "channel": "subagent",
+    "checksum": "69d3e6961af176c6aab9d6e5dbae65341a49524eeb81ed26160e4945d3f69fd4"
+  }
+]

@@ -1,0 +1,233 @@
+{
+  "node": "v24.24.0",
+  "pnpm": "11.25.0",
+  "fastify": "5.12.10",
+  "inputsSha256": "14149e0899ff47b9e471eb5ace64a3df6544181ddabaa2d0debaa315dd8e12ed",
+  "results": [
+    {
+      "id": "baseline",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "POST /orders"
+      ],
+      "runtime": [
+        "POST /orders"
+      ],
+      "autoHead": [],
+      "inject": {
+        "GET /status": 404,
+        "HEAD /status": 404,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [],
+      "staticOnly": [],
+      "inventoryPass": true,
+      "combinedPass": true
+    },
+    {
+      "id": "inline-auto-head",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "GET /status",
+        "POST /orders"
+      ],
+      "runtime": [
+        "GET /status",
+        "HEAD /status",
+        "POST /orders"
+      ],
+      "autoHead": [
+        "HEAD /status"
+      ],
+      "inject": {
+        "GET /status": 200,
+        "HEAD /status": 200,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [],
+      "staticOnly": [],
+      "inventoryPass": true,
+      "combinedPass": true
+    },
+    {
+      "id": "inline-no-head",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "GET /status",
+        "POST /orders"
+      ],
+      "runtime": [
+        "GET /status",
+        "POST /orders"
+      ],
+      "autoHead": [],
+      "inject": {
+        "GET /status": 200,
+        "HEAD /status": 404,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [],
+      "staticOnly": [],
+      "inventoryPass": true,
+      "combinedPass": true
+    },
+    {
+      "id": "external-plugin",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "POST /orders"
+      ],
+      "runtime": [
+        "GET /status",
+        "HEAD /status",
+        "POST /orders"
+      ],
+      "autoHead": [
+        "HEAD /status"
+      ],
+      "inject": {
+        "GET /status": 200,
+        "HEAD /status": 200,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [
+        "GET /status"
+      ],
+      "staticOnly": [],
+      "inventoryPass": false,
+      "combinedPass": false
+    },
+    {
+      "id": "route-object",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "POST /orders"
+      ],
+      "runtime": [
+        "GET /status",
+        "HEAD /status",
+        "POST /orders"
+      ],
+      "autoHead": [
+        "HEAD /status"
+      ],
+      "inject": {
+        "GET /status": 200,
+        "HEAD /status": 200,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [
+        "GET /status"
+      ],
+      "staticOnly": [],
+      "inventoryPass": false,
+      "combinedPass": false
+    },
+    {
+      "id": "prefixed-plugin",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "GET /status",
+        "POST /orders"
+      ],
+      "runtime": [
+        "GET /v1/status",
+        "HEAD /v1/status",
+        "POST /orders"
+      ],
+      "autoHead": [
+        "HEAD /v1/status"
+      ],
+      "inject": {
+        "GET /status": 404,
+        "HEAD /status": 404,
+        "GET /v1/status": 200,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [
+        "GET /v1/status"
+      ],
+      "staticOnly": [
+        "GET /status"
+      ],
+      "inventoryPass": false,
+      "combinedPass": false
+    },
+    {
+      "id": "explicit-head",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "GET /status",
+        "POST /orders"
+      ],
+      "runtime": [
+        "GET /status",
+        "HEAD /status",
+        "POST /orders"
+      ],
+      "autoHead": [],
+      "inject": {
+        "GET /status": 200,
+        "HEAD /status": 200,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [
+        "HEAD /status"
+      ],
+      "staticOnly": [],
+      "inventoryPass": false,
+      "combinedPass": false
+    },
+    {
+      "id": "unregistered-get",
+      "checkFlowExit": 0,
+      "staticRoutes": [
+        "GET /status",
+        "POST /orders"
+      ],
+      "runtime": [
+        "POST /orders"
+      ],
+      "autoHead": [],
+      "inject": {
+        "GET /status": 404,
+        "HEAD /status": 404,
+        "GET /v1/status": 404,
+        "POST /orders": 400
+      },
+      "runtimeOnly": [],
+      "staticOnly": [
+        "GET /status"
+      ],
+      "inventoryPass": false,
+      "combinedPass": false
+    },
+    {
+      "id": "missing-orders",
+      "checkFlowExit": 1,
+      "staticRoutes": [
+        "POST /archived-orders"
+      ],
+      "runtime": [
+        "POST /archived-orders"
+      ],
+      "autoHead": [],
+      "inject": {
+        "GET /status": 404,
+        "HEAD /status": 404,
+        "GET /v1/status": 404,
+        "POST /orders": 404
+      },
+      "runtimeOnly": [],
+      "staticOnly": [],
+      "inventoryPass": true,
+      "combinedPass": false
+    }
+  ]
+}

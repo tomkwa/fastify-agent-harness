@@ -1,0 +1,35 @@
+# Złóż zamówienie i uzyskaj fakturę
+
+Klient sklepu wysyła `POST /orders`. Zapamiętuje pierwotne dane aż do potwierdzenia. Wejściowe `amountCents` to cena przed rabatem. Odpowiedź pod tym samym kluczem pola zawiera należność. Rabat jest całkowity, pominięcie oznacza 0%. W dostarczonym starterze limit wynosi 50%. Połówkę centa zaokrąglamy w górę raz, od należności.
+
+Każdy wiersz poniżej zaczyna się od nowego ID. W obrębie wiersza używaj tego samego ID. Sprawdź w izolowanej bazie zapisy obu stron.
+
+| Scenariusz | Działanie klienta i stan końcowy |
+| --- | --- |
+| ORD-01 | Wyślij 101 centów przy 50% dwukrotnie równolegle. Obie odpowiedzi 200, jedno zamówienie i jedna faktura na 51. Zmiana ceny na 102 daje 409 mimo tej samej należności. Dane bez zmian. |
+| ORD-02 | Wyślij 100 przy 10% bez prawa zapisu faktury. Po 500 zostaje zamówienie na 90. Przywróć zapis. Próba 90 przy 0% daje 409 i nadal brak faktury. Ponowienie 100 przy 10% daje 200 i jedną fakturę na 90. |
+| ORD-03 | Po zakupie za 99 bez rabatu zasymuluj w bazie testowej fakturę na 1. Ponowienie daje 409 i zachowuje 1. Nie naprawiaj jej przez nadpisanie. |
+
+Weryfikacja z katalogu projektu — `pnpm test:http`. Zestaw tworzy własny serwer i tymczasową bazę, wykonuje operacje oraz odczytuje dane. Zachowaj wynik testu przed zakończeniem zadania. Sam kod odpowiedzi nie potwierdza stanu faktury.
+
+## Bieżące odniesienia z kodu
+
+Możliwe ścieżki, bez potwierdzenia wykonania.
+- Orders.place | packages/orders/src/contracts/Orders.ts:15 | schemat orders | dozwolone zależności modułowe billing
+- Billing.issue | packages/billing/src/contracts/Billing.ts:7 | schemat billing | dozwolone zależności modułowe brak
+- placeOrder | packages/orders/src/application/placeOrder.ts:14
+- validateOrder | packages/orders/src/domain/validateOrder.ts:3
+- discountedAmount | packages/orders/src/domain/discountedAmount.ts:1
+- INSERT orders.orders | packages/orders/src/infrastructure/createOrders.ts:23
+- SELECT orders.orders | packages/orders/src/infrastructure/createOrders.ts:39
+- issueInvoice | packages/billing/src/application/issueInvoice.ts:6
+- validateInvoice | packages/billing/src/domain/validateInvoice.ts:3
+- INSERT billing.invoices | packages/billing/src/infrastructure/createBilling.ts:19
+- SELECT billing.invoices | packages/billing/src/infrastructure/createBilling.ts:29
+
+Odniesienia do testów. Uruchom je, aby potwierdzić zachowanie.
+- ORD-01 | tools/db/http.test.mjs:174 | rejects different inputs even when they round to the same total
+- ORD-02 | tools/db/http.test.mjs:188 | discount retries require the original inputs after a failed invoice
+- ORD-03 | tools/db/http.test.mjs:243 | rejects inconsistent billing data on retry
+
+Graphify local | bezpośrednio potwierdzone miejsca wywołań AST 5.

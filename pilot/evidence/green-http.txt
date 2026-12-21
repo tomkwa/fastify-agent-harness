@@ -1,0 +1,36 @@
+$ tsc -b && node --test tools/db/http.test.mjs tools/db/http-negative.test.mjs tools/db/price-owner.test.mjs
+✔ HTTP audit detects reversed writes despite an invoiced response (4314.606352ms)
+✔ HTTP audit detects a missing invoice despite an invoiced response (5816.506161ms)
+▶ Fastify POST /orders over TCP and both PostgreSQL logins
+  ✔ rejects malformed or coerced input before either write (246.147401ms)
+  ✔ backfills legacy orders and accepts a replay at zero discount (246.364208ms)
+  ✔ invoices 2 cents at 25% off for 2 (51.408599ms)
+  ✔ invoices 6 cents at 25% off for 5 (35.02469ms)
+  ✔ invoices 101 cents at 50% off for 51 (39.933459ms)
+  ✔ invoices 1 cents at 50% off for 1 (46.030883ms)
+  ✔ invoices 102 cents at 49% off for 52 (23.331873ms)
+  ✔ invoices 2147483647 cents at 50% off for 1073741824 (28.579322ms)
+  ✔ treats omitted and zero discounts as the same request (36.478103ms)
+  ✔ ORD-01 rejects different inputs even when they round to the same total (152.233491ms)
+  ✔ ORD-02 discount retries require the original inputs after a failed invoice (147.916072ms)
+  ✔ inserts the order before its invoice under separate logins (40.25264ms)
+  ℹ POST /orders 200 — [{"login":"orders_app","target":"orders.orders","id":"http-001","amount":12990},{"login":"billing_app","target":"billing.invoices","id":"http-001","amount":12990}]
+  ✔ concurrent submissions and a repeat produce exactly one order and one invoice (42.407924ms)
+  ✔ rejects a changed amount for the same order without overwriting data (52.008927ms)
+  ✔ ORD-03 rejects inconsistent billing data on retry (41.608842ms)
+  ✔ a denied order INSERT prevents both writes (29.821467ms)
+  ✔ a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice (75.539874ms)
+  ✔ QTE-01 previews the same price without writes (38.257801ms)
+  ✔ QTE-02 rounds once and accepts both price limits and optional zero (33.595729ms)
+  ✔ QTE-03 rejects malformed previews and never acquires a connection (171.460801ms)
+  ✔ QTE-04 previews even when neither database is reachable (48.223574ms)
+✔ Fastify POST /orders over TCP and both PostgreSQL logins (3700.120133ms)
+✔ the order, invoice and HTTP response use the price returned by Orders domain (2591.286873ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11008.390974

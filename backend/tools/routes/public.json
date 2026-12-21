@@ -1,0 +1,16 @@
+{
+  "orders.place": {
+    "method": "POST",
+    "path": "/orders",
+    "ports": ["Orders.place", "Billing.issue"],
+    "writes": ["INSERT orders.orders", "INSERT billing.invoices"],
+    "access": "write"
+  },
+  "orders.quote": {
+    "method": "POST",
+    "path": "/orders/quote",
+    "ports": ["Orders.quote"],
+    "writes": [],
+    "access": "pure"
+  }
+}

@@ -1,1 +1,0 @@
-CHANGES. Idempotency test loses isolation of the original price column. 115 and 117 discounted 30% yield 81 and 82. 116 yields 81. Dropping only the original input check should be detected. Other edits are safe.

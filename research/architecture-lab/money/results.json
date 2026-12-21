@@ -1,0 +1,60 @@
+{
+  "typescript": "6.0.3",
+  "checks": [
+    {
+      "expression": "billing.issue(input)",
+      "diagnostic": null
+    },
+    {
+      "expression": "named.issue(input)",
+      "diagnostic": 2345
+    },
+    {
+      "expression": "named.issue({ orderId, payableCents: input.amountCents })",
+      "diagnostic": null
+    },
+    {
+      "expression": "issue({ orderId, payableCents: input.amountCents })",
+      "diagnostic": 2322
+    },
+    {
+      "expression": "issue({ orderId, payableCents: original })",
+      "diagnostic": 2322
+    },
+    {
+      "expression": "issue({ orderId, payableCents: price(original, input.discountPct ?? 0) })",
+      "diagnostic": null
+    }
+  ],
+  "runtime": {
+    "returned": [
+      {
+        "orderId": "current",
+        "amountCents": 51,
+        "status": "invoiced"
+      },
+      {
+        "orderId": "forwarded",
+        "amountCents": 51,
+        "status": "invoiced"
+      }
+    ],
+    "rows": [
+      {
+        "id": "current",
+        "original": 101,
+        "discount": 50,
+        "ordered": 51,
+        "invoiced": 51
+      },
+      {
+        "id": "forwarded",
+        "original": 101,
+        "discount": 50,
+        "ordered": 51,
+        "invoiced": 101
+      }
+    ],
+    "retry": "INVOICE_AMOUNT_CONFLICT"
+  }
+}

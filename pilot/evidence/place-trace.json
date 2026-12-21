@@ -1,0 +1,176 @@
+{
+  "method": "POST",
+  "path": "/orders",
+  "steps": [
+    {
+      "kind": "route",
+      "label": "POST /orders",
+      "at": "apps/api/src/routes/orders/place.route.ts:43",
+      "parent": null,
+      "registrations": [
+        "apps/api/src/app.ts:45",
+        "apps/api/src/routes.generated.ts:8"
+      ]
+    },
+    {
+      "kind": "port",
+      "label": "Orders.place",
+      "at": "apps/api/src/routes/orders/place.route.ts:44",
+      "contract": "packages/orders/src/contracts/Orders.ts:19",
+      "target": "packages/orders/src/infrastructure/createOrders.ts:25",
+      "parent": 0,
+      "factory": "createOrders",
+      "wiring": "apps/api/src/app.ts:40"
+    },
+    {
+      "kind": "call",
+      "label": "placeOrder",
+      "at": "packages/orders/src/infrastructure/createOrders.ts:25",
+      "target": "packages/orders/src/operations/place/execute.ts:10",
+      "parent": 1
+    },
+    {
+      "kind": "call",
+      "label": "validateOrder",
+      "at": "packages/orders/src/operations/place/execute.ts:15",
+      "target": "packages/orders/src/domain/validateOrder.ts:3",
+      "parent": 2
+    },
+    {
+      "kind": "call",
+      "label": "validatePrice",
+      "at": "packages/orders/src/domain/validateOrder.ts:7",
+      "target": "packages/orders/src/domain/validatePrice.ts:3",
+      "parent": 3
+    },
+    {
+      "kind": "call",
+      "label": "discountedAmount",
+      "at": "packages/orders/src/operations/place/execute.ts:16",
+      "target": "packages/orders/src/domain/discountedAmount.ts:10",
+      "parent": 2
+    },
+    {
+      "kind": "call",
+      "label": "verifyPayable",
+      "at": "packages/orders/src/domain/discountedAmount.ts:13",
+      "target": "packages/orders/src/domain/discountedAmount.ts:4",
+      "parent": 5
+    },
+    {
+      "kind": "callback",
+      "label": "save",
+      "at": "packages/orders/src/operations/place/execute.ts:18",
+      "target": "packages/orders/src/infrastructure/createOrders.ts:20",
+      "parent": 2
+    },
+    {
+      "kind": "call",
+      "label": "saveOrder",
+      "at": "packages/orders/src/infrastructure/createOrders.ts:20",
+      "target": "packages/orders/src/operations/place/postgres.ts:8",
+      "parent": 7
+    },
+    {
+      "kind": "sql",
+      "label": "INSERT orders.orders",
+      "at": "packages/orders/src/operations/place/postgres.ts:13",
+      "parent": 8,
+      "schemaAt": "packages/orders/src/infrastructure/createOrders.ts:19"
+    },
+    {
+      "kind": "sql",
+      "label": "SELECT orders.orders",
+      "at": "packages/orders/src/operations/place/postgres.ts:29",
+      "parent": 8,
+      "schemaAt": "packages/orders/src/infrastructure/createOrders.ts:19"
+    },
+    {
+      "kind": "call",
+      "label": "verifyReplay",
+      "at": "packages/orders/src/operations/place/execute.ts:19",
+      "target": "packages/orders/src/operations/place/decision.ts:14",
+      "parent": 2
+    },
+    {
+      "kind": "callback",
+      "label": "issue",
+      "at": "packages/orders/src/operations/place/execute.ts:21",
+      "target": "packages/orders/src/infrastructure/createOrders.ts:21",
+      "parent": 2
+    },
+    {
+      "kind": "port",
+      "label": "Billing.issue",
+      "at": "packages/orders/src/infrastructure/createOrders.ts:21",
+      "contract": "packages/billing/src/contracts/Billing.ts:7",
+      "target": "packages/billing/src/infrastructure/createBilling.ts:17",
+      "parent": 12,
+      "factory": "createBilling",
+      "wiring": "apps/api/src/app.ts:39"
+    },
+    {
+      "kind": "call",
+      "label": "issueInvoice",
+      "at": "packages/billing/src/infrastructure/createBilling.ts:17",
+      "target": "packages/billing/src/operations/issue/execute.ts:6",
+      "parent": 13
+    },
+    {
+      "kind": "call",
+      "label": "validateInvoice",
+      "at": "packages/billing/src/operations/issue/execute.ts:10",
+      "target": "packages/billing/src/domain/validateInvoice.ts:3",
+      "parent": 14
+    },
+    {
+      "kind": "callback",
+      "label": "record",
+      "at": "packages/billing/src/operations/issue/execute.ts:11",
+      "target": "packages/billing/src/infrastructure/createBilling.ts:14",
+      "parent": 14
+    },
+    {
+      "kind": "call",
+      "label": "recordInvoice",
+      "at": "packages/billing/src/infrastructure/createBilling.ts:14",
+      "target": "packages/billing/src/operations/issue/postgres.ts:8",
+      "parent": 16
+    },
+    {
+      "kind": "sql",
+      "label": "INSERT billing.invoices",
+      "at": "packages/billing/src/operations/issue/postgres.ts:10",
+      "parent": 17,
+      "schemaAt": "packages/billing/src/infrastructure/createBilling.ts:13"
+    },
+    {
+      "kind": "sql",
+      "label": "SELECT billing.invoices",
+      "at": "packages/billing/src/operations/issue/postgres.ts:20",
+      "parent": 17,
+      "schemaAt": "packages/billing/src/infrastructure/createBilling.ts:13"
+    }
+  ],
+  "problems": [],
+  "graph": {
+    "state": "local",
+    "nativeCalls": [
+      "packages/billing/src/infrastructure/createBilling.ts:14",
+      "packages/billing/src/infrastructure/createBilling.ts:17",
+      "packages/billing/src/operations/issue/execute.ts:10",
+      "packages/orders/src/domain/discountedAmount.ts:13",
+      "packages/orders/src/domain/validateOrder.ts:7",
+      "packages/orders/src/infrastructure/createOrders.ts:20",
+      "packages/orders/src/infrastructure/createOrders.ts:25",
+      "packages/orders/src/operations/place/execute.ts:15",
+      "packages/orders/src/operations/place/execute.ts:16",
+      "packages/orders/src/operations/place/execute.ts:19"
+    ],
+    "tests": [
+      "packages/billing/tests/issueInvoice.test.ts",
+      "packages/orders/tests/placeOrder.test.ts",
+      "packages/orders/tests/quote.test.ts"
+    ]
+  }
+}

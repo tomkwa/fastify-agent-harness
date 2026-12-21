@@ -1,0 +1,12 @@
+$ node tools/harness/run.mjs
+PASS pnpm check:skills (74 ms)
+PASS pnpm check:policy (387 ms)
+PASS pnpm check:graph (596 ms)
+PASS pnpm check:types (1368 ms)
+PASS pnpm check:duplicates (149 ms)
+PASS pnpm check:lint (1234 ms)
+PASS pnpm test (1454 ms)
+PASS pnpm check:dead (2659 ms)
+PASS pnpm check:flow (3003 ms)
+PASS pnpm check:cards (3011 ms)
+PASS pnpm check:routes (3901 ms)

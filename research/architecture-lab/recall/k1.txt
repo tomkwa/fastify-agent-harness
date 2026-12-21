@@ -1,0 +1,13 @@
+export function retry(input, order, invoice) {
+  const discountPct = input.discountPct ?? 0;
+  const amountCents = Math.round(input.amountCents * (100 - discountPct) / 100);
+  if (
+    input.amountCents !== order.originalAmountCents ||
+    discountPct !== order.discountPct ||
+    amountCents !== order.amountCents ||
+    (invoice !== null && invoice.amountCents !== amountCents)
+  ) {
+    return { http: 409, createInvoiceCents: null };
+  }
+  return { http: 200, createInvoiceCents: invoice === null ? amountCents : null };
+}

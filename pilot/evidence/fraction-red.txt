@@ -1,0 +1,57 @@
+▶ Fastify POST /orders over TCP and both PostgreSQL logins
+  ✔ rejects malformed or coerced input before either write (425.507826ms)
+  ✔ backfills legacy orders and accepts a replay at zero discount (268.366573ms)
+  ✔ invoices 2 cents at 25% off for 2 (68.484911ms)
+  ✔ invoices 6 cents at 25% off for 5 (31.983237ms)
+  ✔ invoices 101 cents at 50% off for 51 (47.309459ms)
+  ✔ invoices 1 cents at 50% off for 1 (40.293261ms)
+  ✔ invoices 102 cents at 49% off for 52 (37.65897ms)
+  ✔ invoices 2147483647 cents at 50% off for 1073741824 (43.308687ms)
+  ✔ treats omitted and zero discounts as the same request (52.296191ms)
+  ✔ ORD-01 rejects different inputs even when they round to the same total (166.52993ms)
+  ✔ ORD-02 discount retries require the original inputs after a failed invoice (241.412458ms)
+  ✔ inserts the order before its invoice under separate logins (86.845355ms)
+  ℹ POST /orders 200 — [{"login":"orders_app","target":"orders.orders","id":"http-001","amount":12990},{"login":"billing_app","target":"billing.invoices","id":"http-001","amount":12990}]
+  ✔ concurrent submissions and a repeat produce exactly one order and one invoice (91.178874ms)
+  ✔ rejects a changed amount for the same order without overwriting data (106.266341ms)
+  ✔ ORD-03 rejects inconsistent billing data on retry (85.627714ms)
+  ✔ a denied order INSERT prevents both writes (14.781952ms)
+  ✔ a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice (207.068028ms)
+  ✔ QTE-01 previews the same price without writes (83.397461ms)
+  ✔ QTE-02 rounds once and accepts both price limits and optional zero (171.062143ms)
+  ✖ QTE-03 rejects malformed previews and never acquires a connection (69.673147ms)
+  ✔ QTE-04 previews even when neither database is reachable (88.981543ms)
+✖ Fastify POST /orders over TCP and both PostgreSQL logins (4706.697527ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 20
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5495.671231
+
+✖ failing tests:
+
+test at tools/db/http.test.mjs:341:15
+✖ QTE-03 rejects malformed previews and never acquires a connection (69.673147ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  200 !== 400
+  
+      at preview (file://backend/tools/db/http.test.mjs:307:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:353:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async temporaryDatabase.beforeMigration (file://backend/tools/db/http.test.mjs:341:7)
+      at async temporaryDatabase (file://backend/tools/db/cluster.mjs:89:7)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:84:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

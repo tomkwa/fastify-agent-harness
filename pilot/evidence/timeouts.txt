@@ -1,0 +1,31 @@
+prove-busy (concurrent attempts)
+ℹ tests 189
+ℹ pass 99
+ℹ fail 90
+ℹ duration_ms 136247.089138
+✖ .codex/hooks.json injects the route, both ports, both writes and the HTTP test, without the prompt body (12094.837395ms)
+✖ .claude/settings.json injects the route, both ports, both writes and the HTTP test, without the prompt body (12050.814531ms)
+✖ positive control: real workspace API, local imports, graph and lint are clean (2.294824ms)
+AssertionError [ERR_ASSERTION]: ifError got unwanted exception: spawnSync sh ETIMEDOUT
+actual: Error: spawnSync sh ETIMEDOUT
+AssertionError [ERR_ASSERTION]: ifError got unwanted exception: spawnSync node ETIMEDOUT
+actual: Error: spawnSync node ETIMEDOUT
+
+verify-zip (concurrent attempts)
+ℹ tests 189
+ℹ pass 188
+ℹ fail 1
+ℹ duration_ms 308602.446055
+✖ .codex/hooks.json injects the route, both ports, both writes and the HTTP test, without the prompt body (12117.408353ms)
+✖ failing tests:
+✖ .codex/hooks.json injects the route, both ports, both writes and the HTTP test, without the prompt body (12117.408353ms)
+AssertionError [ERR_ASSERTION]: ifError got unwanted exception: spawnSync sh ETIMEDOUT
+actual: Error: spawnSync sh ETIMEDOUT
+
+Standalone default concurrency on same host
+✖ .codex/hooks.json injects the route, both ports, both writes and the HTTP test, without the prompt body (12411.760634ms)
+✖ .claude/settings.json injects the route, both ports, both writes and the HTTP test, without the prompt body (12072.46961ms)
+ℹ tests 189
+ℹ pass 187
+ℹ fail 2
+ℹ duration_ms 261487.974139

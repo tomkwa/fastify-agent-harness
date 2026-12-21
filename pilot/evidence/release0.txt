@@ -1,0 +1,51 @@
+Created a local starter commit on main.
+$ node tools/graph/build.mjs status
+Graphify 0.9.131 | starter | 124 nodes | 242 edges
+$ node tools/routes/generate.mjs --check && tsc -b
+Routes: orders.place, orders.quote
+$ node tools/context/card.mjs POST /orders/quote
+$ node tools/context/card.mjs POST /orders
+$ lefthook install
+› sync hooks: pre-commit · pre-push
+      at spawnSync (node:child_process:996:24)
+      at TestContext.<anonymous> (file://TEMP/fastify-dune/backend/tools/flow/flow.test.mjs:58:19)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Error: spawnSync sh ETIMEDOUT
+        at Object.spawnSync (node:internal/child_process:1191:20)
+        at spawnSync (node:child_process:996:24)
+        at TestContext.<anonymous> (file://TEMP/fastify-dune/backend/tools/flow/flow.test.mjs:58:19)
+        at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+        at Test.run (node:internal/test_runner/test:1432:25)
+        at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+        at Test.postRun (node:internal/test_runner/test:1572:19)
+        at Test.run (node:internal/test_runner/test:1497:12)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7),
+    expected: null,
+    operator: 'ifError',
+    diff: 'simple'
+  }
+[ELIFECYCLE] Command failed with exit code 1.
+Recheck same extracted project, with taskset -c 0-3 pnpm verify
+$ node tools/delivery/cli.mjs new smoke-order high
+{
+  "id": "smoke-order",
+  "base": "6063e292608191e6d97181f1cb37c699bd9a5599",
+  "stage": "idea",
+  "todo": "Write .features/smoke-order/IDEA.md"
+}
+Context captured for specification and subsequent reviews. Inspect before sharing.
+| QTE-01 | Wyślij dwukrotnie równolegle 101 centów z rabatem 50%. Obie odpowiedzi to 200 z samym `{"amountCents":51}`. Żadnego zamówienia ani faktury. Dopiero osobny zakup tworzy po jednym rekordzie na 51. |
+- orders.quote | dostęp operacji według tools/routes/public.json — pure
+- Orders.quote | packages/orders/src/contracts/Orders.ts:18 | createOrders @ apps/api/src/app.ts:40 | schemat orders | dozwolone zależności modułu billing
+- tools/db/http.test.mjs:313 | QTE-01 previews the same price without writes
+Current operations: Orders.quote(this: void, input: QuoteInput): Promise<QuoteResult>; Orders.place(this: void, input: OrderInput): Promise<PlacedOrder>; Orders.close(): Promise<void>;
+## feature/smoke-order
+?? .features/
+verified release

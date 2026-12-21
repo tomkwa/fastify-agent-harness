@@ -1,0 +1,16 @@
+$ node tools/delivery/cli.mjs red price-preview
+{
+  "id": "price-preview",
+  "stage": "cases",
+  "passed": [
+    "idea",
+    "refine",
+    "spec",
+    "plan"
+  ],
+  "tip": "Review the test diff and actual RED. Try one wrong implementation that would satisfy the tests but break the table. Include data after failure or retry. Avoid demands for redundant variants.",
+  "cap": 5,
+  "todo": "review",
+  "round": 1,
+  "pending": []
+}

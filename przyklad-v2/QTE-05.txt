@@ -1,0 +1,7 @@
+await t.test('QTE-05 returns savedCents after rounding without writes', async () => {
+  const before = await state();
+  await preview({ amountCents: 101, discountPct: 50 }, 200, { amountCents: 51, savedCents: 50 });
+  await preview({ amountCents: 100 }, 200, { amountCents: 100, savedCents: 0 });
+  await preview({ amountCents: 1, discountPct: 50 }, 200, { amountCents: 1, savedCents: 0 });
+  assert.deepEqual(await state(), before);
+});

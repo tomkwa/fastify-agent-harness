@@ -1,0 +1,23 @@
+{
+  "parent": "7c8dc5c86e4f215847191111fcacf27126c3d7641dcebdf11a087ba773c3d208",
+  "slices": [
+    {
+      "task": "T1",
+      "tree": "4e6356983cf2435a0616ce3d09ed9a642bf25c7a43790d49d6bab9635fc848af",
+      "previous": "8a4cc726df56cafebf797330af1b1eaf3a710a6acc504094b3e8da6ecf0ba110",
+      "result": {
+        "suite": "http",
+        "pattern": "QTE-01 previews the same price without writes",
+        "command": "node --test --test-name-pattern",
+        "exit": 0,
+        "digest": "b3da179e447505506cfeb18fecbbb830e73d66de098bcfda23585d87fc179e13",
+        "anchors": [
+          "59b8b79476c19921e960d4c67aeeec5f02d8034e2282382e26a4fc1a888c2490"
+        ],
+        "passed": 1,
+        "failed": 0,
+        "excerpt": []
+      }
+    }
+  ]
+}

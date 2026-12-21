@@ -1,0 +1,28 @@
+{
+  "stage": "idea",
+  "header": {
+    "id": "price-preview",
+    "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+    "risk": "high",
+    "stage": "idea",
+    "kind": "review",
+    "role": "reviewer",
+    "parent": "18b8d39027657f0573f95b82c961857f05bd783639b31f29599fbe2d72462816",
+    "link": "18b8d39027657f0573f95b82c961857f05bd783639b31f29599fbe2d72462816",
+    "target": "895d0b3e06640dd420697e8b5ffdc764d4d87c35d1fd48531efc046b5d07738f",
+    "previous": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "round": 1,
+    "pending": []
+  },
+  "previous": null,
+  "payload": {
+    "documents": {
+      "IDEA.md": "# Ile zapłacę po rabacie?\n\nW koszyku systemu sprzedaży klient chce zobaczyć kwotę końcową przed potwierdzeniem zakupu. Dzisiejszy POST /orders w tym celu utworzyłby zamówienie i fakturę. Zaufany klient API ma otrzymać należność identyczną z wynikiem złożenia zamówienia z tą samą ceną i procentem w tej samej wersji reguł. Wielokrotne wyświetlenie podglądu nie może tworzyć, zmieniać ani rezerwować danych, także przy błędnym żądaniu.\n\nPodgląd dotyczy jednej ceny w centach i opcjonalnego procentu. Nie gwarantuje ceny na przyszłość. Poza zakresem są kody kuponów, płatności, wyszukiwanie produktu, koszyk wielopozycyjny i zmiana istniejącego zamówienia.\n\nTo pilotaż w lokalnym repozytorium testowym. Odpowiedzi klienta przy SPEC i PLAN są danymi testowymi, a recenzje są niezależne. Celem jest lokalny PR, bez publikacji.\n"
+    },
+    "brief": "Who needs this? Define an observable outcome and non-goals."
+  },
+  "focus": {
+    "mode": "full",
+    "reason": "First review or missing local comparison. Inspect the complete packet."
+  }
+}

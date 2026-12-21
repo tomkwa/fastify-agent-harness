@@ -1,0 +1,138 @@
+$ tsc -b && node --test tools/db/http.test.mjs tools/db/http-negative.test.mjs tools/db/price-owner.test.mjs
+✔ HTTP audit detects reversed writes despite an invoiced response (1747.297377ms)
+✔ HTTP audit detects a missing invoice despite an invoiced response (1531.73712ms)
+▶ Fastify POST /orders over TCP and both PostgreSQL logins
+  ✔ rejects malformed or coerced input before either write (110.061946ms)
+  ✔ backfills legacy orders and accepts a replay at zero discount (107.146282ms)
+  ✔ invoices 2 cents at 25% off for 2 (19.037773ms)
+  ✔ invoices 6 cents at 25% off for 5 (14.631967ms)
+  ✔ invoices 101 cents at 50% off for 51 (14.354117ms)
+  ✔ invoices 1 cents at 50% off for 1 (15.844066ms)
+  ✔ invoices 102 cents at 49% off for 52 (14.894382ms)
+  ✔ invoices 2147483647 cents at 50% off for 1073741824 (15.589718ms)
+  ✔ treats omitted and zero discounts as the same request (20.051845ms)
+  ✔ ORD-01 rejects different inputs even when they round to the same total (71.184417ms)
+  ✔ ORD-02 discount retries require the original inputs after a failed invoice (68.124811ms)
+  ✔ inserts the order before its invoice under separate logins (16.255805ms)
+  ℹ POST /orders 200 — [{"login":"orders_app","target":"orders.orders","id":"http-001","amount":12990},{"login":"billing_app","target":"billing.invoices","id":"http-001","amount":12990}]
+  ✔ concurrent submissions and a repeat produce exactly one order and one invoice (24.089418ms)
+  ✔ rejects a changed amount for the same order without overwriting data (16.90322ms)
+  ✔ ORD-03 rejects inconsistent billing data on retry (12.263636ms)
+  ✔ a denied order INSERT prevents both writes (7.491632ms)
+  ✔ a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice (32.743916ms)
+  ✖ QTE-01 previews the same price without writes (4.745594ms)
+  ✖ QTE-02 rounds once and accepts both price limits and optional zero (3.43423ms)
+  ✖ QTE-03 rejects malformed previews and never acquires a connection (3.447179ms)
+  ✖ QTE-04 previews even when neither database is reachable (23.475809ms)
+✖ Fastify POST /orders over TCP and both PostgreSQL logins (1386.853831ms)
+✔ the order, invoice and HTTP response use the price returned by Orders domain (1067.203338ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 20
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3364.846528
+
+✖ failing tests:
+
+test at tools/db/http.test.mjs:313:15
+✖ QTE-01 previews the same price without writes (4.745594ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at preview (file://backend/tools/db/http.test.mjs:307:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Promise.all (index 0)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:316:9)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async temporaryDatabase.beforeMigration (file://backend/tools/db/http.test.mjs:313:7)
+      at async temporaryDatabase (file://backend/tools/db/cluster.mjs:89:7)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:84:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:325:15
+✖ QTE-02 rounds once and accepts both price limits and optional zero (3.43423ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at preview (file://backend/tools/db/http.test.mjs:307:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:332:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async temporaryDatabase.beforeMigration (file://backend/tools/db/http.test.mjs:325:7)
+      at async temporaryDatabase (file://backend/tools/db/cluster.mjs:89:7)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:84:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:338:15
+✖ QTE-03 rejects malformed previews and never acquires a connection (3.447179ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   code: 'FST_ERR_CTP_EMPTY_JSON_BODY',
+  +   error: 'Bad Request',
+  +   message: "Body cannot be empty when content-type is set to 'application/json'",
+  +   statusCode: 400
+  -   error: 'INVALID_QUOTE'
+    }
+  
+      at preview (file://backend/tools/db/http.test.mjs:309:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:346:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async temporaryDatabase.beforeMigration (file://backend/tools/db/http.test.mjs:338:7)
+      at async temporaryDatabase (file://backend/tools/db/cluster.mjs:89:7)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:84:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { statusCode: 400, code: 'FST_ERR_CTP_EMPTY_JSON_BODY', error: 'Bad Request', message: "Body cannot be empty when content-type is set to 'application/json'" },
+    expected: { error: 'INVALID_QUOTE' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tools/db/http.test.mjs:355:15
+✖ QTE-04 previews even when neither database is reachable (23.475809ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:363:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async temporaryDatabase.beforeMigration (file://backend/tools/db/http.test.mjs:355:7)
+      at async temporaryDatabase (file://backend/tools/db/cluster.mjs:89:7)
+      at async TestContext.<anonymous> (file://backend/tools/db/http.test.mjs:84:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+[ELIFECYCLE] Command failed with exit code 1.

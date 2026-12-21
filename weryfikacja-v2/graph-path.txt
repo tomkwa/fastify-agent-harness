@@ -1,0 +1,6 @@
+Shortest path (8 hops):
+  POST /orders --flow_step [INFERRED]--> TS Orders.place --flow_step [INFERRED]--> TS placeOrder --flow_step [INFERRED]--> TS issue --flow_step [INFERRED]--> TS Billing.issue --flow_step [INFERRED]--> TS issueInvoice --flow_step [INFERRED]--> TS record --flow_step [INFERRED]--> TS recordInvoice --flow_step [INFERRED]--> INSERT billing.invoices
+Path confidence: INFERRED (weakest hop 1: flow_step)
+Shortest path (5 hops):
+  POST /orders --flow_step [INFERRED]--> TS Orders.place --flow_step [INFERRED]--> TS placeOrder --flow_step [INFERRED]--> TS save --flow_step [INFERRED]--> TS saveOrder --flow_step [INFERRED]--> INSERT orders.orders
+Path confidence: INFERRED (weakest hop 1: flow_step)

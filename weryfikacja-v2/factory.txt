@@ -1,0 +1,51 @@
+$ node --test tools/delivery/*.test.mjs
+✔ CASES accepts only package test files and the HTTP acceptance suite (1.538641ms)
+✔ HTTP proof requires one exact leaf, even when other leaves have similar names (2932.764293ms)
+✔ RED needs a passing control and a real assertion with a successful build (1706.214267ms)
+✔ RED refuses mixed assertion and infrastructure errors, runner chatter and empty suites (1452.30276ms)
+✔ HTTP selects a concrete nested leaf literally despite an unrelated failure (4098.137717ms)
+✔ Vitest measures rendered titles, rejects skipped matches and keeps errors out of evidence (5605.119169ms)
+✔ invalid input cannot initiate a slice (0.210906ms)
+✔ an empty skip or todo reason is never a successful HTTP proof (733.029362ms)
+✔ high risk requires reviewed failing cases and ordered passing slices through CI (13166.272693ms)
+✔ PLAN binds the exact failing HTTP leaf to its own slice and rejects stale or swapped evidence (5408.206545ms)
+✔ native review waits for a response, rejects prose and requires each open ID on re-review (1382.335121ms)
+✔ losing the local comparison restores full review and preserves open blockers (852.458991ms)
+✔ two distinct chat approvals bind the reviewed versions, then build, review and PR run locally (5251.92046ms)
+✔ publish pushes one pinned commit, opens one PR and returns it on retry (570.729185ms)
+✔ publish stops before mutation on invalid input, dirty tree, wrong branch, push URL or base (560.190168ms)
+✔ a fresh ZIP gets one local main commit containing precisely the distribution (252.755823ms)
+✔ unborn main can start without changing existing Git settings (277.97778ms)
+✔ changed content or a changed path list stops before git init (182.26263ms)
+✔ a containing checkout cannot receive a nested repository or commit (139.340068ms)
+✔ unsafe paths and missing files cannot be included in the baseline (337.688518ms)
+✔ do not adopt a different branch, staged files or orphaned history (307.781088ms)
+✔ all seven stages and both product checkpoints verify again after commit (773.60491ms)
+✔ a PR draft cannot skip the idea, and a product decision cannot replace review (148.017139ms)
+✔ a reviewer cannot register the chat decision (162.201552ms)
+✔ an altered verdict or an event for an older revision fails before import (44.300795ms)
+✔ removing a receipt breaks the recorded dependency chain (214.011475ms)
+✔ editing approved SPEC reopens specification and invalidates the plan (199.600379ms)
+✔ a changed plan must be reviewed again even when the code tree is unchanged (628.464474ms)
+✔ changed or untracked implementation files invalidate the reviewed build (648.867855ms)
+✔ a forged state file is outside the permitted feature artifacts (810.183663ms)
+✔ a plan must cover every acceptance criterion before review (106.435486ms)
+✔ an unresolved blocker prevents resubmitting unchanged work or silently dropping the ID (117.396495ms)
+✔ standard review budget stops at 3 and requires a chat restart, not approval (142.519718ms)
+✔ high review budget stops at 5 and requires a chat restart, not approval (190.623453ms)
+✔ feature IDs reject traversal and shell fragments (0.271599ms)
+✔ restarting an exhausted code review after re-verifying build still requires pending IDs (875.241255ms)
+✔ review is portable across user Git diff preferences (1063.796101ms)
+✔ three clients block business writes before plan, permit Markdown, then reopen after edits (1092.242037ms)
+✔ starts in a clean linked checkout at main from t3/start (176.753918ms)
+✔ starts in a clean linked checkout at main from feature/discount-cap (256.553655ms)
+✔ starts in a clean linked checkout at main from detached HEAD (243.732027ms)
+✔ preserves dirty work, existing names and commits outside the main baseline (382.802836ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28895.579816

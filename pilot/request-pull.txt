@@ -1,0 +1,67 @@
+The following changes since commit 3a3ac5e73093410cca333d2c683f0f15db172796:
+
+  Pin clean distribution before price preview (2026-12-20 21:29:04 +0100)
+
+are available in the Git repository at:
+
+  ../pilot/price-preview.bundle feature/price-preview
+
+for you to fetch changes up to 310f9f92e8e357de836bbfde751b08f8e4b13584:
+
+  Add informational price preview through Orders.quote (2026-12-20 22:03:29 +0100)
+
+----------------------------------------------------------------
+Dune integration fixture (1):
+      Add informational price preview through Orders.quote
+
+ .features/price-preview/BUILD.md                   |  26 ++
+ .features/price-preview/CASES.md                   |  16 +
+ .features/price-preview/CONTEXT.md                 |  78 ++++
+ .features/price-preview/IDEA.md                    |   7 +
+ .features/price-preview/PLAN.md                    |  24 ++
+ .features/price-preview/PR.md                      |  25 ++
+ .features/price-preview/REFINE.md                  |  13 +
+ .features/price-preview/REVIEW.md                  |   9 +
+ .features/price-preview/REVIEW.reply.md            |   5 +
+ .features/price-preview/SPEC.md                    |  10 +
+ .features/price-preview/config.json                |   5 +
+ .features/price-preview/ledger.json                | 461 +++++++++++++++++++++
+ .features/price-preview/proof.json                 |   6 +
+ .features/price-preview/red.json                   |  33 ++
+ .features/price-preview/slices.json                |  23 +
+ ARCHITECTURE.md                                    |   1 +
+ README.md                                          |  12 +-
+ apps/api/src/app.ts                                |  20 +-
+ apps/api/src/integer-json.ts                       |  22 +
+ apps/api/src/routes.generated.ts                   |   2 +
+ apps/api/src/routes/orders/quote.route.ts          |  32 ++
+ docs/features/orders.quote.md                      |  12 +
+ packages/orders/src/contracts/Orders.ts            |   4 +
+ packages/orders/src/infrastructure/createOrders.ts |   2 +
+ packages/orders/src/operations/quote/execute.ts    |   8 +
+ packages/orders/tests/quote.test.ts                |  53 +++
+ tools/db/http.test.mjs                             |  87 +++-
+ tools/db/price-owner.test.mjs                      |  10 +
+ tools/graph/starter/graph.json                     |   2 +-
+ tools/routes/public.json                           |   7 +
+ 30 files changed, 1011 insertions(+), 4 deletions(-)
+ create mode 100644 .features/price-preview/BUILD.md
+ create mode 100644 .features/price-preview/CASES.md
+ create mode 100644 .features/price-preview/CONTEXT.md
+ create mode 100644 .features/price-preview/IDEA.md
+ create mode 100644 .features/price-preview/PLAN.md
+ create mode 100644 .features/price-preview/PR.md
+ create mode 100644 .features/price-preview/REFINE.md
+ create mode 100644 .features/price-preview/REVIEW.md
+ create mode 100644 .features/price-preview/REVIEW.reply.md
+ create mode 100644 .features/price-preview/SPEC.md
+ create mode 100644 .features/price-preview/config.json
+ create mode 100644 .features/price-preview/ledger.json
+ create mode 100644 .features/price-preview/proof.json
+ create mode 100644 .features/price-preview/red.json
+ create mode 100644 .features/price-preview/slices.json
+ create mode 100644 apps/api/src/integer-json.ts
+ create mode 100644 apps/api/src/routes/orders/quote.route.ts
+ create mode 100644 docs/features/orders.quote.md
+ create mode 100644 packages/orders/src/operations/quote/execute.ts
+ create mode 100644 packages/orders/tests/quote.test.ts

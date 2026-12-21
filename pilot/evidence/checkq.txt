@@ -1,0 +1,12 @@
+$ node --run check
+PASS pnpm check:skills (249 ms)
+PASS pnpm check:policy (1733 ms)
+PASS pnpm check:graph (3763 ms)
+PASS pnpm check:types (5621 ms)
+PASS pnpm check:duplicates (477 ms)
+PASS pnpm check:lint (2591 ms)
+PASS pnpm test (3693 ms)
+PASS pnpm check:cards (6540 ms)
+PASS pnpm check:flow (6695 ms)
+PASS pnpm check:dead (6924 ms)
+PASS pnpm check:routes (8885 ms)

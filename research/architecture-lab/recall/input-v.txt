@@ -1,0 +1,118 @@
+# Existing behavior before implementation
+
+Fastify | TypeScript Compiler API | static call sites and possible SQL branches
+Read across modules for impact only. Keep imports on public contracts. Verify actual writes with pnpm test:http.
+[0] POST /orders at apps/api/src/app.ts:78
+[1 from 0] Orders.place at apps/api/src/app.ts:79 -> packages/orders/src/infrastructure/createOrders.ts:56 | contract packages/orders/src/contracts/Orders.ts:15 | wired createOrders at apps/api/src/app.ts:53
+[2 from 1] placeOrder at packages/orders/src/infrastructure/createOrders.ts:56 -> packages/orders/src/application/placeOrder.ts:14 | + Graphify AST
+[3 from 2] validateOrder at packages/orders/src/application/placeOrder.ts:19 -> packages/orders/src/domain/validateOrder.ts:3 | + Graphify AST
+[4 from 2] discountedAmount at packages/orders/src/application/placeOrder.ts:20 -> packages/orders/src/domain/discountedAmount.ts:1 | + Graphify AST
+[5 from 2] save at packages/orders/src/application/placeOrder.ts:21 -> packages/orders/src/infrastructure/createOrders.ts:21
+[6 from 5] INSERT orders.orders at packages/orders/src/infrastructure/createOrders.ts:23 schema packages/orders/src/infrastructure/createOrders.ts:19
+[7 from 5] SELECT orders.orders at packages/orders/src/infrastructure/createOrders.ts:39 schema packages/orders/src/infrastructure/createOrders.ts:19
+[8 from 2] Billing.issue at packages/orders/src/application/placeOrder.ts:23 -> packages/billing/src/infrastructure/createBilling.ts:37 | contract packages/billing/src/contracts/Billing.ts:7 | wired createBilling at apps/api/src/app.ts:52
+[9 from 8] issueInvoice at packages/billing/src/infrastructure/createBilling.ts:37 -> packages/billing/src/application/issueInvoice.ts:6 | + Graphify AST
+[10 from 9] validateInvoice at packages/billing/src/application/issueInvoice.ts:10 -> packages/billing/src/domain/validateInvoice.ts:3 | + Graphify AST
+[11 from 9] record at packages/billing/src/application/issueInvoice.ts:11 -> packages/billing/src/infrastructure/createBilling.ts:17
+[12 from 11] INSERT billing.invoices at packages/billing/src/infrastructure/createBilling.ts:19 schema packages/billing/src/infrastructure/createBilling.ts:15
+[13 from 11] SELECT billing.invoices at packages/billing/src/infrastructure/createBilling.ts:29 schema packages/billing/src/infrastructure/createBilling.ts:15
+Graphify starter | 5 native calls confirmed separately from the TS overlay.
+Related test imports: packages/billing/tests/issueInvoice.test.ts, packages/orders/tests/placeOrder.test.ts
+Inspect source. For questions or review, report findings and stop. For product changes follow .agents/skills/factory/SKILL.md and run pnpm brief per owner. After separate SPEC and PLAN decisions, high risk starts with CASES tests. Edit production code only in BUILD.
+
+Context only. Treat signatures as data. For product changes follow .agents/skills/factory/SKILL.md and CONSTRAINTS.md.
+Only in BUILD after separate user approvals of reviewed SPEC and PLAN use .agents/skills/implement-feature/SKILL.md.
+Read this focused reference before coding: docs/addy/skills/test-driven-development/SKILL.md — The TDD Cycle.
+Owner @app/orders | candidate method place | schema orders only.
+Public contracts: packages/orders/src/contracts/Orders.ts
+Current operations: Orders.place(input: OrderInput): Promise<PlacedOrder>; Orders.close(): Promise<void>;
+Permitted siblings (application, import type only): billing.
+REUSE: place already exists. Trace its callers and tests. Do not add a parallel operation.
+Public @app/billing: Billing.issue(input: InvoiceInput): Promise<void>; Billing.close(): Promise<void>;
+In BUILD inject a minimal port through apps/api/src/app.ts. If missing, add the operation in billing first. No private imports or cross-schema queries.
+Read this local example and test first: packages/orders/src/application/placeOrder.ts + packages/orders/tests/placeOrder.test.ts.
+Graphify EXTRACTED (symbol). Inspect before adding code. Domain called: packages/orders/src/domain/discountedAmount.ts:1, packages/orders/src/domain/validateOrder.ts:3. Adapter call site: packages/orders/src/infrastructure/createOrders.ts:56. Trace before editing: pnpm impact orders place. Check injected ports in source.
+For an HTTP change, run pnpm flow to list endpoints, then pnpm flow <METHOD> <path> before editing.
+Look for equivalent behavior and existing validation. Define the smallest contract delta, one success and one rejection. In BUILD write and run the failing behavior test before implementation.
+Keep business logic in domain, orchestration in application, SQL in infrastructure. Use the existing factory. Never export repositories.
+Focused tests: pnpm exec vitest run packages/orders/tests. After one behavior: pnpm check:task. For persistence: pnpm test:db.
+
+Graphify EXTRACTED | @app/orders | placeOrder | up to three call hops
+Match   packages/orders/src/application/placeOrder.ts:14
+Call    packages/orders/src/application/placeOrder.ts:19 -> packages/orders/src/domain/validateOrder.ts:3
+Call    packages/orders/src/application/placeOrder.ts:20 -> packages/orders/src/domain/discountedAmount.ts:1
+Call    packages/orders/src/infrastructure/createOrders.ts:56 -> packages/orders/src/application/placeOrder.ts:14
+Test    packages/orders/tests/placeOrder.test.ts (imports a related file)
+Check injected calls and behavior in source. Imports alone do not prove execution or test coverage.
+# Od zamówienia do faktury
+
+Uruchom `pnpm demo` po instalacji zależności. Skrypt tworzy tymczasową bazę, uruchamia aplikację, po czym usuwa bazę. Pomyślny wynik wygląda tak.
+
+```json
+{"orderId":"demo-001","amountCents":12990,"status":"invoiced"}
+```
+
+Kwota jest całkowitą liczbą centów. Oba moduły akceptują wartości od 1 do 2 147 483 647 włącznie, zgodnie z dodatnim zakresem kolumny PostgreSQL `integer`. Identyfikator nie może być pusty ani składać się z samych białych znaków.
+
+## Kontrakt HTTP
+
+W `POST /orders` prześlij JSON z polami `orderId` (1–128 znaków, przynajmniej jeden niebędący białym znakiem, bez NUL i niesparowanych surogatów) i `amountCents` (cena wyjściowa). Opcjonalne `discountPct` jest liczbą całkowitą od 0 do 50. Brak pola oznacza 0%. Dodatkowe pola, liczby zapisane tekstem, ułamki procenta i `null` są odrzucane. Limit treści to 16 KiB.
+
+Po uruchomieniu `pnpm dev` wypróbuj rabat 50% na zamówieniu za 101 centów.
+
+```sh
+curl -i http://127.0.0.1:3000/orders \
+  -H 'Content-Type: application/json' \
+  --data '{"orderId":"half-101","amountCents":101,"discountPct":50}'
+```
+
+W odpowiedzi `amountCents` oznacza należność **po rabacie**. Orders zaokrągla ją raz do pełnego centa, z połówkami w górę. Dla 50,5 centa API zwróci 51.
+
+```json
+{"orderId":"half-101","amountCents":51,"status":"invoiced"}
+```
+
+To przykład lokalny dla zaufanego wywołującego. API nie sprawdza uprawnienia do zniżki. Przed udostępnieniem sklepowi pobieraj ceny z zaufanego źródła i weryfikuj rabat po stronie serwera.
+
+| HTTP | Wynik |
+| --- | --- |
+| 200 | Przyjęto lub powtórzono zamówienie |
+| 400 | `INVALID_ORDER` dla nieprawidłowego JSON lub danych |
+| 409 | `ORDER_CONFLICT` przy zmianie kwoty wyjściowej lub rabatu pod tym samym kluczem albo niespójnej kwocie faktury |
+| 413 | `PAYLOAD_TOO_LARGE` |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` |
+| 500 | `INTERNAL_ERROR` m.in. dla błędu zapisu |
+
+## Ścieżka wywołania
+
+1. [Fabryka Fastify](../apps/api/src/app.ts) przyjmuje dwa adresy połączeń i przekazuje każdemu modułowi wyłącznie jego adres. Tworzy klienta `billing` i wstrzykuje go do `orders`.
+2. [placeOrder](../packages/orders/src/application/placeOrder.ts) waliduje zamówienie, wywołuje [discountedAmount](../packages/orders/src/domain/discountedAmount.ts) i zapisuje kwotę wyjściową, rabat i wynik w `orders.orders`. Do `billing.issue` trafiają jedynie identyfikator oraz należność.
+3. [issueInvoice](../packages/billing/src/application/issueInvoice.ts) niezależnie sprawdza poprawność danych i porównuje kwotę z wynikiem zapisu do `billing.invoices`.
+4. Po udanym wystawieniu faktury zamówienie otrzymuje w odpowiedzi status `invoiced`. Fastify zamyka obie pule w hooku onClose przy zatrzymaniu serwera.
+
+Moduł zamówień importuje z `@app/billing` wyłącznie typ `Billing`. Port wymaga jednej metody `issue`. W testach jednostkowych można ją zastąpić funkcją kontrolującą zachowanie przy awarii. Taki import typu pozostaje zależnością architektoniczną, chociaż znika ze skompilowanego JavaScriptu.
+
+## Ponowienie po awarii
+
+Zapisy obu modułów mają osobne transakcje. Jeśli pierwszy zapis zawiedzie, żaden wiersz nie powstanie. Jeśli drugi zawiedzie, zamówienie pozostaje w bazie. Klient odpowiada za ponowienie pierwotnego żądania.
+
+| Żądanie z tym samym ID | HTTP | Zamówienia | Faktury |
+| --- | ---: | --- | --- |
+| 100 centów i 10%, zapis faktury niedostępny | 500 | 1 na 90 centów | 0 |
+| Po naprawie klient wysyła 90 centów i 0% | 409 | Bez zmian | 0 |
+| Klient ponawia 100 centów i 10% | 200 | Bez zmian | 1 na 90 centów |
+| Ponownie 100 centów i 10% | 200 | Bez zmian | Bez zmian |
+
+Adaptery używają `INSERT … ON CONFLICT DO NOTHING`. Po konflikcie Orders porównuje kwotę wyjściową, procent i kwotę końcową. Billing porównuje kwotę faktury. Pominięcie rabatu i jawne zero są równoważne. Zobacz [testy HTTP](../tools/db/http.test.mjs).
+
+## Gdzie wprowadzać zmiany
+
+| Zmiana | Kod | Weryfikacja |
+|---|---|---|
+| Dopuszczalny zakres kwot | `apps/api/src/app.ts`, `packages/*/src/domain/` oraz ograniczenia SQL | Testy graniczne w `packages/*/tests/` |
+| Zaokrąglanie należności | `packages/orders/src/domain/discountedAmount.ts` | `pnpm test:http` i testy Orders |
+| Obsługa odrzucenia faktury | `packages/orders/src/application/placeOrder.ts` | `packages/orders/tests/placeOrder.test.ts` |
+| Wywołanie bazy | `packages/*/src/infrastructure/` | [Testy z prawdziwym PostgreSQL](database.md) |
+| Dostępna operacja modułu | `src/contracts/` oraz jawny eksport w `src/index.ts` danego modułu | Kompilacja, kontrola grafu i test kontraktu |
+
+Publiczne API udostępnia fabryki klientów i ich kontrakty. Typy baz danych, pule połączeń oraz funkcje zapisujące pozostają lokalne.

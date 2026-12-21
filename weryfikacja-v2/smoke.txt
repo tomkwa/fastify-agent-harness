@@ -1,0 +1,9 @@
+PASS /orders/quote {"amountCents":45,"discountPct":30} 200 {"amountCents":32}
+PASS /orders/quote {"amountCents":101,"discountPct":50.000000000000001} 400 {"error":"INVALID_QUOTE"}
+PASS /orders {"orderId":"try1","amountCents":101,"discountPct":50.000000000000001} 400 {"error":"INVALID_ORDER"}
+PASS /orders/quote {"amountCents":101,"discountPct":1E-500} 400 {"error":"INVALID_QUOTE"}
+PASS /orders {"orderId":"try1","amountCents":101,"discountPct":1E-500} 400 {"error":"INVALID_ORDER"}
+PASS /orders/quote ﻿{"amountCents":101,"discountPct":50} 200 {"amountCents":51}
+PASS /orders ﻿{"orderId":"try1","amountCents":101,"discountPct":50} 200 {"orderId":"try1","amountCents":51,"status":"invoiced"}
+PASS /orders {"orderId":"try1","amountCents":101,"discountPct":50} 200 {"orderId":"try1","amountCents":51,"status":"invoiced"}
+PASS /orders {"orderId":"try1","amountCents":102,"discountPct":50} 409 {"error":"ORDER_CONFLICT"}

@@ -1,0 +1,6 @@
+› lefthook v2.3.3 · pre-commit
+
+│ lint-staged
+────────────────────────────────────
+✓ 1 passed · 2.56s
+  ✓ lint-staged  · 2.56s

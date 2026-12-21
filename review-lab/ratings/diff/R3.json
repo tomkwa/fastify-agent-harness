@@ -1,5 +1,0 @@
-{
-  "verdict": "APPROVE",
-  "findings": [],
-  "summary": "Fastify zwraca 400, a Orders.place przez validateOrder odrzuca rabat powyżej 40% przed zapisem i fakturowaniem, także przy ponowieniu. Dane historyczne pozostają bez zmian. Nowe testy nadal wykrywają obcinanie połówek centa (2 i 6 przy 25%), zaokrąglanie zawsze w górę (102 przy 39%), przepełnienie int4 przy mnożeniu oraz pomijanie pierwotnej kwoty lub rabatu przy porównywaniu zamówień o tej samej należności."
-}

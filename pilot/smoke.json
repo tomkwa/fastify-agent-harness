@@ -1,0 +1,46 @@
+[
+  {
+    "path": "/orders/quote",
+    "raw": "{\"amountCents\":45,\"discountPct\":30}",
+    "status": 200,
+    "body": {
+      "amountCents": 32
+    }
+  },
+  {
+    "path": "/orders/quote",
+    "raw": "{\"amountCents\":2147483647.0000001}",
+    "status": 400,
+    "body": {
+      "error": "INVALID_QUOTE"
+    }
+  },
+  {
+    "path": "/orders",
+    "raw": "{\"orderId\":\"dune-smoke\",\"amountCents\":45,\"discountPct\":30}",
+    "status": 200,
+    "body": {
+      "orderId": "dune-smoke",
+      "amountCents": 32,
+      "status": "invoiced"
+    }
+  },
+  {
+    "path": "/orders",
+    "raw": "{\"orderId\":\"dune-smoke\",\"amountCents\":45,\"discountPct\":30}",
+    "status": 200,
+    "body": {
+      "orderId": "dune-smoke",
+      "amountCents": 32,
+      "status": "invoiced"
+    }
+  },
+  {
+    "path": "/orders",
+    "raw": "{\"orderId\":\"dune-smoke\",\"amountCents\":32,\"discountPct\":0}",
+    "status": 409,
+    "body": {
+      "error": "ORDER_CONFLICT"
+    }
+  }
+]

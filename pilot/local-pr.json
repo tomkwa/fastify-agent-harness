@@ -1,0 +1,9 @@
+{
+  "provider": "local Git + simulated GitHub API",
+  "base": "3a3ac5e73093410cca333d2c683f0f15db172796",
+  "head": "310f9f92e8e357de836bbfde751b08f8e4b13584",
+  "firstCreated": true,
+  "retryCreated": false,
+  "sameBody": true,
+  "merged": false
+}
