@@ -1,6 +1,6 @@
 # Podgląd ceny po rabacie bez utworzenia zamówienia
 
-> Archiwum pilotażu wyceny. [Aktualny starter](../START.md).
+> Archiwum pilotażu wyceny. [Aktualny starter](../README.md).
 
 ## Problem i zmiana dla klienta
 

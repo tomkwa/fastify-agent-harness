@@ -1,6 +1,6 @@
 # Czy nowy agent odnajduje oba przepływy?
 
-> Archiwum pilotażu wyceny. [Aktualny starter](../START.md).
+> Archiwum pilotażu wyceny. [Aktualny starter](../README.md).
 
 Zadanie otrzymała jedna świeża sesja bez historii projektu i bez dostępu do wyników poprzednich recenzji. Miała wyjaśnić zmianę zaokrąglania, ścieżkę podglądu i zakupu, gwarancję ceny oraz odzyskiwanie po błędzie faktury. Dostała dwie pary kwoty i procentu. Pracowała bez edycji i bez zaglądania do historii pilota.
 

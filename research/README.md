@@ -6,4 +6,4 @@ To archiwum. [Obecna mapa systemu](../backend/ARCHITECTURE.md) opisuje starter p
 
 Aby odtworzyć eksperymenty, rozpakuj [wcześniejszy ZIP](fastify-factory-dune.zip) poza repozytorium Git, otwórz `fastify-factory/modular-harness`, uruchom `node tools/delivery/setup.mjs` i `pnpm install --frozen-lockfile`. Użyj znajdującego się tam katalogu `docs/architecture-lab/`. Ścieżki z tego raportu odnoszą się do tamtego startera. Próba tras odrzuci zmianę wersji bazowej.
 
-W [przygotowanym projekcie](../START.md) po instalacji zależności użyj `pnpm card POST /orders`. Nie kopiuj skryptów historycznych do nowego repozytorium.
+W [przygotowanym projekcie](../README.md) po instalacji zależności użyj `pnpm card POST /orders`. Nie kopiuj skryptów historycznych do nowego repozytorium.

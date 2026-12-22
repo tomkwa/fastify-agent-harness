@@ -94,7 +94,7 @@ for (const [name, spec] of Object.entries(modules)) {
     spec.dependsOn.some((dep) => !allowed.has(dep)) ||
     !spec.exports.length
   ) {
-    fail('ARCH-008', manifest, 'Use valid module names, matching schemas and registered dependencies.');
+    fail('ARCH-008', manifest, 'Use valid module names of at most 57 characters, matching schemas and registered dependencies.');
   }
 }
 checkDAG(new Map(names.map((n) => [n, new Set(getPolicy(n).dependsOn)])), manifest);

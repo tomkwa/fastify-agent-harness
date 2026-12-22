@@ -1,6 +1,6 @@
 # Fastify Dune v2
 
-Zacznij od [START.md](START.md). Znajdziesz tam instrukcję dla klonu Git i ZIP-a oraz przykładową wiadomość do agenta.
+Zacznij od [README.md](README.md). Znajdziesz tam instrukcję dla klonu Git i ZIP-a oraz przykładową wiadomość do agenta.
 
 ## Po wydaniu v2
 

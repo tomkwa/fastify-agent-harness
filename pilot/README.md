@@ -1,6 +1,6 @@
 # Od pytania w koszyku do lokalnego PR
 
-> Archiwum pilotażu wyceny sprzed v2. Liczby i ścieżki dotyczą wersji z [pakietu Git](price-preview.bundle). Zobacz [aktualny starter](../START.md) i [bieżące wyniki](../WYDANIE-V2.md).
+> Archiwum pilotażu wyceny sprzed v2. Liczby i ścieżki dotyczą wersji z [pakietu Git](price-preview.bundle). Zobacz [aktualny starter](../README.md) i [bieżące wyniki](../WYDANIE-V2.md).
 
 **Czy da się pokazać cenę po rabacie bez utworzenia zamówienia?** Dla 45 centów przy 30% należność wynosi 32 centy. Kupując, klient ponownie wysyła 45 i 30% oraz nowe ID. Wycena nie rezerwuje kwoty ani uprawnień.
 
@@ -72,7 +72,7 @@ node ../pilot/raw-numbers.mjs
 node ../pilot/probes.mjs
 ```
 
-[price-preview.bundle](price-preview.bundle) zawiera gałąź main z architekturą przed wyceną i feature/price-preview po wdrożeniu. [price-preview.patch](price-preview.patch) przedstawia zmianę produktu, jego testów i map poza katalogiem .features. Nie stosuj łatki w dołączonym backendzie, bo zawiera już te zmiany. Do rozpoczęcia nowej pracy służy [START.md](../START.md).
+[price-preview.bundle](price-preview.bundle) zawiera gałąź main z architekturą przed wyceną i feature/price-preview po wdrożeniu. [price-preview.patch](price-preview.patch) przedstawia zmianę produktu, jego testów i map poza katalogiem .features. Nie stosuj łatki w dołączonym backendzie, bo zawiera już te zmiany. Do rozpoczęcia nowej pracy służy [README.md](../README.md).
 
 ## Kontrola wersji i zasobów
 

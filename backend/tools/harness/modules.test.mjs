@@ -261,6 +261,13 @@ broken('no database URL for the server', without('apps/api/src/server.ts', (s) =
 broken('no tests', moved('packages/notes/tests'),
   /\[ARCH-014\] packages\/notes — Module notes is not fully connected: no tests\./);
 
+void test('the longest module name keeps both database roles within the 63 bytes PostgreSQL stores', async () => {
+  const { modulePaths, validName } = await load('tools/architecture/modules.ts');
+  assert.ok(validName('m'.repeat(57)));
+  assert.equal(validName('m'.repeat(58)), false);
+  assert.equal(modulePaths('m'.repeat(57)).owner.length, 63);
+});
+
 void test('a module without unit tests still gets a brief and a graph inventory', async () => {
   const restore = moved('packages/notes/tests')();
   try {

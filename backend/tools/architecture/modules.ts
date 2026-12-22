@@ -11,7 +11,8 @@ const policy = z.strictObject({
   exports: z.array(z.string()),
 });
 export const registrySchema = z.strictObject({ modules: z.record(z.string(), policy) });
-export const validName = (name: string) => /^[a-z][a-z0-9_]{0,62}$/.test(name);
+// At most 57 characters: PostgreSQL cuts identifiers at 63 bytes, so longer <name>_owner and <name>_app could collide.
+export const validName = (name: string) => /^[a-z][a-z0-9_]{0,56}$/.test(name);
 
 // Names are validated before use, so they are safe as SQL identifiers and path segments.
 export function modulePaths(name: string) {
