@@ -1,10 +1,10 @@
 // JSON.parse rounds to a Number. Its Node 24 reviver also receives the original
 // token, so 1e-500 stays distinguishable from zero and 100e-2 still means one.
 function isWhole(token: string): boolean {
-  const [mantissa = '', exponent = '0'] = token.split(/[eE]/);
-  const [units = '', decimals = ''] = mantissa.split('.');
-  const scale = decimals.length - Number(exponent);
-  return scale <= 0 || !/[1-9]/.test((units + decimals).slice(-scale));
+  const digits = token.replace(/e.*/i, '');
+  const decimals = digits.includes('.') ? digits.length - digits.indexOf('.') - 1 : 0;
+  const scale = decimals - Number(token.slice(digits.length + 1));
+  return scale <= 0 || !/[1-9]/.test(digits.replace('.', '').slice(-scale));
 }
 
 export function assertIntegerTokens(raw: string): void {

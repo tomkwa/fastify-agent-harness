@@ -16,7 +16,7 @@ Jeżeli klient nie pokazuje menu, wskaż mu bezpośrednio `.agents/skills/module
 
 ## Wybór procedury
 
-W [trybie high](high-risk.md) `factory` automatycznie włącza etap `cases` po zaakceptowaniu planu. Agent korzysta wtedy z `write-tests` i zleca recenzję. Etap nie ma osobnego skrótu. Polecenie `build` wymaga ukończonej recenzji przypadków w tym trybie.
+W [trybie high](high-risk.md) `factory` automatycznie włącza etap `cases` po zaakceptowaniu planu. Agent korzysta wtedy z `write-tests` i zleca recenzję. W trybie standardowym robi to `implement-feature` przed wdrożeniem. Etap nie ma osobnego skrótu. Polecenie `build` wymaga ukończonej recenzji przypadków w tym trybie.
 
 | Procedura | Kiedy ją uruchomić |
 | --- | --- |

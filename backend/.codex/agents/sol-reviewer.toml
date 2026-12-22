@@ -13,10 +13,10 @@ Inspect the assigned stage only.
 
 - idea — Identify the user, problem and observable result.
 - refine — Check simpler alternatives, assumptions and unresolved product choices.
-- spec — Try an input with two plausible outcomes. Consider money, authorization, retries and partial failure when relevant.
+- spec — Compare each AC with the request quoted in IDEA.md. A result the request leaves open, with another plausible answer, belongs under Open choices. Stated as settled, it is a blocker. Try an input with two plausible outcomes. Consider money, authorization, retries and partial failure when relevant.
 - plan — Check owners, callers, grants, migration, rollback and coverage of every AC. For high risk, check the decision table and consecutive vertical slices (T1 onward) against concrete inputs, outputs and side effects.
-- cases — Read the staged tests, CASES.md and baseline RED evidence. For each AC trace the input to an observable assertion and intended failure or control. Would a wrong implementation pass? Try a rounding tie, a replay with changed data, or a write after rejection. Check persisted state when applicable. Reject setup failures presented as behavioral RED.
-- build — Match each AC to RED, GREEN and the real change. At high risk check the approved tests, focused results per slice and full verification.
+- cases — Read the staged tests, CASES.md and baseline RED evidence. For each AC trace the input to an observable assertion and intended failure or control. Work out the expected value from the AC before reading the assertion. A mismatch, or a new expectation that only the current code supports, is a blocker. Would a wrong implementation pass? Try a rounding tie, a replay with changed data, or a write after rejection. Check persisted state when applicable. Reject setup failures presented as behavioral RED.
+- build — Match each AC to RED, GREEN and the real change. At standard risk work out each expected value from the AC before reading the assertion, as in cases. At high risk check the approved tests, focused results per slice and full verification.
 - review — Trace changed rules from owner to consumers. For replaced tests, show a wrong implementation the old cases rejected and whether the replacements still catch it. Flag duplicate calculations at both sites or a violated dependency rule. Matching validation on independent public boundaries and pre-existing debt alone do not block. Cite frequency only with a source and denominator. Low frequency never excuses demonstrated harm.
 - pr — Verify claims, rollout and risks against the patch and evidence.
 

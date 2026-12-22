@@ -36,7 +36,7 @@ For example, the invoice amount belongs to billing. A request to expose it throu
 
 ## 3. Prove one path at a time
 
-1. **Red.** For standard risk write one acceptance test in the owning module and run `pnpm exec vitest run <test-file>`. At high risk use the approved CASES examples and their recorded RED unchanged. Verify the failure concerns the requested behavior. Resolve unrelated setup, import or configuration errors first.
+1. **Red.** Follow `write-tests`. For standard risk write one acceptance test in the owning module and run `pnpm exec vitest run <test-file>`. At high risk use the approved CASES examples and their recorded RED unchanged. Verify the failure concerns the requested behavior. Resolve unrelated setup, import or configuration errors first.
 2. **Green.** Implement the smallest change that satisfies the test. Keep new methods on the existing public contract and factory. Keep storage private. Rerun the same test.
 3. **Refactor.** Check for redundant helpers and duplicated business decisions. Run `pnpm check:fast` and the focused test. Cover an edge case or a rejected input. Use `pnpm check:architecture` when dependencies change.
 4. **High risk only.** Stage the complete intended change so far by explicit path. For default high risk, run `pnpm factory slice <id> T1 http 'exact title from Proof T1'`. Use unit slices only for legacy plans without Proof rows. Follow PLAN from T1 through Tn. Check the named case actually ran and passed before advancing. After final corrections repeat the last slice. A change to a reviewed test requires a return to CASES, baseline RED, independent approval and all slices again.

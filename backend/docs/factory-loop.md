@@ -37,7 +37,7 @@ Przy dodawaniu [operacji HTTP](operations.md) agent wybiera w planie [dowód dla
 
 ### Pierwsza decyzja dotyczy specyfikacji
 
-Po pozytywnej recenzji agent pokazuje dokument, kryteria akceptacji, ryzyka i wyłączenia. Możesz odpowiedzieć **Akceptuję specyfikację** albo poprosić o zmianę. Gdy zapytasz „Co z ponowieniem zamówienia z rabatem 50%?”, agent odpowie i nadal będzie czekał na zgodę.
+Po pozytywnej recenzji agent pokazuje najpierw sprawy, których Twoje zlecenie nie rozstrzyga. Każda ma przykład, możliwe wyniki i propozycję agenta. Akceptacja wersji oznacza zgodę na te propozycje. Potem pokazuje dokument, kryteria akceptacji, ryzyka i wyłączenia. Możesz odpowiedzieć **Akceptuję specyfikację** albo poprosić o zmianę. Gdy zapytasz „Co z ponowieniem zamówienia z rabatem 50%?”, agent odpowie i nadal będzie czekał na zgodę.
 
 W tym zadaniu limit 40% dotyczy **nowych zamówień**. Dla nowego ID rabat 41–50% oznacza HTTP 400 bez zapisu. Dla istniejącego ID liczą się zapisana cena wyjściowa, rabat i należność. Jeśli zgadzają się z ponowieniem, odpowiedź to 200. Przykładowo po usunięciu awarii Billing ponowienie 101 centów z rabatem 50% uzupełni brakującą fakturę na 51 centów. Zmiana rabatu na 40% pod tym samym ID oznacza konflikt 409. Nowe zamówienie na 101 centów z rabatem 40% daje należność 61 centów.
 

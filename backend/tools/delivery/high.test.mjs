@@ -137,7 +137,7 @@ void test('high risk requires reviewed failing cases and ordered passing slices 
   assert.equal(patch(http, source), 'deny');
   const waiting = /^\[FACTORY\] High risk: product code waits for an independent CASES APPROVE\. SPEC and PLAN are already approved\. /;
   assert.match(why(source), waiting);
-  assert.match(why(source), /Next factory step: Write \.features\/member-prices\/CASES\.md\./);
+  assert.match(why(source), /Next factory step: Before the first test read \.agents\/skills\/write-tests\/SKILL\.md\. Write \.features\/member-prices\/CASES\.md\./);
   assert.doesNotMatch(why(source), /require separate reviews/);
 
   const config = read(folder + 'config.json');

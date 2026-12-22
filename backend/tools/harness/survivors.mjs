@@ -1,10 +1,15 @@
 // The global mutation score hides a single untested branch, so no logic mutant may survive at all.
-// Message wording is not logic. NoCoverage is only reported: HTTP tests are invisible to Stryker.
+// The wording of an Error message is not logic, any other text is. NoCoverage is only reported: HTTP tests are invisible to Stryker.
 import { readFileSync } from 'node:fs';
 
 const { files } = JSON.parse(readFileSync('reports/mutation/mutation.json', 'utf8'));
-const list = (status) => Object.entries(files).flatMap(([file, { mutants }]) => mutants
-  .filter((m) => m.status === status && m.mutatorName !== 'StringLiteral')
+const isMessage = (source, { line, column }) => {
+  const lines = source.split('\n').slice(0, line);
+  lines.push(lines.pop().slice(0, column - 1));
+  return /\bnew (?:Range|Type)?Error\(\s*$/.test(lines.join('\n'));
+};
+const list = (status) => Object.entries(files).flatMap(([file, { source, mutants }]) => mutants
+  .filter((m) => m.status === status && !(m.mutatorName === 'StringLiteral' && isMessage(source, m.location.start)))
   .map((m) => `${file}:${m.location.start.line}:${m.location.start.column} ${m.mutatorName} → ${m.replacement}`));
 
 const uncovered = list('NoCoverage');

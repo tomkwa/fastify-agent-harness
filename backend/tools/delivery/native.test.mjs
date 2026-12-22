@@ -187,7 +187,7 @@ void test('two distinct chat approvals bind the reviewed versions, then build, r
   assert.throws(() => approve(plan), /Use run/);
   assert.equal(run('plan', 'wait-for-user').ticket, plan.ticket);
   approve(plan);
-  run('build', 'author');
+  assert.match(run('build', 'author').todo, /^Before the first test read \.agents\/skills\/write-tests\/SKILL\.md\. Write /);
   write('amount.test.mjs', amountTest(90) +
     "import { existsSync } from 'node:fs'; assert.ok(!existsSync('.git/fail-recheck'));\n");
   git('add', 'amount.test.mjs');

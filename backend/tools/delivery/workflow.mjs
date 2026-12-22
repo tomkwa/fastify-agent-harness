@@ -127,7 +127,9 @@ function snapshot(folder, stage, documents, config, parent, prior, start) {
   const name = heading(stage);
   const path = folder + '/' + name;
   if (!existsSync(path)) {
-    return { todo: 'Write ' + path };
+    // Name the file here: agents open what the next step names, not what a skill mentions earlier.
+    const tests = stage === 'cases' || (stage === 'build' && config.risk === 'standard');
+    return { todo: (tests ? 'Before the first test read .agents/skills/write-tests/SKILL.md. Write ' : 'Write ') + path };
   }
   const doc = file(path, 60_000);
   if (!doc.trim()) {

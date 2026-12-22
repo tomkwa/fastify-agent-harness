@@ -527,6 +527,32 @@ void test('one untested money branch fails even while the mutation score passes'
   }
 });
 
+void test('an untested result string is reported, the wording of an error is not', () => {
+  const rule = 'packages/orders/src/domain/probe.ts';
+  put(rule, [
+    'export function kind(pct: number): string {',
+    "  if (pct > 50) throw new RangeError('Too much');",
+    "  return pct > 40 ? 'replay-only' : 'new';",
+    '}',
+    '',
+  ].join('\n'));
+  put(spec, [
+    "import { expect, it } from 'vitest';",
+    "import { kind } from '../src/domain/probe.js';",
+    "it.each([[40, true], [41, false], [50, false]])('%i is new: %s', (pct, fresh) => { expect(kind(pct) === 'new').toBe(fresh); });",
+    "it('rejects 51', () => { expect(() => kind(51)).toThrow(RangeError); });",
+    '',
+  ].join('\n'));
+  try {
+    rmSync(join(dir, 'reports/stryker-incremental.json'), { force: true });
+    exec(['--run', 'test:mutation', '--', '--force', '--mutate', rule]);
+    exec(['tools/harness/survivors.mjs'], /TEST-001[^\n]*\n[^\n]*probe\.ts:3:21 StringLiteral[^\n]*\n\n?Add/);
+  } finally {
+    rmSync(join(dir, rule));
+    rmSync(join(dir, spec));
+  }
+});
+
 void test('Postgres regression check rejects an accidental cross-schema grant', () => {
   const sql = 'db/00-roles.sql';
   const original = raw(sql);
