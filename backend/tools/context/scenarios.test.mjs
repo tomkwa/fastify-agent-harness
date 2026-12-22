@@ -14,11 +14,16 @@ function dropLast(source) {
   return { id, source: source.slice(0, index) + 'return;\n' + source.slice(index) };
 }
 
-if (new URL(import.meta.url).search === '?drop') {
+// A skipped test without a scenario ID: no card misses it.
+const addSkipped = (source) => source + "\ntest('unnumbered', { skip: true }, () => {});\n";
+
+const { search } = new URL(import.meta.url);
+if (search) {
+  const change = search === '?drop' ? (source) => dropLast(source).source : addSkipped;
   registerHooks({
     load(url, context, next) {
       const result = next(url, context);
-      return url === http.href ? { ...result, source: dropLast(String(result.source)).source } : result;
+      return url === http.href ? { ...result, source: change(String(result.source)) } : result;
     },
   });
 } else {
@@ -82,5 +87,19 @@ if (new URL(import.meta.url).search === '?drop') {
     assert.equal(replay.status, 1, replay.stderr);
     assert.equal(JSON.parse(replay.stdout).success, true);
     assert.ok(replay.stderr.includes(message), replay.stderr);
+  });
+
+  void test('a full HTTP run fails and names a skipped test even without a scenario ID', () => {
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    delete env.NODE_OPTIONS;
+    const result = spawnSync(
+      process.execPath,
+      ['--import', import.meta.url + '?skip', 'tools/context/scenarios.mjs', fileURLToPath(http)],
+      { cwd: fileURLToPath(new URL('../..', import.meta.url)), encoding: 'utf8', env, timeout: 120_000 },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /Skipped or todo HTTP tests prove nothing[\s\S]*unnumbered/);
   });
 }

@@ -23,7 +23,7 @@ W trybie czatu przygotowaniem zależności zajmuje się agent. Przy ręcznej dia
 | Codex | Otwórz zaufane repozytorium i sprawdź `.codex/hooks.json` w `/hooks`. Zatwierdź cztery hooki po sprawdzeniu kodu. Po zmianie ich definicji sprawdź zaufanie ponownie. |
 | Claude Code | Otwórz projekt z `.claude/settings.json`. Przejrzyj ustawienia w `/hooks` i potwierdź zaufanie do projektu. |
 | Cursor | Otwórz katalog z `.cursor/hooks.json`. Sprawdź listę i logi w ustawieniach Hooks. Projekt używa formatu `version: 1`. |
-| Git | `pnpm exec lefthook run pre-commit` wykonuje kontrolę plików dodanych do indeksu. `pnpm exec lefthook run pre-push` wywołuje `pnpm check`. |
+| Git | `pnpm exec lefthook run pre-commit` wykonuje kontrolę plików dodanych do indeksu. Przed `git push` hook uruchamia `pnpm check` na wysyłanym commicie. Jeśli pliki na dysku się od niego różnią, sprawdza go w czystej kopii tymczasowej. Ręczne `pnpm exec lefthook run pre-push` sprawdza bieżące pliki. |
 
 Jeżeli konfiguracja nie jest widoczna, otwórz nową sesję. Polityka organizacji może wyłączyć hooki projektu. Po aktualizacji klienta porównaj jego format wejścia z testem w `tools/hooks/contract.test.mjs`.
 

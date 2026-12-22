@@ -27,9 +27,10 @@ Read this file before writing code. The executable definitions live in the repos
 | Reachability | No Knip findings in either mode, including code reachable only from tests | `pnpm check:dead` | Task |
 | Duplication | Zero detected production clones at the configured 8-line and 70-token cutoffs | `pnpm check:duplicates` | Task |
 | Behavior and skill consistency | All unit tests pass and local skill copies match | `pnpm test`, `pnpm check:skills` | Task |
-| Database access | Own operations succeed and prohibited SQL returns 42501 | `pnpm test:db` | Persistence changes and full verification |
+| Database access | Own operations succeed, prohibited SQL returns 42501 and logins hold only SELECT and INSERT on their own tables | `pnpm test:db` | Persistence changes and full verification |
 | Guardrails | Positive controls pass and deliberate defects fail for the expected reason | `pnpm test:harness` | Harness changes and full verification |
-| Test strength | Mutation score at least 80% in domain, execution and decision code | `pnpm test:mutation` | Full verification |
+| Test strength | Mutation score at least 80% in domain, execution and decision code, and no surviving logic mutant | `pnpm test:mutation`, then `pnpm check:survivors` | Full verification |
+| Tests that can fail | No missing, vague, conditional, skipped or duplicate test in Vitest files. No skipped HTTP test | `pnpm check:lint`, `pnpm test:http` | Task and full verification |
 
 `pnpm check:task` runs `pnpm check`. Run it before any authorized task commit. A clean working tree can cause the stop hook to skip its check. `pnpm check:full` runs `pnpm verify`. The chosen clone cutoffs filter short fragments, and the mutation threshold is a starting minimum for the two business layers. See [.jscpd.json](.jscpd.json) and [stryker.config.json](stryker.config.json).
 

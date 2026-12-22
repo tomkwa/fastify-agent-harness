@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { assertIntegerTokens } from '../src/integer-json.js';
 
 // Raw spellings from pilot/raw-numbers.mjs; JSON.stringify would round several of them.
@@ -25,4 +25,11 @@ it('ignores one leading byte-order mark like the Fastify parser', () => {
     expect.objectContaining({ cause: new RangeError('Expected integer values') }),
   );
   expect(() => assertIntegerTokens('\uFEFF\uFEFF{"a":45}')).toThrow(expect.objectContaining({ code: 'FST_ERR_VALIDATION' }));
+});
+
+it('rejects numbers when the runtime does not expose their original spelling', () => {
+  vi.spyOn(JSON, 'parse').mockImplementationOnce((_text, reviver) => Number(reviver?.call({}, 'a', 45)));
+  expect(() => assertIntegerTokens('{"a":45}')).toThrow(
+    expect.objectContaining({ cause: new RangeError('Expected integer values') }),
+  );
 });

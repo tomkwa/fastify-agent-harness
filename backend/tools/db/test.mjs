@@ -129,5 +129,23 @@ await temporaryDatabase(async ({ admin, urls }) => {
   for (const module of modules) {
     await probe(admin, urls[module.name], module, tables);
   }
+  // The probes above try single statements. Compare effective grants too, so TRUNCATE or a column grant cannot slip by.
+  const { rows: excess } = await admin.query(
+    `SELECT r.login || ' has ' || p || coalesce(' (' || cols || ')', '') || ' on ' || t.schemaname || '.' || t.tablename AS excess
+     FROM pg_tables t CROSS JOIN unnest($1::text[], $2::text[]) AS r(login, schema)
+     CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']) AS p
+     CROSS JOIN format('%I.%I', t.schemaname, t.tablename) AS name
+     CROSS JOIN LATERAL (
+       SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS cols FROM information_schema.columns
+       WHERE table_schema = t.schemaname AND table_name = t.tablename
+         AND CASE WHEN p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') THEN has_column_privilege(r.login, name, column_name, p) END
+     ) AS granted
+     WHERE t.schemaname = ANY($2) AND NOT (t.schemaname = r.schema AND p IN ('SELECT', 'INSERT'))
+       AND (cols IS NOT NULL OR has_table_privilege(r.login, name, p))
+     ORDER BY 1`,
+    [modules.map(({ login }) => login), modules.map(({ schema }) => schema)],
+  );
+  // An approved policy exception is one exact line here, such as 'billing_app has UPDATE (paid_at) on billing.invoices'.
+  assert.deepEqual(excess.map((row) => row.excess), [], 'A login may only SELECT and INSERT in its own tables');
   report(`PASS DB      ${blocked} forbidden operations rejected with SQLSTATE 42501 for ${modules.length} logins`);
 });

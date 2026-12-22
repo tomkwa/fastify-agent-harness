@@ -432,6 +432,21 @@ probe(
   'check:lint',
   /QUALITY-003/,
 );
+const spec = 'packages/orders/tests/probe.test.ts';
+const weak = (label, body, rule) =>
+  probe('test that cannot fail: ' + label, spec, "import { expect, it } from 'vitest';\n" + body, 'check:lint', rule);
+weak('no assertion', "it('x', () => { Math.abs(1); });", /expect-expect/);
+weak('vague matcher', "it('x', () => { expect(Math.abs(1)).toBeDefined(); });", /no-restricted-matchers/);
+weak('assertion only in catch', "it('x', () => { try { Math.abs(1); } catch (error) { expect(error).toBe(1); } });", /no-conditional-expect/);
+weak('skipped', "it.skip('x', () => { expect(Math.abs(1)).toBe(1); });", /no-disabled-tests/);
+void test('positive control: assertions in a named helper are accepted', () => {
+  put(spec, "import { expect, it } from 'vitest';\nfunction expectOne(n: number) { expect(n).toBe(1); }\nit('x', () => { expectOne(Math.abs(1)); });\n");
+  try {
+    run('check:lint');
+  } finally {
+    rmSync(join(dir, spec));
+  }
+});
 probe('double cast', src, 'export const s = 4 as unknown as string;', 'check:lint', /TS-005/);
 probe('explicit any', src, 'export const x: any = 1;', 'check:lint', /no-explicit-any/);
 probe('floating promise', src, 'Promise.resolve(2);', 'check:lint', /no-floating-promises/);
@@ -497,6 +512,21 @@ void test('weak green tests must fail the mutation threshold', () => {
   }
 });
 
+void test('one untested money branch fails even while the mutation score passes', () => {
+  const rule = 'packages/orders/src/domain/probe.ts';
+  put(rule, 'export const fee = (cents: number, pct: number) =>\n  Math.floor((cents * pct + (pct === 37 ? 0 : 50)) / 100);\n');
+  put(spec, "import { expect, it } from 'vitest';\nimport { fee } from '../src/domain/probe.js';\nit('rounds half up', () => { expect(fee(45, 30)).toBe(14); });\n");
+  try {
+    // Forget the weak-test survivors that the previous case cached for another file.
+    rmSync(join(dir, 'reports/stryker-incremental.json'), { force: true });
+    exec(['--run', 'test:mutation', '--', '--force', '--mutate', rule]);
+    exec(['tools/harness/survivors.mjs'], /TEST-001[\s\S]*domain\/probe\.ts:2:/);
+  } finally {
+    rmSync(join(dir, rule));
+    rmSync(join(dir, spec));
+  }
+});
+
 void test('Postgres regression check rejects an accidental cross-schema grant', () => {
   const sql = 'db/00-roles.sql';
   const original = raw(sql);
@@ -516,5 +546,21 @@ void test('a leaked table grant is detected even if schema USAGE is still revoke
     exec(['tools/db/test.mjs'], /foreign SELECT even with schema USAGE/);
   } finally {
     put(sql, original);
+  }
+});
+
+void test('TRUNCATE and column grants on the own ledger are rejected', () => {
+  const sql = 'db/migrations/orders/001-orders.sql';
+  const original = raw(sql);
+  for (const [grant, reported] of [
+    ['TRUNCATE', /orders_app has TRUNCATE on orders\.orders/],
+    ['UPDATE (amount_cents)', /orders_app has UPDATE \(amount_cents\) on orders\.orders/],
+  ]) {
+    try {
+      put(sql, original + '\nGRANT ' + grant + ' ON orders.orders TO orders_app;\n');
+      exec(['tools/db/test.mjs'], reported);
+    } finally {
+      put(sql, original);
+    }
   }
 });

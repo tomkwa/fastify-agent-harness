@@ -70,6 +70,7 @@ before(() => {
     'tools/hooks/run.mjs',
     'tools/hooks/files.mjs',
     'tools/hooks/staged.mjs',
+    'tools/hooks/pre-push.mjs',
     'lefthook.yml',
   ]) {
     copyFileSync(join(root, name), join(dir, name));
@@ -182,4 +183,20 @@ void test('Git pre-commit rejects lint and pre-push propagates the project resul
   writeFileSync(join(dir, 'fail'), '');
   assert.match(cmd(lefthook, ['run', 'pre-push'], '', false), /ARCH-001/);
   assert.equal(existsSync(join(dir, 'INJECTED')), false);
+});
+
+void test('pre-push checks the pushed commit, not the files on disk', () => {
+  rmSync(join(dir, 'fail'), { force: true });
+  const remote = join(dir, 'node_modules/remote.git');
+  cmd('git', ['init', '-q', '--bare', remote]);
+  writeFileSync(join(dir, 'fail'), '');
+  cmd('git', ['add', 'fail']);
+  cmd('git', ['commit', '-qm', 'broken', '--no-verify']);
+  rmSync(join(dir, 'fail'));
+  assert.match(cmd('git', ['push', remote, 'HEAD:refs/heads/x'], '', false), /ARCH-001/);
+  // The reverse: a good commit is not blocked by unfinished work on disk.
+  cmd('git', ['reset', '-q', '--hard', 'HEAD~1']);
+  writeFileSync(join(dir, 'fail'), '');
+  cmd('git', ['push', remote, 'HEAD:refs/heads/x']);
+  cmd('git', ['push', remote, ':refs/heads/x']);
 });

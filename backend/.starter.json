@@ -240,6 +240,7 @@
     "tools/harness/modules.test.mjs",
     "tools/harness/owners.mjs",
     "tools/harness/run.mjs",
+    "tools/harness/survivors.mjs",
     "tools/hooks/brief.mjs",
     "tools/hooks/brief.test.mjs",
     "tools/hooks/chat-guard.test.mjs",
@@ -247,6 +248,7 @@
     "tools/hooks/factory-prompt.test.mjs",
     "tools/hooks/factory.mjs",
     "tools/hooks/files.mjs",
+    "tools/hooks/pre-push.mjs",
     "tools/hooks/run.mjs",
     "tools/hooks/staged.mjs",
     "tools/hooks/stop-red.test.mjs",
@@ -263,5 +265,5 @@
     "tsconfig.tests.json",
     "vitest.config.ts"
   ],
-  "sha256": "de058eaf6c9d5739678ede4689ef769fefe670c1304e7d6c4e3adb134cd3b5de"
+  "sha256": "b3d30373bf084867dfd515435cc5554cade4a34b2fbbdadd0d628fae851f6e4c"
 }

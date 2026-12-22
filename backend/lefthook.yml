@@ -5,4 +5,5 @@ pre-commit:
 pre-push:
   jobs:
     - name: verify-project
-      run: pnpm check
+      run: node tools/hooks/pre-push.mjs
+      use_stdin: true

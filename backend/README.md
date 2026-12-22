@@ -155,6 +155,7 @@ Pierwsza komenda sprawdza realne żądania TCP i potwierdza w PostgreSQL kolejno
 | `pnpm test:hooks` | Testy komunikatów i warunków zakończenia pętli oraz integracji z Git |
 | `pnpm test:harness` | Uszkodzone warianty projektu w katalogu tymczasowym, w tym testy hooków, uprawnień i mutacji |
 | `pnpm test:db` | Przepływ od zamówienia do faktury na PostgreSQL i kontrola uprawnień każdego loginu wobec każdego innego modułu |
+| `pnpm check:survivors` | Po mutacjach: błąd, gdy przeżyła choć jedna mutacja logiki |
 | `pnpm test:mutation --force` | Mutacje plików objętych konfiguracją, z pominięciem cache. Raport w `reports/mutation/mutation.html` |
 | `pnpm verify` | `check`, `test:harness`, `test:db`, `test:http` i Stryker z trybem przyrostowym |
 

@@ -37,14 +37,20 @@ try {
     process.exitCode = run.status ?? 1;
   } else {
     const ids = analyze().flatMap((flow) => operationCard(flow).ids);
-    const missing = unprovenScenarios(ids, JSON.parse(raw).cases);
+    const { cases } = JSON.parse(raw);
+    const missing = unprovenScenarios(ids, cases);
+    const skipped = cases.filter((c) => c.skipped).map((c) => c.file + ':' + c.line + ' ' + c.name);
+    if (skipped.length) {
+      process.stderr.write('[MAP] Skipped or todo HTTP tests prove nothing. Run or delete them:\n' + skipped.join('\n') + '\n');
+      process.exitCode = 1;
+    }
     if (missing.length) {
       process.stderr.write(
         '[MAP] Scenario IDs from docs/features did not pass exactly once in tools/db/http.test.mjs: ' +
           missing.join(', ') + '. Register and run each listed test.\n',
       );
       process.exitCode = 1;
-    } else if (!factory) {
+    } else if (!factory && !skipped.length) {
       process.stdout.write('PASS ' + ids.length + ' scenario IDs passed exactly once.\n');
     }
   }

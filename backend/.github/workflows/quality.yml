@@ -41,6 +41,8 @@ jobs:
         run: pnpm test:harness
       - name: Mutate domain, execution and decision code
         run: pnpm test:mutation --force
+      - name: Reject any surviving logic mutant
+        run: pnpm check:survivors
 
   graphify:
     name: Optional Graphify integration
