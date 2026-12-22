@@ -1,6 +1,6 @@
 # Zmiana wysokiego ryzyka od planu do sprawdzonych zachowań
 
-Agent wybiera `pnpm factory new <id> high` przed rozpoczęciem zadania dotyczącego pieniędzy, uprawnień, ponowień, częściowego zapisu, współbieżności, migracji, ryzyka utraty danych, odpowiedzialności modułów lub publicznych kontraktów. O klasyfikacji decydują skutki. Zmiana jednego limitu rabatu wpływa na rozliczenia i ponowienia.
+Agent wybiera tryb `high` przed rozpoczęciem zadania dotyczącego pieniędzy, uprawnień, ponowień, częściowego zapisu, współbieżności, migracji, ryzyka utraty danych, odpowiedzialności modułów lub publicznych kontraktów. O klasyfikacji decydują skutki. Zmiana jednego limitu rabatu wpływa na rozliczenia i ponowienia. Domyślne `pnpm factory new <id> high` wymaga [dowodu HTTP dla każdego zadania](slice-evidence.md). Dla zmiany bez testu HTTP od początku użyj `pnpm factory new <id> high legacy`.
 
 **W [rozmowie](factory-loop.md) zatwierdzasz SPEC i PLAN.** Potem agent pisze testy na dotychczasowym kodzie i zleca ich niezależną recenzję (`cases`). Dopiero po jej pozytywnym wyniku zmienia kod produkcyjny. Polecenia poniżej wykonuje agent.
 
@@ -32,7 +32,9 @@ Każde kryterium z SPEC musi wystąpić w wierszu danych tabeli oraz w co najmni
 
 ## 2. Po zgodzie na plan powstają testy i CASES.md
 
-W `CASES.md` zachowaj identyfikatory AC z planu. Dla każdego z nich zapisz stan początkowy, wejście i nazwę testu. Podaj oczekiwaną porażkę na wersji bazowej (`RED`) oraz wynik po zmianie (`GREEN`), włącznie ze skutkami w bazie. W AC1 nowe zamówienie z rabatem 41% daje w starterze 200 i dwa zapisy. Po zmianie oczekujemy 400 i żadnego zapisu. Nowe zamówienie z 40% oraz zgodne ponowienie zapisanego zamówienia z 50% powinny przejść już na początku. Te przypadki chronią dotychczasowe zachowanie. Faktyczne wyniki porównaj z oczekiwaniami.
+Przed utworzeniem `CASES.md` polecenie `pnpm factory run <id>` wskazuje [procedurę write-tests](skills.md#wybór-procedury). Ustal oczekiwany wynik z zatwierdzonego AC. Jeśli kryterium pozostawia wybór, wróć do SPEC.
+
+W `CASES.md` zachowaj identyfikatory AC ze specyfikacji. Dla każdego z nich zapisz stan początkowy, wejście i nazwę testu. Podaj oczekiwaną porażkę na wersji bazowej (`RED`) oraz wynik po zmianie (`GREEN`), włącznie ze skutkami w bazie. W AC1 nowe zamówienie z rabatem 41% daje w starterze 200 i dwa zapisy. Po zmianie oczekujemy 400 i żadnego zapisu. Nowe zamówienie z 40% oraz zgodne ponowienie zapisanego zamówienia z 50% powinny przejść już na początku. Te przypadki chronią dotychczasowe zachowanie. Faktyczne wyniki porównaj z oczekiwaniami.
 
 Do indeksu Git dodaj **tylko pliki testowe** z `packages/*/tests/*.test.ts` lub `tools/db/http.test.mjs`. Podaj każdą ścieżkę wprost w `git add --`. Dokumenty funkcji pozostają w `.features/<id>/`. Na tym etapie nie edytuj kodu produkcyjnego, migracji, narzędzi testowych ani reguł projektu.
 
@@ -41,7 +43,7 @@ pnpm factory red historical-discounts
 pnpm factory run historical-discounts
 ```
 
-`red` buduje projekt i uruchamia testy jednostkowe oraz HTTP. Wymaga działającego testu kontrolnego i co najmniej jednej nieudanej asercji. W domyślnym trybie high każdy tytuł wskazany w Proof musi wystąpić dokładnie raz jako nieudana asercja HTTP. Błąd instalacji, uruchomienia bazy lub kompilacji trzeba najpierw usunąć. Program zapisuje w `red.json` wyniki obu zestawów, skróty raportów i przykładowe nazwy testów z błędami. Pełny komunikat asercji odczytaj z właściwego testu. Unikaj danych wrażliwych w nazwach testów i treści dokumentów. Dopóki zawodzi dokładnie zapisany RED, także w testach HTTP, hook kończenia tury nie żąda poprawki. W trakcie recenzji CASES przyjmuje też brak wiersza karty scenariusza dla ID z wierszy Proof, bo ten wiersz dopisuje się w BUILD ([szczegóły](hooks.md)). Nie zmieniaj testów, żeby go uciszyć.
+`red` buduje projekt i uruchamia testy jednostkowe oraz HTTP. Wymaga działającego testu kontrolnego i co najmniej jednej nieudanej asercji. W domyślnym trybie high każdy tytuł wskazany w Proof musi wystąpić dokładnie raz jako nieudana asercja HTTP. Błąd instalacji, uruchomienia bazy lub kompilacji trzeba najpierw usunąć. Program zapisuje w `red.json` wyniki obu zestawów, skróty raportów i przykładowe nazwy testów z błędami. Pełny komunikat asercji odczytaj z właściwego testu. Unikaj danych wrażliwych w nazwach testów i treści dokumentów. Podczas recenzji CASES hook kończenia tury akceptuje dokładnie zapisany RED, także w testach HTTP. W trakcie recenzji CASES przyjmuje też brak wiersza karty scenariusza dla ID z wierszy Proof, bo ten wiersz dopisuje się w BUILD ([szczegóły](hooks.md)). Nie zmieniaj testów, żeby go uciszyć.
 
 Sam licznik porażek nie mówi, czy test sprawdza właściwą regułę. Przy `spawn` główny agent przekazuje subagentowi przypadki, testy i wynik RED. Recenzent sprawdza m.in., czy test wykryje zwrócenie 400 **po** zapisaniu nowego zamówienia z rabatem 41% albo 200 bez uzupełnienia brakującej faktury przy poprawnym ponowieniu. Dopiero `APPROVE` dla tej wersji CASES otwiera BUILD.
 
@@ -78,7 +80,7 @@ Po wcześniejszym zatwierdzeniu CASES można zachować wdrożenie przy zmianie t
 
 Test jednostkowy pakietu, którego jeszcze nie ma, nie kompiluje się na kodzie bazowym i nie dochodzi do żadnej asercji. `red` wymaga udanego `build`, a Vitest zgłasza wtedy jedynie brak pliku źródłowego. Taka porażka nie dowodzi, że test wykrywa brak zachowania, więc `red` jej nie przyjmuje. Do tego czasu `pnpm check` odrzuca też katalog pakietu bez wpisu w rejestrze.
 
-Zachowanie nowego modułu opisz w CASES testami w `tools/db/http.test.mjs`, przez jego nową trasę albo przez istniejącą trasę, która z niego skorzysta. Na kodzie bazowym trasa nie istnieje albo działa po staremu, więc asercje statusu, treści i zapisów w bazie zawodzą zgodnie z zasadami RED. Kroki tworzenia modułu w BUILD opisuje [procedura dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Testy jednostkowe nowego pakietu dodaj w późniejszej funkcji, gdy pakiet istnieje na gałęzi bazowej.
+Zachowanie nowego modułu opisz w CASES testami w `tools/db/http.test.mjs`, przez jego nową trasę albo przez istniejącą trasę, która z niego skorzysta. Pamiętaj, że [kontrola architektury](architecture.md#rozbudowa-projektu) wymaga własnej trasy lub pliku testów jednostkowych w pakiecie. Sama trasa innego modułu nie wystarczy. Na kodzie bazowym trasa nie istnieje albo działa po staremu, więc asercje statusu, treści i zapisów w bazie zawodzą zgodnie z zasadami RED. Kroki tworzenia modułu w BUILD opisuje [procedura dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Testy jednostkowe nowego pakietu dodaj w późniejszej funkcji, gdy pakiet istnieje na gałęzi bazowej.
 
 ## Zakres kontroli
 

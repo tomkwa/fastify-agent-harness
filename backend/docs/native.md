@@ -1,6 +1,6 @@
 # Poprzednie wydanie z jawnym wywołaniem procedury
 
-To archiwalna próba. Dokumenty w `examples/discount-cap/` opisują dawny wymóg odrzucenia także identycznych ponowień powyżej 40%. [Nowy pilotaż](pilot.md) zachowuje takie ponowienia. Zobacz też [aktualną instrukcję rozmowy](factory-loop.md) i [wcześniejszą próbę uruchomienia z czatu](chat.md).
+To archiwalna próba. Dokumenty w `examples/discount-cap/` opisują dawny wymóg odrzucenia także identycznych ponowień powyżej 40%. [Późniejszy pilotaż](pilot.md) zachowuje takie ponowienia. Zobacz też [aktualną instrukcję rozmowy](factory-loop.md) i [wcześniejszą próbę uruchomienia z czatu](chat.md).
 
 ## Próba z żywymi subagentami
 

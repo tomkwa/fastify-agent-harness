@@ -1,6 +1,6 @@
 # Graphify przed pierwszą edycją
 
-Pełną trasę HTTP pokaże `pnpm flow POST /orders`. Poniższe przykłady `brief` oraz `impact` służą do pracy wewnątrz jednego modułu. Załóżmy, że chcesz ograniczyć kwotę wystawianej faktury. Po instalacji pnpm sprawdź, co agent zobaczy przed edycją.
+Pełną trasę HTTP pokaże `pnpm flow POST /orders`. Poniższe przykłady `brief` oraz `impact` służą do pracy wewnątrz jednego modułu. Załóżmy, że chcesz ograniczyć kwotę wystawianej faktury. Po instalacji zależności sprawdź, co agent zobaczy przed edycją.
 
 ```sh
 pnpm brief billing issue
@@ -26,13 +26,13 @@ Sprawdź, czy ujemna kwota jest odrzucana przed zapisem.
 Pokaż test i miejsce walidacji. Jeżeli są wystarczające, zostaw kod bez zmian.
 ```
 
-Przy nowej operacji, np. `pnpm brief billing getInvoiceAmount`, zobaczysz oznaczenie `example`. Reguły wystawiania faktury mogą być nieodpowiednie dla odczytu. Zacznij od kontraktu i określ, co oznacza brak faktury. Przy zmianie istniejącego zachowania oznaczenie `symbol` sugeruje przejście od konkretnej nazwy do powiązanych plików. Zawsze potwierdź dopasowanie w źródłach.
+Przy aktualnym grafie w wyniku `pnpm brief billing getInvoiceAmount` dla nowej operacji zobaczysz oznaczenie `example`. Reguły wystawiania faktury mogą być nieodpowiednie dla odczytu. Zacznij od kontraktu i określ, co oznacza brak faktury. Przy zmianie istniejącego zachowania oznaczenie `symbol` sugeruje przejście od konkretnej nazwy do powiązanych plików. Zawsze potwierdź dopasowanie w źródłach.
 
 ## Codzienna praca
 
-1. **Po rozpakowaniu** wykonaj `pnpm install --frozen-lockfile`. Komenda `pnpm graph:status` pokaże `starter`. Gotowy [graf](../tools/graph/starter/graph.json) obsługuje brief i impact bez Pythona.
-2. **Przed pierwszymi zmianami** zainstaluj [uv](https://docs.astral.sh/uv/getting-started/installation/) i uruchom `pnpm graph:setup`. Polecenie synchronizuje oddzielne środowisko Python 3.12 w `node_modules/.cache/graphify-venv` i buduje lokalny graf. Pierwsza instalacja może pobrać Pythona i pakiety. Zmiana katalogu projektu albo usunięcie node_modules może wymagać ponownego setupu.
-3. **Podczas pracy** zostaw `pnpm graph:watch` w drugim terminalu lub używaj `pnpm graph:refresh` po zmianach. Obserwator czeka 850 ms po ostatnim sygnale i odbudowuje indeks w całości, gdy tego wymaga stan plików. Zatrzymasz go przez Ctrl+C. Po dodaniu lub usunięciu modułu uruchom go ponownie. Przy problemach z powiadomieniami systemu plików użyj ręcznego odświeżenia.
+1. **Po [przygotowaniu projektu](../README.md#przygotuj-projekt)** i instalacji zależności wykonaj `pnpm graph:status`. Stan `starter` oznacza, że dołączony [graf](../tools/graph/starter/graph.json) jest aktualny. Obsługuje brief i impact bez Pythona.
+2. Jeśli chcesz **odświeżać graf**, zainstaluj [uv](https://docs.astral.sh/uv/getting-started/installation/) i uruchom `pnpm graph:setup`. Polecenie synchronizuje oddzielne środowisko Python 3.12 w `node_modules/.cache/graphify-venv` i buduje lokalny graf. Pierwsza instalacja może pobrać Pythona i pakiety. Zmiana katalogu projektu albo usunięcie node_modules może wymagać ponownego setupu.
+3. **Podczas pracy** zostaw `pnpm graph:watch` w drugim terminalu lub używaj `pnpm graph:refresh` po zmianach. Obserwator czeka 850 ms po ostatnim sygnale i odbudowuje indeks w całości, gdy tego wymaga stan plików. Zatrzymasz go przez Ctrl+C. Obserwuje istniejące katalogi źródeł i testów objęte indeksem oraz `modules.json`. Po zmianie listy modułów lub dodaniu katalogu testów uruchom go ponownie. Po zmianie manifestów lub analizatora użyj `pnpm graph:refresh`. Przy problemach z powiadomieniami systemu plików użyj ręcznego odświeżenia.
 4. **Przed kolejnym zadaniem** sprawdź `pnpm graph:status`. Wynik `local` oznacza aktualny plik `graphify-out/graph.json`, pomijany przez Git. Podczas pracy nad dostawcą i odbiorcą odśwież indeks między zadaniami i pobierz kontekst odbiorcy po zmianie kontraktu.
 5. **Do poszerzonego wyszukiwania** użyj `pnpm graph:query "issueInvoice"` albo [lokalnego serwera MCP](graph-mcp.md). Surowe wyniki obejmują cały indeks. Parametr budżetu w natywnym CLI jest orientacyjny. W zwykłym briefie podpowiedź grafowa zajmuje najwyżej 480 znaków.
 
@@ -63,7 +63,7 @@ W Graphify 0.9.131 zapytanie `pnpm graph:query "POST /orders"` przeszukuje do sz
 
 | Stan | Co zrobić |
 | --- | --- |
-| `stale` | Zmieniło się wejście. Odśwież graf lub zaczekaj na obserwator. Do tego czasu `brief` korzysta z bieżącego kontraktu i heurystyki nazw. |
+| `stale` | Zmieniło się co najmniej jedno z powyższych wejść. Do odświeżenia grafu `brief` i `flow` pomijają jego wskazówki. Nadal działają analiza TypeScript, karty operacji i dobór przykładów po nazwie. |
 | `missing` | Brak obu plików. Uruchom setup albo kontynuuj z bieżącym kodem. |
 | `invalid` | Sprawdź symlinki, kompletność plików i format grafu. Uszkodzony lokalny indeks ma pierwszeństwo przed kopią startową, więc jego błąd jest widoczny. |
 | Brak dopasowania symbolu | Użyj dokładnej nazwy u właściciela. Dla nowej operacji uruchom `brief`. Przeszukaj też pliki nieśledzone przez Git. |

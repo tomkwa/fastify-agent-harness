@@ -1,5 +1,7 @@
 # Czy `flow` widzi zarejestrowane trasy?
 
+> Archiwum sprzed migracji. [Obecna architektura](../../../backend/ARCHITECTURE.md).
+
 Wtyczka z osobnego pliku zwróciła 200 dla `GET /status`, choć `analyze()` pokazał wyłącznie `POST /orders`. Spośród dziewięciu wariantów `pnpm check:flow` odrzucił tylko przeniesienie `POST /orders`. Porównanie list tras wykryło rozbieżności w pięciu innych wariantach.
 
 | Wariant | Wynik porównania po `ready()` |

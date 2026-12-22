@@ -4,11 +4,11 @@ Zwykła prośba o wdrożenie funkcji uruchamia [prowadzenie od pomysłu do PR](f
 
 Dla istniejącego endpointu zacznij od karty operacji `pnpm card POST /orders` i [raportu HTTP](flow.md). Przy tworzeniu trasy otwórz [opis dodawania operacji](operations.md). Użyj `[flow POST /orders]` albo `pnpm flow POST /orders`. Następnie dla każdego zmienianego właściciela przygotuj osobny brief. Do automatyzacji możesz pobrać wynik `node tools/flow/cli.mjs POST /orders --json`. Sprawdź kod wyjścia przed odczytem JSON.
 
-Najprostszy sposób użycia to otwarcie projektu w agencie po `pnpm install --frozen-lockfile`. Sprawdź zaufanie do hooków, a potem zleć jedno zachowanie po polsku. Zwykła rozmowa nie wymaga dodawania znaczników.
+Otwórz [samodzielny projekt](../README.md#przygotuj-projekt) po `pnpm install --frozen-lockfile`. Sprawdź zaufanie do hooków, a potem zleć jedno zachowanie po polsku. Zwykła rozmowa nie wymaga dodawania znaczników.
 
 > Dodaj w billing odczyt kwoty faktury po orderId. Przy braku faktury zwróć null. Błąd bazy przekaż wyżej.
 
-Agent przygotowuje pomysł i specyfikację, ustala właściciela, pobiera kontekst i przygotowuje plan. Z pierwszym testem czeka na akceptację specyfikacji i planu. W [trybie high](high-risk.md) najpierw pokazuje niezależnemu recenzentowi testy i ich wynik na dotychczasowym kodzie. Po pozytywnej recenzji wdraża kolejne zachowania z planu. Możesz dołączyć opcjonalny nagłówek, aby wskazać moduł i operację.
+Agent przygotowuje pomysł i specyfikację, ustala właściciela, pobiera kontekst i przygotowuje plan. Z pierwszym testem czeka na akceptację specyfikacji i planu. [Oczekiwane wyniki](skills.md#wybór-procedury) bierze z zatwierdzonych kryteriów. W [trybie high](high-risk.md) najpierw pokazuje niezależnemu recenzentowi testy i ich wynik na dotychczasowym kodzie. Po pozytywnej recenzji wdraża kolejne zachowania z planu. Możesz dołączyć opcjonalny nagłówek, aby wskazać moduł i operację.
 
 ```text
 [feature billing getInvoiceAmount]
@@ -57,7 +57,7 @@ Po pierwszym kroku generator przeczyta już rozszerzony interfejs. Drugi krok po
 - Dopasowanie po dokładnej nazwie sygnalizuje możliwe ponowne użycie istniejącej metody. Agent ma sprawdzić również równoważne zachowanie pod inną nazwą.
 - [Graphify](graphify.md) wskazuje połączenia w module właściciela. Jeżeli odnajdzie istniejący symbol, pierwszeństwo ma powiązany przykład z testem. Dla nowej operacji podpowiedzi dotyczą przykładu. Agent powinien otworzyć wskazany walidator i sprawdzić, czy pasuje do nowej operacji. Po zmianie kodu użyj `pnpm graph:refresh` albo uruchom wcześniej `pnpm graph:watch`. Bez aktualnej mapy agent korzysta z bieżących plików.
 - W pozostałych przypadkach przykład kodu jest dobierany z katalogów `src/operations/<method>/` na podstawie powiązania z zadaniem. To prosta heurystyka, więc zawsze sprawdź znaczenie przykładu.
-- Dla nowej metody agent czyta fragment o projektowaniu kontraktu, dla istniejącej fragment o TDD, a przy zmianie obejmującej dwa moduły fragment o podziale pracy. Przykład z upstream jest wskazówką. Architekturę kodu wyznacza działający przykład w projekcie.
+- Dla istniejącej metody właściciela generator wskazuje fragment o TDD. Dla nowej wskazuje fragment o podziale pracy, jeśli podano zależność, a w pozostałych przypadkach o projektowaniu kontraktu. Przykład z upstream jest wskazówką. Architekturę kodu wyznacza działający przykład w projekcie.
 - Jedno wywołanie dotyczy istniejącego właściciela i co najwyżej jednego wskazanego sąsiada. Wiele zależności podziel na etapy. Nowe moduły zacznij od procedury create-module.
 
 ## Jak mierzyć skuteczność

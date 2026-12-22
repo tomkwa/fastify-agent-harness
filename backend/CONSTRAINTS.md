@@ -29,10 +29,10 @@ Read this file before writing code. The executable definitions live in the repos
 | Behavior and skill consistency | All unit tests pass and local skill copies match | `pnpm test`, `pnpm check:skills` | Task |
 | Database access | Own operations succeed, prohibited SQL returns 42501 and logins hold only SELECT and INSERT on their own tables | `pnpm test:db` | Persistence changes and full verification |
 | Guardrails | Positive controls pass and deliberate defects fail for the expected reason | `pnpm test:harness` | Harness changes and full verification |
-| Test strength | Mutation score at least 80% in domain, execution and decision code, and no surviving logic mutant | `pnpm test:mutation`, then `pnpm check:survivors` | Full verification |
-| Tests that can fail | No missing, vague, conditional, skipped or duplicate test in Vitest files. No skipped HTTP test | `pnpm check:lint`, `pnpm test:http` | Task and full verification |
+| Test strength | Overall mutation score at least 80% across domain, execution, decision and integer JSON code, and no surviving logic mutant | `pnpm test:mutation`, then `pnpm check:survivors` | Full verification |
+| Tests that can fail | Reject missing assertions, restricted matchers, conditional or standalone expect, disabled tests and duplicate titles in Vitest files. Reject skipped or todo HTTP tests | `pnpm check:lint`, `pnpm test:http` | Lint at task checks, HTTP at full verification |
 
-`pnpm check:task` runs `pnpm check`. Run it before any authorized task commit. A clean working tree can cause the stop hook to skip its check. `pnpm check:full` runs `pnpm verify`. The chosen clone cutoffs filter short fragments, and the mutation threshold is a starting minimum for the two business layers. See [.jscpd.json](.jscpd.json) and [stryker.config.json](stryker.config.json).
+`pnpm check:task` runs `pnpm check`. Run it before any authorized task commit. A clean working tree can cause the stop hook to skip its check. `pnpm check:full` runs `pnpm verify`. The chosen clone cutoffs filter short fragments, and the [survivor check](docs/verification.md#siła-testów) ignores changes to recognized error messages and reports uncovered code separately. See [.jscpd.json](.jscpd.json) and [stryker.config.json](stryker.config.json).
 
 ## Measured only
 

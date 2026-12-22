@@ -1,5 +1,7 @@
 # Od pytania w koszyku do lokalnego PR
 
+> Archiwum pilotażu wyceny sprzed v2. Liczby i ścieżki dotyczą wersji z [pakietu Git](price-preview.bundle). Zobacz [aktualny starter](../START.md) i [bieżące wyniki](../WYDANIE-V2.md).
+
 **Czy da się pokazać cenę po rabacie bez utworzenia zamówienia?** Dla 45 centów przy 30% należność wynosi 32 centy. Kupując, klient ponownie wysyła 45 i 30% oraz nowe ID. Wycena nie rezerwuje kwoty ani uprawnień.
 
 W katalogu [backend](../backend/README.md) jest gotowa wersja z wyceną. Ten katalog zawiera wyłącznie dowody z osobnego pilota. Nie trzeba importować jego historii, uruchamiać modelu, zakładać konta ani publikować PR, aby sprawdzić wynik.
@@ -60,7 +62,7 @@ bash recheck.sh
 node test-pr.mjs
 ```
 
-Jeśli wszystkie paczki są już w lokalnej pamięci pnpm, można użyć `bash recheck.sh --offline`. Dodatkowe eksperymenty wykonuje się w zainstalowanym i zbudowanym katalogu backend. Ostatnie polecenie instaluje zależności w kopii w trybie offline i wymaga wcześniej zapełnionej pamięci pnpm.
+Jeśli wszystkie paczki są już w lokalnej pamięci pnpm, można użyć `bash recheck.sh --offline`. Dodatkowe eksperymenty dotyczą historycznego backendu. Polecenia poniżej zakładają zainstalowane zależności w kopii gałęzi `feature/price-preview` z pakietu Git, w katalogu obok `pilot/`. Ostatnie polecenie instaluje zależności w kopii w trybie offline i wymaga wcześniej zapełnionej pamięci pnpm.
 
 ```sh
 pnpm build
@@ -82,4 +84,4 @@ Na maszynie z współdzielonym CPU wykonuj pełne przebiegi kolejno. W tym środ
 
 W rozpakowanym projekcie z ograniczoną współbieżnością test przekazania śladu przez hook Codex trwał 10,7 s, a przez hook Claude Code 9,8 s. Limit testu to 12 s. Czasy dotyczą wywołań procesów w tym środowisku testowym. Nie wyznaczają czasu odpowiedzi modelu ani opóźnienia w typowej sesji klienta.
 
-[Kontrola pre-commit](evidence/pre-commit.txt) zadziałała w repozytorium pilota. Gałąź źródłowa po zatwierdzeniu zmian była czysta. Zgodność z bazą skontrolował osobny checkout polityki z main. Katalog backend jest czystą dystrybucją z nowym manifestem startowym, bez historii pilota. Przed spakowaniem porównano jego pliki z projektem rozpakowanym do testów.
+[Kontrola pre-commit](evidence/pre-commit.txt) zadziałała w repozytorium pilota. Gałąź źródłowa po zatwierdzeniu zmian była czysta. Zgodność z bazą skontrolował osobny checkout polityki z main. W tamtym wydaniu katalog backend był czystą dystrybucją z nowym manifestem startowym, bez historii pilota. Przed spakowaniem porównano jego pliki z projektem rozpakowanym do testów.

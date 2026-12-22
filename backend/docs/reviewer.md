@@ -11,6 +11,12 @@ W [T3 Code](https://t3.codes/docs/subagents) zacznij zwykłą wiadomością. W p
 
 Przy braku wyboru nazwanego profilu agent może przekazać pełne instrukcje świeżemu subagentowi ogólnemu. Jeżeli delegowanie jest niedostępne, praca zatrzymuje się z otwartą recenzją. Nie ma automatycznego przełączenia na zewnętrzną usługę ani zastępowania recenzenta autorem.
 
+## Kryteria i testy
+
+W SPEC recenzent porównuje każde kryterium akceptacji z dosłownym zleceniem w IDEA. Jeśli możliwe są różne wyniki, a autor przedstawił jeden jako przesądzony, recenzent blokuje etap. Takie przypadki trafiają do `Open choices` i [rozpoczynają decyzję o SPEC](factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji).
+
+W CASES i w standardowym BUILD recenzent najpierw ustala oczekiwany wynik z zatwierdzonego AC, potem czyta asercję. Rozbieżność lub oczekiwanie oparte wyłącznie na bieżącym kodzie blokuje etap.
+
 ## Jedna runda
 
 1. `pnpm factory run <id>` przygotowuje pakiet w lokalnym katalogu Git `factory-session`. Zawiera dokumenty do tego etapu i wcześniejsze uwagi. Na etapie CASES dochodzą zmiany testów i RED. Od BUILD recenzent dostaje wynik pełnej weryfikacji, listę plików i zmiany w indeksie względem wersji bazowej. W trybie `high` widzi też wyniki kolejnych zadań. Jeśli po zmianie bazy `main` zmienił pliki, które zmienia też funkcja, pakiet PLAN zawiera pole `main` z listą tych plików i ich zmianą.
@@ -35,11 +41,11 @@ Pola główne JSON to `stage`, `verdict`, `summary`, `findings` i `resolved`. Ka
 {"stage":"cases","verdict":"CHANGES","summary":"Test pomija zapis po odmowie.","findings":[{"id":"C1","priority":"P2","severity":"should","where":"AC1, nowe ID i rabat 41%","evidence":"Zapis przed zwróceniem 400 przeszedłby test sprawdzający wyłącznie status.","fix":"Sprawdź brak zamówienia i faktury po odpowiedzi."}],"resolved":[]}
 ```
 
-Dopuszczalne identyfikatory mają jedną wielką literę i od jednej do trzech cyfr. Użyj różnych identyfikatorów w obu listach. `resolved` może zawierać tylko wcześniejsze otwarte uwagi. Obecność `blocker` lub `should` wymaga `CHANGES`. Przy samych `nit` albo braku uwag obowiązuje `APPROVE`.
+Odpowiedź może zawierać do 20 uwag w `findings` i do 60 identyfikatorów w `resolved`. Pola tekstowe `summary`, `where`, `evidence` i `fix` muszą być niepuste i mieć najwyżej 1600 znaków każde. Dopuszczalne identyfikatory mają jedną wielką literę i od jednej do trzech cyfr. Użyj różnych identyfikatorów w obu listach. `resolved` może zawierać tylko wcześniejsze otwarte uwagi. Obecność `blocker` lub `should` wymaga `CHANGES`. Przy samych `nit` albo braku uwag obowiązuje `APPROVE`.
 
 ## Granice oceny
 
-Program pomija wygenerowany plik `tools/graph/starter/graph.json` w tekście zmian dla modelu. Pełna weryfikacja obejmuje go w indeksie Git. Dokumenty zadania są osobną częścią pakietu. Git może pokazać jedynie informację o zmianie pliku binarnego. Przejrzyj potrzebne pliki źródłowe i sprawdź stan katalogu. Limit tekstu różnic wynosi 180 000 znaków dla CASES i 360 000 dla wdrożenia. Większy zakres podziel przed kolejną recenzją. Lokalny zapis nie poświadcza wykonania pracy przez konkretny model.
+W różnicach wdrożenia od BUILD program pomija treść wygenerowanego pliku `tools/graph/starter/graph.json`. Pełna weryfikacja obejmuje go w indeksie Git. Dokumenty zadania są osobną częścią pakietu. Git może pokazać jedynie informację o zmianie pliku binarnego. Przejrzyj potrzebne pliki źródłowe i sprawdź stan katalogu. Limit tekstu różnic wynosi 180 000 znaków dla CASES i 360 000 dla wdrożenia. Większy zakres podziel przed kolejną recenzją. Lokalny zapis nie poświadcza wykonania pracy przez konkretny model.
 
 Jeśli w interfejsie nie widzisz uruchomienia, sprawdź listę subagentów, zaufanie do projektu, wybór katalogu głównego i politykę narzędzi w kliencie. Sprawdź `pnpm factory status <id>`. Po przerwaniu wróć w czacie do tego samego identyfikatora. Zobacz [przebieg rozmowy](factory-loop.md).
 

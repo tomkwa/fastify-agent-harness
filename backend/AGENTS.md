@@ -56,7 +56,7 @@ For other tasks, go straight to the matching local procedure below.
   from the package root and invoke the injected service.
   Cross-package relative imports, deep imports and private type imports are forbidden.
 - To add a module, follow [Add a module](.agents/skills/create-module/SKILL.md#add-a-module)
-  in order. The tools derive modules from the registry, and `pnpm check` names any missing step.
+  in order. The tools derive modules from the registry. `pnpm check` flags missing connections such as roles, migrations and route contracts.
 - Use explicit named exports in `src/index.ts`. Keep repositories and clients private.
   Shared rules live in `domain`, public shapes in `contracts`. For one behavior use
   `operations/<method>/execute.ts`, optional `decision.ts` and `postgres.ts`. Wire in `infrastructure`.

@@ -1,5 +1,7 @@
 # Jak zaprojektować modularny monolit Fastify, w którym agent łatwo znajduje właściwą zmianę
 
+> Archiwum sprzed migracji. [Obecna architektura](../backend/ARCHITECTURE.md).
+
 **Decyzja projektowa do oceny · 20 grudnia 2026**  
 Zakres obejmuje Node 24, TypeScript, Fastify, pnpm, Kysely i PostgreSQL, bez workerów. Punktem odniesienia jest lokalna wersja Fastify Factory Vertical z jednym endpointem i modułami Orders oraz Billing. Prototypy opisane poniżej są częścią dokumentacji. Zachowanie aplikacji, publiczne API, struktura katalogów produkcyjnych oraz obowiązujące bramki pozostały bez zmian.
 

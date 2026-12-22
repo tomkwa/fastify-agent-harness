@@ -1,5 +1,7 @@
 # Przebieg decyzji w próbie price-preview
 
+> Archiwum pilotażu wyceny. [Aktualny starter](../START.md).
+
 Werdykty pochodzą z niezależnych sesji recenzentów. Obie odpowiedzi produktowe to oznaczone dane demonstracyjne. Pełne odpowiedzi i odwołania do wersji są w [dzienniku](stages/ledger.json).
 
 ## 1. IDEA · recenzent · APPROVE

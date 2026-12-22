@@ -1,8 +1,24 @@
 # Fastify Dune v2
 
-Otwórz [backend](backend/README.md) jako katalog projektu. Zmiany są już zintegrowane. Instrukcje pierwszego uruchomienia i przykładową wiadomość do agenta znajdziesz w [START.md](START.md).
+Zacznij od [START.md](START.md). Znajdziesz tam instrukcję dla klonu Git i ZIP-a oraz przykładową wiadomość do agenta.
 
-## Co zawiera wydanie
+## Po wydaniu v2
+
+- `662f947` i `1ba9052` pozwalają [zaktualizować bazę funkcji](backend/docs/factory-loop.md#gdy-main-zmieni-się-w-trakcie-pracy) i określają [wyjątek dla dokumentacji](backend/docs/factory-loop.md#zmiany-tylko-w-dokumentacji). Hook Stop rozpoznaje zapisane porażki testów akceptacyjnych, także HTTP. Narzędzia korzystają ze wspólnego [rejestru modułów](backend/docs/architecture.md#rozbudowa-projektu).
+- `024b0ff` rozszerza [weryfikację](backend/docs/verification.md) o kontrolę mutacji, uprawnień, pominiętych testów HTTP i słabych asercji. Pre-push sprawdza wysyłany commit. W sesjach Claude Code z hookami zrealizowano trzy zadania od rozmowy do wysłania gałęzi.
+- `2e9eef0` wprowadza [otwarte kwestie w SPEC](backend/docs/factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji) i wymaga wyprowadzania oczekiwań testów z zatwierdzonych kryteriów. W dwóch kolejnych sesjach Claude Code przygotowano lokalne szkice PR. Testy wykryły każdą z ośmiu wprowadzonych usterek. Sesje obejmowały jeden model. W osobnym porównaniu 96 przebiegów nowa instrukcja `write-tests` dała taką samą wykrywalność błędów przy mniejszej liczbie testów. Nie wykazano poprawy jakości testów.
+
+### Wyniki lokalne po czterech zmianach (`2e9eef0`, odświeżona migawka)
+
+| Kontrola | Wynik |
+| --- | --- |
+| `pnpm verify` | 236/236 testów narzędzi, 26/26 pozycji HTTP, 7 scenariuszy wykonanych po jednym razie, 26 oczekiwanych odmów PostgreSQL. Żadna mutacja logiki nie przetrwała |
+| `pnpm test:mutation --force` | 90 testów Vitest, 177/177 wykrytych mutacji w [wybranych plikach](backend/stryker.config.json) |
+| `pnpm test:factory` | 51/51, wchodzą również do `verify` |
+| `pnpm factory:demo` | 8 etapów, 10 symulowanych recenzji, dwie symulowane zgody, lokalny szkic PR |
+| `pnpm test:graph:live` | 6/6. Odświeżona [migawka](backend/docs/graphify.md) zawiera 125 węzłów i 243 krawędzie |
+
+## Co zawierało pierwotne wydanie v2 (`9cf66f2`)
 
 - Oba endpointy przyjmują ten sam dokładny zapis liczb całkowitych. Odrzucają ułamki, które po konwersji do JavaScript wyglądałyby jak liczby całkowite. Obsługują pojedynczy wiodący BOM.
 - Orders i Billing odrzucają niepoprawne identyfikatory z niesparowanym surogatem lub NUL przed zapisem. Walidator liczb ma testy jednostkowe i wchodzi do analizy mutacyjnej.
@@ -15,7 +31,7 @@ Otwórz [backend](backend/README.md) jako katalog projektu. Zmiany są już zint
 
 [Specyfikacja](przyklad-v2/SPEC.md), [plan](przyklad-v2/PLAN.md) i [test QTE-05](przyklad-v2/QTE-05.txt) pokazują, jak ustalić dokładny kontrakt pola `savedCents` przed edycją. To oddzielne ćwiczenie. W działającym API podgląd zwraca wyłącznie `amountCents`. Dokumenty przykładu nie stanowią zgody użytkownika. Katalogi pilot i research zachowują materiały historyczne z wcześniejszego wydania.
 
-## Jak sprawdzono paczkę
+## Archiwalne wyniki pierwotnego wydania v2
 
 | Kontrola | Wynik |
 | --- | --- |
@@ -28,7 +44,7 @@ Otwórz [backend](backend/README.md) jako katalog projektu. Zmiany są już zint
 
 Polecenie `pnpm flow POST /orders` pokazuje [pełną ścieżkę TypeScript](weryfikacja-v2/flow.txt). Natywne zapytanie grafowe ma limit sześciu krawędzi, a ścieżka do faktury ma osiem. [Wynik wyszukiwania ścieżek skierowanych](weryfikacja-v2/graph-path.txt) potwierdza oba końce. To informacja o kodzie. Zapisy w bazie sprawdzają testy HTTP.
 
-Powtórz próbę TCP po instalacji zależności w katalogu backend.
+Żeby powtórzyć próbę TCP, w przygotowanym projekcie po instalacji zależności wskaż skrypt z katalogu dystrybucji. Dla ZIP-a z zachowanym układem katalogów wykonaj
 
 ```sh
 pnpm build
@@ -37,6 +53,6 @@ node ../weryfikacja-v2/smoke.mjs
 
 Weryfikacja lokalna korzystała z Node 24.24.0, pnpm 11.25.0 i wcześniej zainstalowanych zależności dla identycznego pnpm-lock.yaml. Próba świeżej instalacji offline zatrzymała się na braku metadanych rejestru. Przy pierwszej instalacji zapewnij dostęp do rejestru. Wydanie nie zawiera node_modules ani środowiska Python.
 
-Pełne verify i demo uruchomiono po rozpakowaniu. Po ostatniej zmianie dotyczącej ignorowania znacznika Graphify, dokumentacji i manifestu ponowiono inicjalizację Git, instalację hooków, kompilację, [pnpm check](weryfikacja-v2/check.txt), próby HTTP oraz integrację Graphify. Uruchomienie nowego zadania high po zapytaniu grafowym potwierdziło tryb proof. Samo historyczne demo używa high legacy. Próby nie obejmowały rzeczywistych sesji edytorów, zdalnego CI ani publikacji PR.
+Pełne verify i demo uruchomiono po rozpakowaniu. Po ostatniej zmianie dotyczącej ignorowania znacznika Graphify, dokumentacji i manifestu ponowiono inicjalizację Git, instalację hooków, kompilację, [pnpm check](weryfikacja-v2/check.txt), próby HTTP oraz integrację Graphify. Uruchomienie nowego zadania high po zapytaniu grafowym potwierdziło tryb proof. Samo historyczne demo używa high legacy. Próby przy pierwotnym wydaniu v2 nie obejmowały rzeczywistych sesji edytorów, zdalnego CI ani publikacji PR.
 
 Jeżeli aktualizujesz istniejącą instalację, sprawdź zamówienia oczekujące na fakturę. Stare żądanie z ułamkiem, który poprzednia wersja zaokrąglała, może teraz zwrócić 400. Ponowienie wymaga zgodności z utrwalonymi wartościami i zachowania ID. Przykładowe API nie uwierzytelnia klientów ani nie ustala prawa do rabatu.

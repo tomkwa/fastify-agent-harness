@@ -1,6 +1,6 @@
 # Jak sprawdzić operację bez czytania całego repozytorium
 
-Archiwalne instrukcje. Użyj [wymaganej wersji startera](../README.md).
+Archiwalne instrukcje. Użyj [wymaganej wersji startera](../README.md). [Obecna architektura](../../backend/ARCHITECTURE.md).
 
 Po instalacji z lockfile uruchom polecenia z katalogu projektu. Poniżej pokazano badanie `POST /orders`. Żaden ze skryptów w tym katalogu nie zastępuje istniejących bramek. Nie są podłączone do CI ani wywoływane automatycznie przy każdej wiadomości.
 

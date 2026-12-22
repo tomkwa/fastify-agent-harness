@@ -2,7 +2,11 @@
 
 ## Who
 
-Klient sklepu widzi podsumowanie przed zakupem. Ten przykład przyjmuje nazwę pola `savedCents` jako decyzję do zatwierdzenia.
+Klient sklepu widzi podsumowanie przed zakupem. To propozycja zmiany do [zatwierdzenia w rozmowie](../backend/docs/factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji). Obecnie podgląd zwraca tylko `amountCents`.
+
+## Open choices
+
+Dla 100 centów bez rabatu można pominąć `savedCents` albo zwrócić zero. Proponuję `{"amountCents":100,"savedCents":0}`, żeby każda poprawna odpowiedź miała te same pola (AC2).
 
 ## Outcome
 

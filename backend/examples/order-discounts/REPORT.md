@@ -1,6 +1,8 @@
 # Rabaty od pomysłu do lokalnego szkicu PR
 
-W katalogu `modular-harness` użyj Git, Node.js 24 od wersji 24.14 i pnpm 11.25.0. Uruchom polecenia jako zwykły użytkownik, aby testy mogły wystartować PostgreSQL.
+> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+
+W [katalogu projektu](../../README.md#przygotuj-projekt) użyj Git, Node.js 24 od wersji 24.14 i pnpm 11.25.0. Uruchom polecenia jako zwykły użytkownik, aby testy mogły wystartować PostgreSQL.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -11,7 +13,7 @@ Po instalacji demo działa offline. [Skrypt](../../tools/delivery/replay.mjs) tw
 
 ## Co zobaczysz
 
-Przykład dotyczy pieniędzy, migracji i ponowień, więc korzysta z trybu `high`. Pojawi się osiem etapów, dziesięć [symulowanych odpowiedzi recenzenta](rounds.json) i dwie symulowane zgody. Skrypt sprawdza każdą odpowiedź oraz ponowną ocenę wszystkich sześciu uwag. W normalnej [pracy w czacie](../../docs/factory-loop.md) kolejne recenzje wykonują subagenci, a użytkownik decyduje osobno o specyfikacji i planie.
+Przykład dotyczy pieniędzy, migracji i ponowień, więc odtwarzamy go w trybie `high legacy`. Pojawi się osiem etapów, dziesięć [symulowanych odpowiedzi recenzenta](rounds.json) i dwie symulowane zgody. Skrypt sprawdza każdą odpowiedź oraz ponowną ocenę wszystkich sześciu uwag. W normalnej [pracy w czacie](../../docs/factory-loop.md) kolejne recenzje wykonują subagenci, a użytkownik decyduje osobno o specyfikacji i planie.
 
 | Etap | Rundy | Wynik |
 | --- | ---: | --- |

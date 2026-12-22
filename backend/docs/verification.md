@@ -13,9 +13,19 @@
 | `pnpm verify` | Pełna kontrola bieżącego startera, w tym testy narzędzi projektu, bazy, HTTP i mutacje. Poza zakresem są demo i integracja z natywnym Graphify |
 | `pnpm test:graph:live` | Osobne sprawdzenie ekstraktora, obserwacji zmian i MCP po `pnpm graph:setup` |
 
-Dla aktywnego zadania użyj `pnpm factory prove <id>`, żeby powiązać pełną weryfikację z zawartością indeksu Git. Samodzielne `pnpm verify` nie zapisuje takiego potwierdzenia. Rozpoczęcie kolejnej weryfikacji przez `prove` unieważnia stary wynik. Po błędzie lub przerwaniu uruchom ją ponownie.
+Dla aktywnego zadania użyj `pnpm factory prove <id>`, żeby powiązać pełną weryfikację z zawartością indeksu Git poza `.features/`. Samodzielne `pnpm verify` nie zapisuje takiego potwierdzenia. Tuż przed uruchomieniem `verify` polecenie `prove` unieważnia stary wynik. Po błędzie lub przerwaniu ponów `prove`.
 
-W kontroli HTTP używaj zwykłego `await t.test(...)` z dosłownym tytułem. Pełny przebieg porównuje nazwę i położenie zarejestrowanego podtestu z deklaracją w źródle. Pominięcie i TODO nie są zaliczeniem. Przy błędzie raportu w Factory uruchom `pnpm test:http` bez niestandardowego reportera w NODE_OPTIONS, aby zobaczyć szczegóły.
+W kontroli HTTP używaj zwykłego `await t.test(...)` z dosłownym tytułem. Pełny przebieg porównuje nazwę i położenie zarejestrowanego podtestu z deklaracją w źródle. Pominięcie lub TODO powoduje błąd `[MAP]` także w teście HTTP bez ID scenariusza. Przy błędzie raportu w Factory uruchom `pnpm test:http` bez niestandardowego reportera w NODE_OPTIONS, aby zobaczyć szczegóły.
+
+## Siła testów
+
+- `pnpm check:lint` sprawdza [pliki Vitest](../oxlint.config.ts). Zgłasza m.in. brak rozpoznanej asercji, warunkowe lub samodzielne `expect`, pominięte i zakomentowane testy, TODO, powtarzające się tytuły oraz zakazane metody, np. `toBeTruthy` i `toMatchSnapshot`. Lint nie rozpozna, że oczekiwaną kwotę obliczył kod poddawany testowi. [Recenzent](review.md) wyprowadza ją z zatwierdzonego kryterium akceptacji.
+- `pnpm test:mutation` wymaga łącznego wyniku co najmniej 80% dla [domeny, plików execute i decision oraz walidatora liczb JSON](../stryker.config.json). W `verify` działa przyrostowo. Aby pominąć pamięć podręczną jak w CI, użyj `pnpm test:mutation --force`.
+- Potem `pnpm check:survivors` czyta `reports/mutation/mutation.json`. Nawet jeden wynik `Survived` dla mutacji logiki powoduje błąd `[TEST-001]`. [Skrypt](../tools/harness/survivors.mjs) pomija tylko mutacje literału tekstowego na początku wywołania `new Error`, `new TypeError` lub `new RangeError`. Zmiana tekstu statusu nadal się liczy. Dla `NoCoverage` skrypt wypisuje `NOTE`. Sprawdź, który test HTTP wykonuje ten kod. Stryker uruchamia tylko Vitest.
+
+## Co sprawdzają pozostałe kontrole
+
+`pnpm test:db` sprawdza odmowy PostgreSQL i [efektywne uprawnienia do tabel i kolumn](database.md#jak-odczytać-wynik-testu). [Hook pre-push](hooks.md#pierwsze-uruchomienie) uruchamia `pnpm check` dla wysyłanego commitu. Ten zestaw obejmuje lint i Vitest. Pełne testy HTTP, uprawnień i mutacji wykonują `pnpm verify` oraz [zadanie CI verify](../README.md#ochrona-zmian-na-githubie).
 
 ## Materiały z wcześniejszych wydań
 
@@ -25,11 +35,11 @@ Historyczne wyniki dotyczą ówczesnego kodu. W szczególności dawne opisy sied
 
 ## Archiwalna weryfikacja wersji bazowej
 
-Poniższy zapis pochodzi z pierwszego startera Fastify sprzed rabatów i /factory.
+Poniższy zapis do końca strony pochodzi z pierwszego startera Fastify sprzed rabatów i /factory. Ścieżki i wyniki dotyczą tamtej wersji. Linki do kodu prowadzą do dzisiejszych odpowiedników. Wróć do [aktualnych kontroli](#weryfikacja-startera).
 
 Weryfikacja obejmowała rozpakowanie archiwum do nowego katalogu, utworzenie repozytorium Git oraz instalację z zamrożonym lockfile. Wykonano demo z bazą, generowanie kontekstu dla trasy, testy jednostkowe i pełne sprawdzenie przez `pnpm verify` oraz oddzielne testy `pnpm test:graph:live`. Lista testów oraz ich czasy są w [zapisie przebiegu](test-run.txt).
 
-**Środowisko** Linux x86-64, Node 24.24.0, pnpm 11.25.0, Fastify 5.12.10, TypeScript 6.0.3, PostgreSQL 18.7, uv 0.13.15, Python 3.12.16 oraz graphifyy 0.9.131. Zależności instalowano z uwzględnieniem lokalnego magazynu pnpm. Odtworzenie całego zestawu umożliwia `pnpm verify`. Aby wymusić odrzucenie pamięci podręcznej mutacji, uruchom dodatkowo `pnpm test:mutation --force`.
+**Środowisko** Linux x86-64, Node 24.24.0, pnpm 11.25.0, Fastify 5.12.10, TypeScript 6.0.3, PostgreSQL 18.7, uv 0.13.15, Python 3.12.16 oraz graphifyy 0.9.131. Zależności instalowano z uwzględnieniem lokalnego magazynu pnpm.
 
 | Zakres | Wynik | Co potwierdza |
 | --- | ---: | --- |

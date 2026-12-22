@@ -1,6 +1,6 @@
 # Procedury dla agentów
 
-Otwórz katalog główny repozytorium i rozpocznij nową sesję. Zestaw zawiera 21 lokalnych procedur. Opisują kolejność pracy oraz komendy weryfikujące. Za odrzucanie naruszeń odpowiadają kontrole uruchamiane przez skrypty, hooki i CI.
+Otwórz [katalog główny startera](../README.md#przygotuj-projekt) i rozpocznij nową sesję. Zestaw zawiera 21 lokalnych procedur. Opisują kolejność pracy oraz komendy weryfikujące. Za odrzucanie naruszeń odpowiadają kontrole uruchamiane przez skrypty, hooki i CI.
 
 | Klient | Instrukcje i źródło procedur | Przykład wywołania |
 | --- | --- | --- |
@@ -12,11 +12,13 @@ Dla zleceń produktowych agent sam stosuje [proces factory](factory-loop.md). W 
 
 > Dodaj endpoint odczytujący kwotę faktury po numerze zamówienia. Dla nieistniejącej faktury ma zwracać 404.
 
-Jeżeli klient nie pokazuje menu, wskaż mu bezpośrednio `.agents/skills/module-integration/SKILL.md`. W przypadku powtarzających się wpisów sprawdź wersję klienta i inne katalogi użytkownika. Cursor od wersji 3.17 ma [poprawkę dotyczącą duplikatów](https://forum.cursor.com/t/excessive-token-usage-cursor-auto-loads-too-many-skills-from-claude-skills-at-conversation-start/160677/16). Dodatkowa kopia w `.cursor/skills/` jest zbędna.
+Jeżeli klient nie pokazuje menu, wskaż mu bezpośrednio `.agents/skills/module-integration/SKILL.md`. W przypadku powtarzających się wpisów sprawdź wersję klienta i inne katalogi użytkownika. Zobacz też [informację o poprawce dotyczącej duplikatów w Cursor](https://forum.cursor.com/t/excessive-token-usage-cursor-auto-loads-too-many-skills-from-claude-skills-at-conversation-start/160677/16). Dodatkowa kopia w `.cursor/skills/` jest zbędna.
 
 ## Wybór procedury
 
-W [trybie high](high-risk.md) `factory` automatycznie włącza etap `cases` po zaakceptowaniu planu. Agent korzysta wtedy z `write-tests` i zleca recenzję. W trybie standardowym robi to `implement-feature` przed wdrożeniem. Etap nie ma osobnego skrótu. Polecenie `build` wymaga ukończonej recenzji przypadków w tym trybie.
+W [trybie high](high-risk.md) po akceptacji planu agent pisze testy w CASES i zleca ich niezależną recenzję. CASES nie ma osobnego skrótu. Dopiero pozytywna recenzja otwiera BUILD. W trybie standardowym agent pisze testy w BUILD.
+
+Gdy brakuje `CASES.md` w trybie high lub `BUILD.md` w trybie standardowym, `pnpm factory run <id>` poleca przed pierwszym testem przeczytać [`.agents/skills/write-tests/SKILL.md`](../.agents/skills/write-tests/SKILL.md). Ustal oczekiwany wynik na podstawie zatwierdzonego kryterium akceptacji (AC). Kod pomaga znaleźć przypadki. Jeśli AC nie rozstrzyga wyniku, wróć do [SPEC](factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji). Wskaż błędną implementację, którą odrzuci nowy test. Jeśli istniejący test już ją odrzuca, nie dodawaj kolejnego.
 
 | Procedura | Kiedy ją uruchomić |
 | --- | --- |

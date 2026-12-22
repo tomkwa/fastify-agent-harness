@@ -11,7 +11,7 @@ pnpm test:db
 
 Każde polecenie uruchamia własny serwer PostgreSQL z pakietu `embedded-postgres`. Serwer nasłuchuje na losowym porcie interfejsu `127.0.0.1`, wymaga hasła SCRAM i korzysta z nowego katalogu tymczasowego. Po zakończeniu skrypt zatrzymuje serwer i usuwa katalog. Do tego wariantu wystarczą Node, pnpm i obsługiwana platforma z prawem wykonywania binariów. PostgreSQL odmawia pracy jako root.
 
-Skrypt startowy tworzy trzy losowe hasła. Aplikacja dostaje wyłącznie adresy dwóch połączeń aplikacyjnych w osobnym procesie. Nawet przy ustawionych w powłoce `ORDERS_DATABASE_URL` i `BILLING_DATABASE_URL` testy kierują ruch do nowej bazy.
+Skrypt tworzy losowe hasło administratora i osobne hasło dla każdego modułu. Proces demonstracyjny otrzymuje wyłącznie adresy połączeń aplikacyjnych. Nawet przy ustawionych w powłoce `ORDERS_DATABASE_URL` i `BILLING_DATABASE_URL` testy kierują ruch do nowej bazy.
 
 Oczekiwany wynik demonstracji
 
@@ -36,7 +36,7 @@ Oczekiwany wynik demonstracji
 
 Test sprawdza właścicieli tabel i zgodność schematów z `tools/architecture/modules.json`. Uruchamia dwie kopie demonstracji równolegle, następnie powtarza operację. Sprawdza faktyczny stan obu tabel i reakcję na różne kwoty pod tym samym identyfikatorem.
 
-Moduły, loginy i schematy test bierze z rejestru, a tabele każdego schematu z katalogu PostgreSQL po migracjach. Każdy login jest sprawdzany wobec każdej tabeli każdego innego modułu. Moduł bez tabeli albo tabela poza schematami modułów kończą test błędem. W starterze dwa loginy przechodzą po 13 celowo zabronionych operacji, razem 26. Każda musi zakończyć się dokładnie `SQLSTATE 42501`. Błędne hasło, brak tabeli lub błąd składni powodują porażkę testu.
+Moduły, loginy i schematy test bierze z rejestru, a tabele każdego schematu z katalogu PostgreSQL po migracjach. Każdy login jest sprawdzany wobec każdej tabeli każdego innego modułu. Moduł bez tabeli albo tabela poza schematami modułów kończą test błędem. Każda zabroniona operacja musi zakończyć się dokładnie `SQLSTATE 42501`. Błędne hasło, brak tabeli lub błąd składni powodują porażkę testu.
 
 | Próby na każdy login | Liczba |
 | --- | ---: |
@@ -49,6 +49,8 @@ Moduły, loginy i schematy test bierze z rejestru, a tabele każdego schematu z 
 | Obcy SELECT po chwilowym nadaniu samego USAGE na schemat | 1 na obcą tabelę |
 
 Test kontroluje też zapis do nowej tabeli z sekwencją po migracji. To sprawdza, czy wdrożenie kolejnej tabeli zachowa dostęp aplikacji.
+
+Na końcu [test](../tools/db/test.mjs) sprawdza efektywne uprawnienia każdego loginu do tabel i kolumn w schematach modułów, w tym nadane przez `PUBLIC`. Dopuszcza tylko `SELECT` i `INSERT` we własnym schemacie. Nadmiarowe prawo, np. `TRUNCATE` albo `UPDATE` jednej kolumny, powoduje błąd. Wynik wskazuje login, uprawnienie, tabelę i ewentualnie kolumny. Zatwierdzony wyjątek wpisz jako dokładny wiersz oczekiwanego wyniku w porównaniu `excess`. Pozostałe próby odmowy nadal obowiązują.
 
 ## Opcjonalna baza deweloperska w Docker Compose
 
@@ -92,6 +94,6 @@ Przed wznowieniem ruchu możesz wrócić do zgodnej wersji aplikacji i bazy z ko
 ## Zmiana schematu
 
 1. Dodaj plik z kolejnym numerem w `db/migrations/<moduł>/`. Użyj `BEGIN`, `SET LOCAL ROLE <moduł>_owner` i `COMMIT`.
-2. Dodaj ścieżkę do `db/compose-init.sql` dla nowych wolumenów. Skrypt testowy zbiera pliki SQL automatycznie w kolejności nazw.
+2. Dodaj ścieżkę do `db/compose-init.sql` dla nowych wolumenów. Skrypt testowy najpierw migruje moduły, od których zależy dany moduł. W każdym katalogu wykonuje pliki SQL w kolejności nazw.
 3. Dla istniejącej bazy zastosuj nową migrację osobno, z konta uprawnionego do przejścia na właściciela. Wykonaj ją najpierw na kopii z danymi. Bootstrap tworzy role w całym klastrze i jest przeznaczony do jednorazowego użycia na nowej bazie deweloperskiej.
 4. Zaktualizuj typy Kysely i sprawdź `pnpm test:db`. Przy kolejnym module rozszerz bootstrap i Compose według [kroków dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Testy bazy biorą moduły z rejestru, a tabele z katalogu PostgreSQL.

@@ -22,7 +22,7 @@ Obie kontrole statyczne korzystają z [rejestru modułów](../tools/architecture
 | `operations/<method>/execute.ts` | Własna domena, typy własnych kontraktów i dozwolonych sąsiadów, decyzja z tego samego katalogu. Zależności przekazane przez argumenty |
 | `operations/<method>/postgres.ts` | Typy Kysely, własnych kontraktów, domeny i tej samej operacji. Połączenie dostaje z fabryki |
 | `infrastructure` | Fabryka otwiera własną pulę pg i składa operacje z adapterami. Może używać publicznych typów dozwolonych sąsiadów |
-| `tests` | Własne pliki i Vitest. Testy bazodanowe z surowym SQL działają osobno w `tools/db` |
+| `tests` | Własne pliki, Vitest i publiczne API dozwolonych modułów. Testy bazodanowe z surowym SQL działają osobno w `tools/db` |
 
 Przykład zgodnego importu po stronie Orders w fabryce serwisu
 
@@ -59,7 +59,7 @@ Dostęp do `createBilling` w kodzie produkcyjnym innego modułu narusza regułę
 
 ## Rozbudowa projektu
 
-- **Kolejny moduł.** Po zatwierdzeniu specyfikacji i planu wykonaj po kolei [kroki dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Narzędzia nie wymieniają modułów z nazwy. Listę modułów, ich role, schematy, katalogi migracji i adresy baz wyprowadza z rejestru [jeden plik](../tools/architecture/modules.ts). `pnpm check:policy` kończy się błędem z nazwą modułu, gdy brakuje któregoś elementu. `pnpm test:db` i `pnpm test:http` obejmują nowy moduł bez zmian w `tools/`.
+- **Kolejny moduł.** Po zatwierdzeniu specyfikacji i planu wykonaj po kolei [kroki dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Listę modułów, ich role, schematy, katalogi migracji i adresy baz wyprowadza z rejestru [jeden plik](../tools/architecture/modules.ts). `pnpm check:policy` wymaga m.in. pliku `.test.ts` w katalogu testów modułu lub własnej trasy. Moduł z trasą może przejść bez testów jednostkowych. `pnpm test:db` automatycznie obejmuje nowy login i tabele. Scenariusze HTTP dodaj do [zestawu testów](../tools/db/http.test.mjs).
 - **Biblioteka zewnętrzna.** W starterze lista jest zamknięta. Rozszerz funkcję `edge` w kontroli AST tylko dla potrzebnej warstwy i dopisz przypadek negatywny. Analogicznie potraktuj nowe, świadomie dopuszczane użycia I/O.
 - **Migracje.** Użyj numeru z co najmniej trzech cyfr oraz składni jak w istniejących plikach. Kontrola statyczna sprawdza konwencję pliku. PostgreSQL weryfikuje uprawnienia przy wykonaniu zapytania. Nie uruchamiaj niezaufanych migracji z dostępem administratora do trwałej bazy.
 - **Duplikacja.** JSCPD odrzuca każdy wykryty klon w kodzie produkcyjnym przy progach 8 linii i 70 tokenów. Krótsze fragmenty i odmienne implementacje tej samej reguły mogą przejść. Dla niezależnych kontekstów biznesowych oceń najpierw, czy reguła naprawdę ma jednego właściciela.

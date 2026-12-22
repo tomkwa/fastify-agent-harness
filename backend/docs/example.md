@@ -10,7 +10,7 @@ Kwota jest całkowitą liczbą centów. Oba moduły akceptują wartości od 1 do
 
 ## Kontrakt HTTP
 
-W `POST /orders` prześlij JSON z polami `orderId` (1–128 znaków, przynajmniej jeden niebędący białym znakiem, bez NUL i niesparowanych surogatów) i `amountCents` (cena wyjściowa). Opcjonalne `discountPct` jest liczbą całkowitą od 0 do 50. Brak pola oznacza 0%. Dodatkowe pola, liczby zapisane tekstem, ułamki procenta i `null` są odrzucane. Limit treści to 16 KiB.
+W `POST /orders` prześlij JSON z polami `orderId` (1–128 znaków, przynajmniej jeden niebędący białym znakiem, bez NUL i niesparowanych surogatów) i `amountCents` (cena wyjściowa). Opcjonalne `discountPct` jest liczbą całkowitą od 0 do 50. Brak pola oznacza 0%. Dodatkowe pola, liczby zapisane tekstem, ułamki procenta i `null` są odrzucane. Limit treści to 16 KiB. Obie trasy sprawdzają [zapis liczb w JSON](../apps/api/src/integer-json.ts). Na przykład `100e-2` oznacza jeden. Rabat `1e-500` zostanie odrzucony, choć po konwersji do liczby JavaScript dałby zero.
 
 Po uruchomieniu `pnpm dev` wypróbuj rabat 50% na zamówieniu za 101 centów.
 

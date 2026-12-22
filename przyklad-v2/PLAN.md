@@ -12,6 +12,8 @@
 
 Proof T1 http | QTE-05 returns savedCents after rounding without writes
 
-W Orders użyj już obliczonej należności. Zmień typ odpowiedzi podglądu, wynik operacji i serializację HTTP. Utrzymaj osobny kontrakt zakupu. Uaktualnij kartę operacji i testy ścisłego kształtu JSON, w tym test właściciela ceny w BUILD. Dodaj próbę QTE-05 po zdefiniowaniu funkcji preview i state w tools/db/http.test.mjs. Sprawdź również dotychczasowe scenariusze zakupu i błędnego podglądu.
+Po osobnym zatwierdzeniu [SPEC](SPEC.md) i planu rozpocznij [CASES](../backend/docs/high-risk.md). Dodaj [próbę QTE-05](QTE-05.txt) po definicjach `preview` i `state` w [testach HTTP](../backend/tools/db/http.test.mjs). Zaktualizuj tam i w [testach Orders](../backend/packages/orders/tests/quote.test.ts) ścisłe oczekiwania dla poprawnego podglądu. Przy podstawionej należności 47 z ceny 101 oczekuj oszczędności 54. Sprawdź RED i zleć recenzję testów.
+
+W BUILD użyj w Orders już obliczonej należności. Zmień typ odpowiedzi podglądu, wynik operacji i serializację HTTP. Utrzymaj osobny kontrakt zakupu. Uaktualnij kartę operacji i [test właściciela ceny](../backend/tools/db/price-owner.test.mjs), który leży poza zakresem CASES. Zachowaj ocenione testy bez zmian. Sprawdź również dotychczasowe scenariusze zakupu i błędnego podglądu.
 
 Przed wdrożeniem sprawdź, czy klienci akceptują dodatkowe pole. Najpierw wydaj zgodnego klienta, jeśli odrzuca nową odpowiedź. Brak migracji. Wycofanie zmiany wymaga zachowania zgodności klienta z odpowiedzią bez savedCents.

@@ -1,5 +1,7 @@
 # Którą kwotę przyjmie Billing?
 
+> Archiwum sprzed migracji. [Obecna architektura](../../../backend/ARCHITECTURE.md).
+
 Obecne `placeOrder` prawidłowo przekazuje cenę po rabacie. TypeScript dopuszcza jednak także `billing.issue(input)`, gdy `input` ma typ wejścia `Orders.place`. Oba kontrakty wymagają `orderId` i `amountCents`. Dodatkowe pole `discountPct` w przekazanej zmiennej tego nie zmienia.
 
 Dla 101 centów i 50% rabatu oba wywołania `Orders.place` zwróciły 51 i status `invoiced`. Odczyt z jednorazowego PostgreSQL ujawnił różnicę.

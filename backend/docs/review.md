@@ -4,7 +4,7 @@ Starter zachowuje limit 50%. W [pilotażu na osobnej kopii](pilot.md) limit 40% 
 
 ## Co wymaga poprawki
 
-Recenzent wskazuje miejsce w kodzie lub dokumencie, konkretny warunek, naruszoną regułę, skutek i najmniejszą wystarczającą poprawkę. Gdy test zostaje usunięty lub zastąpiony, opisuje błędną implementację, którą dotąd wykrywał. Sprawdza, czy da się ją rozpoznać na danych dozwolonych po zmianie.
+Recenzent wskazuje miejsce w kodzie lub dokumencie, konkretny warunek, naruszoną regułę, skutek i najmniejszą wystarczającą poprawkę. Przed odczytaniem asercji [ustala oczekiwany wynik z zatwierdzonego AC](reviewer.md#kryteria-i-testy). Gdy test zostaje usunięty lub zastąpiony, opisuje błędną implementację, którą dotąd wykrywał. Sprawdza, czy da się ją rozpoznać na danych dozwolonych po zmianie.
 
 | Priorytet | `severity` | Decyzja | Przykład |
 | --- | --- | --- | --- |
@@ -24,14 +24,10 @@ Częstość podawaj z okresem, źródłem i liczbą sytuacji narażonych na prob
 ## Dwie kontrole uruchamiane przez pnpm verify
 
 1. Testy modułu i HTTP sprawdzają oba przypadki połówki centa przy rabacie 25%. Dla 2 centów należność 1,5 zaokrągla się do 2. Dla 6 centów należność 4,5 zaokrągla się do 5. Dopiero drugi przypadek odróżnia przyjętą regułę od zaokrąglania do parzystej.
-2. W odizolowanym procesie testowym `tools/db/price-owner.test.mjs` zastępuje wynik obliczenia Orders kwotą 47 centów. Dla 101 centów i 40% zwykły wynik to 61. Test sprawdza dokładnie jedno wywołanie funkcji domenowej oraz 47 w zamówieniu, fakturze i HTTP. Wykrywa ponowne liczenie ceny na tej ścieżce nawet wtedy, gdy oryginalne wzory są zgodne. Po zmianie nazwy funkcji lub ścieżki kompilacji dostosuj podmianę modułu w teście. Za poprawność wzoru odpowiadają niezależne testy liczbowe.
+2. W odizolowanym procesie testowym `tools/db/price-owner.test.mjs` zastępuje wynik obliczenia Orders kwotą 47 centów. Dla 101 centów i 40% zwykły wynik to 61. Test sprawdza po jednym wywołaniu funkcji domenowej przy podglądzie i zakupie oraz 47 w obu odpowiedziach HTTP, zamówieniu i fakturze. Wykrywa ponowne liczenie ceny na tej ścieżce nawet wtedy, gdy oryginalne wzory są zgodne. Po zmianie nazwy funkcji lub ścieżki kompilacji dostosuj podmianę modułu w teście. Za poprawność wzoru odpowiadają niezależne testy liczbowe.
 
 Test przekazywania ceny obejmuje jeden scenariusz. Dla własnego projektu wybierz tylko kluczowe decyzje wymagające takiej kontroli. Nadal sprawdzaj zależności, uprawnienia SQL i przepływy warunkowe.
 
 ## Wyniki
 
 Zobacz [pilotaż trybu high](pilot.md) oraz [zakres weryfikacji](verification.md).
-
-### Wcześniejsze wydanie z kontrolą obliczeń
-
-`pnpm verify` przeszedł 132 testy mechanizmów projektu, 21 testów HTTP z PostgreSQL i 78 mutacji objętych konfiguracją. W oddzielnym przebiegu wykonano 6 testów Graphify i wymuszono ponowne uruchomienie mutacji. Testy z celowo wprowadzonymi usterkami oraz wyniki porównania instrukcji są w katalogu `../review-lab` obok `modular-harness` w tamtym wydaniu.

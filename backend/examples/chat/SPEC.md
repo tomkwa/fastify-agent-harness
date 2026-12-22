@@ -1,5 +1,7 @@
 # Rabat do 40% przy składaniu zamówienia
 
+> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+
 Kryteria dotyczą `POST /orders` z obsługiwanym żądaniem JSON, poprawnym `orderId` i kwotą początkową `amountCents` od 1 do 2 147 483 647 pełnych centów. O ile nie opisano konfliktu lub awarii, zakładamy nowy identyfikator i dostępne usługi.
 
 ## Kryteria akceptacji

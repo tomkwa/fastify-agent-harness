@@ -2,6 +2,19 @@
 
 [Mapa odpowiedzialności](ARCHITECTURE.md) · [Dodanie operacji](docs/operations.md) · [Reguły importów](docs/architecture.md) · [Jak czytać kartę operacji](docs/flow.md)
 
+## Przygotuj projekt
+
+Jeśli masz klon dystrybucji z katalogiem `backend/`, wyeksportuj sam starter. W katalogu głównym klonu wykonaj poniższe polecenia. Wybierz nowy katalog poza innymi repozytoriami Git.
+
+```sh
+mkdir ../my-project && git archive HEAD:backend | tar -x -C ../my-project
+cd ../my-project
+```
+
+Jeśli pobierasz ZIP dystrybucji, rozpakuj go poza repozytorium Git i wejdź do katalogu `backend`. Zachowaj ukryte pliki i katalogi. W obu wariantach otwórz w edytorze katalog z `AGENTS.md` i `pnpm-workspace.yaml`. Inicjalizacja w podkatalogu klonu zatrzyma się z komunikatem `[SETUP] A parent directory is already a Git repository.`
+
+Potrzebujesz Git, Node 24 od wersji 24.14 i pnpm 11.25.0. Użyj Linuxa, macOS lub WSL. Przy pierwszym uruchomieniu możesz [zlecić przygotowanie agentowi](#zacznij-w-t3-code) albo [wykonać polecenia ręcznie](#opcjonalne-uruchomienie-ręczne).
+
 ## Wypróbuj podgląd ceny
 
 Po uruchomieniu przykładowego API przez `pnpm dev` wyślij żądanie z drugiego okna.
@@ -14,15 +27,15 @@ Oczekiwany wynik to `{"amountCents":51}`. [Wycena](docs/features/orders.quote.md
 
 ## Zacznij w T3 Code
 
-1. Rozpakuj ZIP razem z ukrytymi katalogami. Otwórz katalog projektu zawierający `AGENTS.md`, `apps/`, `packages/` i `pnpm-workspace.yaml`. Na maszynie z projektem powinny być Git, Node 24 od wersji 24.14 i pnpm 11.25.0. Obsługiwane są Linux, macOS i WSL.
-2. Wybierz zalogowany Codex albo Claude Code z dostępem do narzędzi projektu i subagentów. Przejrzyj [hooki](docs/hooks.md) oraz akcje projektu i zaakceptuj te, którym ufasz. Do pierwszej pracy z rozpakowanym katalogiem bez Git użyj lokalnego wątku. Dla projektu już w Git możesz od razu użyć nowego worktree.
+1. Otwórz [przygotowany katalog](#przygotuj-projekt) w lokalnym wątku.
+2. Wybierz zalogowany Codex albo Claude Code z dostępem do narzędzi projektu i subagentów. Przejrzyj [hooki](docs/hooks.md) oraz akcje projektu i zaakceptuj te, którym ufasz. Jeśli projekt ma już własną historię Git, możesz użyć nowego worktree.
 3. Napisz w czacie, co ma się zmienić.
 
 > Zrób mi taki feature, żeby nowe zamówienia akceptowały maksymalnie 40% rabatu. Zachowaj możliwość identycznego ponowienia starych zamówień do 50%, także po awarii wystawiania faktury.
 
 Agent zacznie od prześledzenia `POST /orders` i `POST /orders/quote`. Trzeba ustalić też granicę rabatu w wycenie. W specyfikacji ustali, co ma się stać, gdy klient ponowi żądanie z inną ceną lub innym rabatem. [Historyczne wyniki tego pilota](docs/pilot.md) są dostępne osobno.
 
-**W rozmowie zatwierdzasz dwie rzeczy.** Najpierw sprawdzasz kryteria akceptacji i odpowiadasz np. „Akceptuję specyfikację”. Potem sprawdzasz plan zmian, testów i wycofania, po czym możesz odpowiedzieć „Akceptuję plan, wdrażaj”. Pytanie lub prośba o poprawki pozostawia decyzję otwartą. Agent sam obsługuje polecenia, identyfikatory i recenzje.
+**W rozmowie zatwierdzasz dwie rzeczy.** Najpierw rozpatrujesz [otwarte kwestie](docs/factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji) i sprawdzasz kryteria akceptacji i odpowiadasz np. „Akceptuję specyfikację”. Potem sprawdzasz plan zmian, testów i wycofania, po czym możesz odpowiedzieć „Akceptuję plan, wdrażaj”. Pytanie lub prośba o poprawki pozostawia decyzję otwartą. Agent sam obsługuje polecenia, identyfikatory i recenzje.
 
 - Pytanie „Jak działa naliczanie rabatu?” prowadzi wyłącznie do analizy.
 - Zwykła zmiana przechodzi siedem etapów. Przy podwyższonym ryzyku (`high`), np. zmianie kwot, jest ich osiem. Po zgodzie na plan agent pisze testy, uruchamia je na dotychczasowym kodzie i zleca ich niezależną recenzję. Po pozytywnej ocenie wdraża po jednym zachowaniu.
@@ -40,7 +53,7 @@ W dostarczonym kodzie maksymalny rabat wynosi **50%**. Zmniejszenie go do 40% to
 
 ## Opcjonalne uruchomienie ręczne
 
-Poniższe polecenia przydają się przy diagnostyce lub pracy poza czatem. Dla nowego ZIP-a skrypt inicjalizacji sprawdza listę plików dystrybucji i tworzy w tym katalogu jeden lokalny commit początkowy. Jeżeli historia Git już istnieje, pomija ten krok. Nie zastępuj istniejących hooków własnego repozytorium.
+Poniższe polecenia przydają się przy diagnostyce lub pracy poza czatem. Uruchom skrypt inicjalizacji przed edycją plików nowego projektu. Sprawdza zgodność plików z manifestem i tworzy w tym katalogu jeden lokalny commit początkowy. Jeżeli katalog projektu ma już własną historię Git, skrypt pomija ten krok. Nie zastępuj istniejących hooków własnego repozytorium.
 
 ```sh
 node tools/delivery/setup.mjs
@@ -98,7 +111,7 @@ flowchart TD
 
 ## Indeksowanie
 
-Dołączony indeks Graphify działa od razu z `brief`, `impact` i `flow`. Analiza TypeScript zawsze czyta bieżący kod. Przy nieaktualnym indeksie pomija dodatkowe wskazówki. Do automatycznej przebudowy grafu, natywnych zapytań lub MCP zainstaluj [uv](https://docs.astral.sh/uv/getting-started/installation/) i uruchom
+Sprawdź dołączony indeks przez `pnpm graph:status`. Po zmianie [indeksowanych plików](docs/graphify.md#zakres-indeksowania-i-awarie) stan `stale` oznacza, że `brief` i `flow` pomijają wskazówki z grafu, a `impact` wymaga odświeżenia. Analiza TypeScript czyta bieżący kod. Do automatycznej przebudowy grafu, natywnych zapytań lub MCP zainstaluj [uv](https://docs.astral.sh/uv/getting-started/installation/) i uruchom
 
 ```sh
 pnpm graph:setup
@@ -155,19 +168,21 @@ Pierwsza komenda sprawdza realne żądania TCP i potwierdza w PostgreSQL kolejno
 | `pnpm test:hooks` | Testy komunikatów i warunków zakończenia pętli oraz integracji z Git |
 | `pnpm test:harness` | Uszkodzone warianty projektu w katalogu tymczasowym, w tym testy hooków, uprawnień i mutacji |
 | `pnpm test:db` | Przepływ od zamówienia do faktury na PostgreSQL i kontrola uprawnień każdego loginu wobec każdego innego modułu |
-| `pnpm check:survivors` | Po mutacjach: błąd, gdy przeżyła choć jedna mutacja logiki |
+| `pnpm check:survivors` | Odrzuca [ocalałe mutacje logiki](docs/verification.md#siła-testów) z raportu Strykera |
 | `pnpm test:mutation --force` | Mutacje plików objętych konfiguracją, z pominięciem cache. Raport w `reports/mutation/mutation.html` |
-| `pnpm verify` | `check`, `test:harness`, `test:db`, `test:http` i Stryker z trybem przyrostowym |
+| `pnpm verify` | `check`, `test:harness`, `test:db`, `test:http` oraz Stryker w trybie przyrostowym i `check:survivors` |
 
 ## Agenci i Git
 
 1. Otwórz projekt w wybranym kliencie i zaakceptuj sprawdzone hooki repozytorium. W Codex i Claude Code sprawdź `/hooks`, w Cursor ustawienia Hooks. [Instrukcja aktywacji i diagnostyki](docs/hooks.md).
 2. Agent dobiera [procedury](docs/skills.md) do zadania. Po zmianie źródeł w `.agents/skills/` uruchom `pnpm skills:sync` i zatwierdź również kopie Claude Code.
-3. Hooki sprawdzają rozpoznawane edycje oraz koniec tury. Na gałęzi funkcji pre-commit sprawdza także gotowość do PR. Git kontroluje lint plików z indeksu i uruchamia `pnpm check` przed wysłaniem gałęzi.
+3. Hooki sprawdzają rozpoznawane edycje oraz koniec tury. Pre-commit uruchamia lint dla bieżących plików TypeScript wskazanych przez indeks. Na gałęzi funkcji sprawdza też gotowość do PR z [wyjątkiem dla scalenia main](docs/hooks.md#kiedy-i-co-działa). Pre-push uruchamia `pnpm check` dla wysyłanego commitu.
 
 ## Ochrona zmian na GitHubie
 
-[Workflow](.github/workflows/quality.yml) używa czystej instalacji i rzeczywistych testów na runnerze Ubuntu. Uruchamia się dla PR, kolejki scalania, push do main lub master, raz w tygodniu i na żądanie.
+GitHub nie uruchamia plików z `backend/.github/workflows/` w repozytorium dystrybucji. [Workflow](.github/workflows/quality.yml) działa po umieszczeniu zawartości startera w katalogu głównym własnego repozytorium z włączonym GitHub Actions.
+
+Zadanie `verify` wykonuje czystą instalację i testy na Ubuntu dla PR, kolejki scalania, push do `main` lub `master`, raz w tygodniu i na żądanie. Mutacje uruchamia bez pamięci podręcznej. Zadanie `factory` działa tylko dla PR i sprawdza commit autora narzędziami z gałęzi bazowej.
 
 Tylko w trybie ręcznym oraz tygodniowym uruchamia się też osobne zadanie `graphify` z prawdziwym ekstraktorem i MCP. Testy obsługi grafu bez Pythona są częścią zwykłego `verify`.
 

@@ -1,5 +1,7 @@
 # Podgląd ceny po rabacie bez utworzenia zamówienia
 
+> Archiwum pilotażu wyceny. [Aktualny starter](../START.md).
+
 ## Problem i zmiana dla klienta
 
 Koszyk potrzebuje kwoty do wyświetlenia przed zakupem. POST /orders utworzyłby zamówienie i fakturę. Dodajemy POST /orders/quote dla zaufanego klienta serwerowego. Dla {"amountCents":101,"discountPct":50} zwraca HTTP 200 z {"amountCents":51}. Nie wymaga orderId, połączenia z bazą ani faktury. Przy zakupie wyślij pierwotne 101, 50% i nowe ID. Wycena nie gwarantuje ceny po zmianie reguły.

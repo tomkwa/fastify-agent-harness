@@ -8,7 +8,7 @@
 
 > Zrób mi taki feature, żeby nowe zamówienia akceptowały maksymalnie 40% rabatu. Zachowaj możliwość identycznego ponowienia starych zamówień do 50%, także po awarii wystawiania faktury.
 
-Dostarczony starter pozostaje przy limicie 50%. Zmianę przeprowadzono w osobnym repozytorium z rozpakowanego kandydata wydania. Dokumenty i kod przykładu są w `pilot/` obok projektu. Test opisuje pracę koordynatora i subagentów w tym środowisku. Decyzje użytkownika o specyfikacji i planie zasymulowano. Nie uruchamiano interfejsów T3 Code, Claude Code ani Cursor. Nie wysyłano danych do repozytorium zdalnego.
+Dostarczony starter pozostaje przy limicie 50%. Zmianę przeprowadzono w osobnym repozytorium z rozpakowanego kandydata wydania. Dokumenty i kod przykładu były w `pilot/` w tamtym ZIP-ie. Dzisiejszy katalog o tej nazwie dotyczy podglądu ceny. Test opisuje pracę koordynatora i subagentów w tym środowisku. Decyzje użytkownika o specyfikacji i planie zasymulowano. Nie uruchamiano interfejsów T3 Code, Claude Code ani Cursor. Nie wysyłano danych do repozytorium zdalnego.
 
 Wykorzystano wariant L21 z wcześniejszego porównania metod. Najpierw przeniesiono i rozszerzono testy. Po akceptacji CASES przeniesiono implementację w dwóch krokach, a następnie uaktualniono przykłady. Nie był to niezależny pomiar jakości generowania nowego kodu od zera.
 
@@ -24,7 +24,7 @@ W kopii testowej celowo przechwycono `INVOICE_AMOUNT_CONFLICT` wyłącznie w tej
 | Z celową usterką | Nie | 29 zaliczonych, usterka niewykryta |
 | Z tą samą usterką | Tak | Odrzucony, brak oczekiwanego błędu |
 
-W trzeciej próbie Node raportuje dwa niepowodzenia. Dotyczą pojedynczego testu i grupy nadrzędnej. Polecenie `node pilot/probe.mjs` uruchomione z katalogu całej dystrybucji odtwarza tę próbę w tymczasowej kopii czystego startera. Jeśli wszystkie zależności są już w lokalnej pamięci pnpm, można dodać `--offline`.
+W trzeciej próbie Node raportuje dwa niepowodzenia. Dotyczą pojedynczego testu i grupy nadrzędnej. Polecenie `node pilot/probe.mjs` uruchomione z katalogu tamtej dystrybucji odtwarza tę próbę w tymczasowej kopii czystego startera. Jeśli wszystkie zależności są już w lokalnej pamięci pnpm, można dodać `--offline`.
 
 ## Wyniki pilotażu
 

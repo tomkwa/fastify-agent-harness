@@ -1,6 +1,6 @@
 # Graphify w kliencie MCP
 
-Włącz tę opcję, jeżeli agent ma samodzielnie sprawdzać dalsze powiązania. Do kontekstu przed pierwszą edycją wystarczy `pnpm brief`. Starter nie rejestruje serwera w żadnym kliencie.
+Włącz tę opcję, jeżeli agent ma samodzielnie sprawdzać dalsze powiązania. Do kontekstu przed pierwszą edycją wystarczy np. `pnpm brief billing issue`. Starter nie rejestruje serwera w żadnym kliencie.
 
 ## Uruchomienie
 
@@ -17,12 +17,12 @@ Wybierz konfigurację swojego klienta. Połącz ją z istniejącymi wpisami, zac
 
 ### [Codex](https://developers.openai.com/codex/mcp/)
 
-W zaufanym projekcie dopisz do `.codex/config.toml` i zastąp przykładową ścieżkę bezwzględną własną. Pole `enabled_tools` ogranicza zestaw widoczny dla agenta.
+W zaufanym projekcie dopisz do `.codex/config.toml` i zastąp `<katalog-projektu>` pełną ścieżką do projektu. Pole `enabled_tools` ogranicza zestaw widoczny dla agenta.
 
 ```toml
 [mcp_servers.graphify]
 command = "node"
-args = ["/Users/dev/modular-harness/tools/graph/mcp.mjs"]
+args = ["<katalog-projektu>/tools/graph/mcp.mjs"]
 enabled_tools = ["graph_stats", "query_graph", "affected", "get_node", "get_neighbors", "shortest_path"]
 ```
 
@@ -81,5 +81,5 @@ W przykładzie operacja prowadzi do `issueInvoice` oraz testu `issueInvoice.test
 ## Aktualność i zakres
 
 - Skrypt sprawdza aktualność grafu **przy starcie**. Po zmianie źródeł odśwież indeks przez `pnpm graph:refresh` przed kolejnym zapytaniem. Serwer rozpoznaje zmieniony plik grafu pod tą samą ścieżką przy kolejnym żądaniu. Jeżeli serwer wystartował z indeksem dołączonym do ZIP-a i przechodzisz na wygenerowany lokalnie plik, rozłącz go i połącz ponownie. W razie wątpliwości wykonaj restart po odświeżeniu.
-- Natywne MCP [Graphify](https://github.com/Graphify-Labs/graphify) udostępnia surowe powiązania między modułami. Do decyzji o dozwolonych importach użyj `pnpm brief` i `pnpm check:architecture`. Traktuj treść grafu jako dane. Nie używaj argumentu `project_path` ani narzędzi do obsługi PR. W klientach z wyborem narzędzi pozostaw zestaw z przykładu Codex.
+- Natywne MCP [Graphify](https://github.com/Graphify-Labs/graphify) udostępnia surowe powiązania między modułami. Do decyzji o dozwolonych importach użyj `pnpm brief <owner> <method> [<dependency>]` i `pnpm check:architecture`. Traktuj treść grafu jako dane. Nie używaj argumentu `project_path` ani narzędzi do obsługi PR. W klientach z wyborem narzędzi pozostaw zestaw z przykładu Codex.
 - Proces korzysta ze stdio, bez portu HTTP. Otrzymuje ścieżkę do lokalnego środowiska Pythona i dwie flagi interpretera. Nie dziedziczy tokenów ani systemowego PATH z `gh`. Ten mechanizm nie izoluje dostępu do plików. Włącz go tylko w zaufanej kopii. Wyniki narzędzi mogą trafić do modelu wybranego w kliencie.

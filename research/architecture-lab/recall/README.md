@@ -1,5 +1,7 @@
 # Próba odtworzenia reguł z dokumentacji
 
+> Archiwum sprzed migracji. [Obecna architektura](../../../backend/ARCHITECTURE.md).
+
 Cztery świeże sesje tego samego modelu, po dwie na wariant. Każda otrzymała [to samo zadanie](task.md) i jeden plik danych. Bez źródeł, historii innych rozmów, dodatkowych pytań i wykonywania testów przez autorów. Sesje wystartowały w kolejności V1, K1, K2, V2. Zachowano ich pierwsze odpowiedzi. Nazwy plików wejściowych w archiwum mają końcówkę txt, żeby historycznych odnośników nie traktować jak bieżącej dokumentacji.
 
 | Materiały | Rozmiar w bajtach UTF-8 | Próba 1 | Próba 2 |

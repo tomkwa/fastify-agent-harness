@@ -1,5 +1,7 @@
 # Limit 40% w zamówieniach
 
+> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+
 ## Granica zmiany
 
 Moduł `orders` odpowiada za próg, a Fastify odzwierciedla go w schemacie żądania, aby odrzucić błędne dane kodem 400. Bez zmian sygnatury `Orders.place(input: OrderInput): Promise<PlacedOrder>`, pola `discountPct?: number` ani publicznych eksportów. Tak wygląda wywołanie przez istniejący port.

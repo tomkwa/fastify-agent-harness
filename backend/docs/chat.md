@@ -1,6 +1,6 @@
 # Archiwalna próba przejścia od wiadomości do specyfikacji
 
-W tej wcześniejszej próbie użytkownik chciał odrzucać także identyczne ponowienia powyżej 40%. Tego wariantu dotyczą cytat i dokumenty w `examples/chat/`. W [nowym pilotażu](pilot.md) klient może ponowić zapisane zamówienie z rabatem 41–50% i uzupełnić brakującą fakturę. [Bieżąca instrukcja rozmowy](factory-loop.md) opisuje ten drugi wariant.
+W tej wcześniejszej próbie użytkownik chciał odrzucać także identyczne ponowienia powyżej 40%. Tego wariantu dotyczą cytat i dokumenty w `examples/chat/`. W [późniejszym pilotażu](pilot.md) klient może ponowić zapisane zamówienie z rabatem 41–50% i uzupełnić brakującą fakturę. [Bieżąca instrukcja rozmowy](factory-loop.md) opisuje ten drugi wariant.
 
 Próba objęła dwa niezależne wątki ze świeżym kontekstem. Agentom dostarczono katalog projektu, jego instrukcje i wiadomość po polsku. Nie podawano komendy, nazwy procedury, nazwy gałęzi ani oczekiwanego etapu.
 
