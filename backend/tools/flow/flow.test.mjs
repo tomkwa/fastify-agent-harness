@@ -144,7 +144,7 @@ void test('a renamed endpoint and SQL table are traced from edited sources witho
 void test('unbound service cannot be connected to a same-named method by guessing', (t) => {
   const f = copy(t);
   f.edit('apps/api/src/app.ts', (s) =>
-    s.replace('urls.orders, billing', 'urls.orders, { issue: async () => {} }'),
+    s.replace('urls.orders, billing', 'urls.orders, { ...billing, issue: async () => {} }'),
   );
   const result = f.run(['tools/flow/cli.mjs', 'POST', '/orders'], 1);
   assert.match(result, /FLOW-003.*Cannot bind/);

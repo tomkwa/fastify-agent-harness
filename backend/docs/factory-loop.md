@@ -31,7 +31,7 @@ Główny agent dobiera poziom ryzyka, sprawdza istniejący kod i prowadzi pracę
 | `cases` tylko dla `high` | Czy testy na wersji bazowej wykazały brakujące zachowanie i chronią istniejące reguły | `CASES.md`, testy i wynik RED |
 | `build` | Czy wdrożenie realizuje wymagania i przechodzi testy | `BUILD.md` z AC, RED, GREEN oraz `proof.json` |
 | `review` | Czy cała zmiana, włącznie z nowymi plikami, powoduje regresję lub narusza granice modułów | `REVIEW.md` |
-| `pr` | Czy wnioski, ryzyko i sposób wdrożenia wynikają z dowodów | `PR.md` z tytułem H1 i treścią |
+| `pr` | Czy wnioski, ryzyko i sposób wdrożenia wynikają z dowodów | `PR.md` z tytułem H1. Pod nim 1–3 zdania zwykłym językiem: kto co teraz może, czy zmienia się coś, z czego już korzystasz, i czy musisz coś zrobić. Dalej szczegóły |
 
 Przy dodawaniu [operacji HTTP](operations.md) agent wybiera w planie [dowód dla każdego zadania](slice-evidence.md). Dzięki temu da się porównać, czy na wersji bazowej i po zmianie obserwowano ten sam test.
 
@@ -55,7 +55,7 @@ Po recenzji planu agent pokazuje kolejność prac, właścicieli reguł, sposób
 
 W obu trybach agent [ustala oczekiwany wynik testu na podstawie zatwierdzonego kryterium](skills.md#wybór-procedury). W trybie `standard` sprawdza najpierw, czy test wskazuje oczekiwany błąd, potem wprowadza poprawkę i ponawia test. W trybie `high` [recenzja przypadków i weryfikacja kolejnych zadań](high-risk.md) odbywają się automatycznie po drugiej zgodzie. W obu trybach agent osobno zleca recenzję wdrożenia, całej zmiany i treści PR.
 
-Pytanie o sprzeczne wymagania, rozszerzenie zakresu lub kolejny cykl po wyczerpaniu rund może przerwać pracę. Klient może też zapytać o dostęp do narzędzi.
+Pytanie o sprzeczne wymagania, rozszerzenie zakresu lub kolejny cykl po wyczerpaniu rund może przerwać pracę. Przy wyczerpaniu rund agent mówi, co już naprawił, co zostało otwarte i jakie masz wyjścia. „Tak” oznacza wtedy tylko dalsze poprawki i recenzje tego etapu, nigdy scalenie. O mniejszy zakres pyta osobno. Klient może też zapytać o dostęp do narzędzi.
 
 ### Od planu do scalonego PR
 

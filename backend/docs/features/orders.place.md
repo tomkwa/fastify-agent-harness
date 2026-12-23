@@ -2,7 +2,7 @@
 
 Klient sklepu wysyła `POST /orders`. Zapamiętuje pierwotne dane aż do potwierdzenia. Wejściowe `amountCents` to cena przed rabatem. Odpowiedź pod tym samym kluczem pola zawiera należność. Rabat jest całkowity, pominięcie oznacza 0%. W dostarczonym starterze limit wynosi 50%. Połówkę centa zaokrąglamy w górę raz, od należności.
 
-Podgląd i zakup odrzucają ułamki także wtedy, gdy konwersja do liczby JavaScript ukryłaby część ułamkową. Na przykład rabat `50.000000000000001` zwraca 400 na obu trasach. Poprawne całkowite wartości zapisane jako `4.50e1` pozostają dozwolone.
+Podgląd i zakup odrzucają ułamki także wtedy, gdy konwersja do liczby JavaScript ukryłaby część ułamkową. Na przykład rabat `50.000000000000001` zwraca 400 na obu trasach. Poprawne całkowite wartości zapisane jako `4.50e1` pozostają dozwolone. Treść, która nie jest poprawnym UTF-8, np. „ó” zapisane jednym bajtem przez stary program kasowy, także zwraca 400. Inaczej dwa różne ID mogłyby stać się jednym.
 
 Każdy wiersz poniżej zaczyna się od nowego ID. W obrębie wiersza używaj tego samego ID. Sprawdź w izolowanej bazie zapisy obu stron.
 

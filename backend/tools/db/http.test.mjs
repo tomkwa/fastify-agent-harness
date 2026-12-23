@@ -90,7 +90,7 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         const response = await fetch(base + '/orders', {
           method: 'POST',
           headers: { 'content-type': contentType },
-          body: typeof data === 'string' ? data : JSON.stringify(data),
+          body: typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data),
           signal: AbortSignal.timeout(5000),
         });
         assert.equal(
@@ -133,6 +133,8 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
           '{"orderId":"tiny","amountCents":101,"discountPct":1e-500}',
           '\uFEFF{"orderId":"bom-tiny","amountCents":101,"discountPct":1E-500}',
           String.raw`{"orderId":"escaped","amount\u0043ents":1.0000000000000000001}`,
+          // One byte per letter, as an old till sends it. Decoding with U+FFFD would merge ZAM-ó and ZAM-é.
+          Buffer.from('{"orderId":"ZAM-ó","amountCents":1000}', 'latin1'),
         ];
         for (const data of invalid) {
           await post(data, 400, { error: 'INVALID_ORDER' });

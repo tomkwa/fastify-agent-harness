@@ -1,9 +1,19 @@
 import { createBilling } from '@app/billing';
 import { createOrders } from '@app/orders';
-import { fastify } from 'fastify';
+import { errorCodes, fastify } from 'fastify';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { assertIntegerTokens } from './integer-json.js';
 import { registerRoutes } from './routes.generated.js';
+
+// Decoding invalid bytes as U+FFFD would let two different IDs become one. The JSON parser strips a BOM itself.
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+function decode(bytes: Buffer): string {
+  try {
+    return utf8.decode(bytes);
+  } catch {
+    throw new errorCodes.FST_ERR_CTP_INVALID_JSON_BODY();
+  }
+}
 
 export function buildApi(urls: { orders: string; billing: string }): FastifyInstance {
   const api = fastify({
@@ -13,7 +23,8 @@ export function buildApi(urls: { orders: string; billing: string }): FastifyInst
   });
   api.removeContentTypeParser('text/plain');
   const parse = api.getDefaultJsonParser('error', 'error');
-  api.addContentTypeParser<string>('application/json', { parseAs: 'string' }, async (request: FastifyRequest, raw: string) => {
+  api.addContentTypeParser<Buffer>('application/json', { parseAs: 'buffer' }, async (request: FastifyRequest, bytes: Buffer) => {
+    const raw = decode(bytes);
     const value = await new Promise<unknown>((resolve, reject) => {
       void parse(request, raw, (error, body: unknown) => {
         if (error) {
