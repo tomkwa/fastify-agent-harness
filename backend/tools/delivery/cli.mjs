@@ -19,8 +19,10 @@ const usage = [
   'pnpm factory rebase <id>   (after git rebase main or git merge main; then run)',
   'pnpm factory submit <id> <ticket> -   (review JSON on stdin)',
   'pnpm factory approve <id> <ticket>    (only after the user agrees in chat)',
-  'pnpm factory publish <id> github|gitea --confirm',
-  'See docs/factory-loop.md. Never merge from this CLI.',
+  'pnpm factory publish <id> github|gitea --confirm   (again after a reviewed repair)',
+  'pnpm factory ready <id>   (live PR state: ready, waiting, blocked, merged)',
+  'pnpm factory merge <id> <commit> --full-send|--confirmed   (only what the user agreed to)',
+  'See docs/factory-loop.md.',
 ].join('\n');
 
 function status() {
@@ -311,18 +313,21 @@ async function main() {
       );
       complete(id);
       const { folder, config } = configOf(id);
-      const doc = file(folder + '/PR.md').trim();
-      const cut = doc.indexOf('\n');
-      const { publish } = await import('./publish.mjs');
-      out(
-        await publish({
-          id,
-          base: config.base,
-          title: doc.slice(2, cut).trim(),
-          body: doc.slice(cut).trim(),
-          provider: arg,
-        }),
-      );
+      const { parsePR, publish } = await import('./publish.mjs');
+      out(await publish({ id, base: config.base, ...parsePR(file(folder + '/PR.md')), provider: arg }));
+      return;
+    }
+    case 'ready': {
+      complete(id);
+      const { ready } = await import('./publish.mjs');
+      out(ready({ id, base: configOf(id).config.base }));
+      return;
+    }
+    case 'merge': {
+      complete(id);
+      const { merge } = await import('./publish.mjs');
+      const { base, risk } = configOf(id).config;
+      out(await merge({ id, base, risk, sha: arg, consent: confirm }));
       return;
     }
     default:

@@ -53,9 +53,24 @@ W przykładowej SPEC limit 40% dotyczy **nowych zamówień**. Dla nowego ID raba
 
 Po recenzji planu agent pokazuje kolejność prac, właścicieli reguł, sposób sprawdzenia wyniku, ewentualną migrację i możliwość wycofania. **Akceptuję plan, wdrażaj** pozwala rozpocząć pracę nad testami. Wcześniejsza zgoda dotyczyła wyłącznie specyfikacji.
 
-W obu trybach agent [ustala oczekiwany wynik testu na podstawie zatwierdzonego kryterium](skills.md#wybór-procedury). W trybie `standard` sprawdza najpierw, czy test wskazuje oczekiwany błąd, potem wprowadza poprawkę i ponawia test. W trybie `high` [recenzja przypadków i weryfikacja kolejnych zadań](high-risk.md) odbywają się automatycznie po drugiej zgodzie. W obu trybach agent osobno zleca recenzję wdrożenia, całej zmiany i treści PR. Kończy z lokalnym szkicem. Publikacja wymaga oddzielnego zlecenia, dostępu do repozytorium i [konfiguracji GitHub lub Gitea](publish.md). Decyzja o scaleniu pozostaje po Twojej stronie.
+W obu trybach agent [ustala oczekiwany wynik testu na podstawie zatwierdzonego kryterium](skills.md#wybór-procedury). W trybie `standard` sprawdza najpierw, czy test wskazuje oczekiwany błąd, potem wprowadza poprawkę i ponawia test. W trybie `high` [recenzja przypadków i weryfikacja kolejnych zadań](high-risk.md) odbywają się automatycznie po drugiej zgodzie. W obu trybach agent osobno zleca recenzję wdrożenia, całej zmiany i treści PR.
 
 Pytanie o sprzeczne wymagania, rozszerzenie zakresu lub kolejny cykl po wyczerpaniu rund może przerwać pracę. Klient może też zapytać o dostęp do narzędzi.
+
+### Od planu do scalonego PR
+
+Pytanie o plan podaje nazwę repozytorium. Twoja zgoda obejmuje wtedy także wysłanie kodu z zapisami recenzji, otwarcie PR, poprawki i odpowiedzi na uwagi. Po recenzji treści PR agent robi to sam. Potrzebuje [dostępu do GitHub](publish.md). Możesz też odpowiedzieć „zostaw lokalnie”.
+
+| Co się dzieje | Co robi agent |
+| --- | --- |
+| Testy na GitHubie trwają | Czeka. W T3 Code zostanie obudzony, w innym kliencie czeka poleceniem `gh pr checks --watch` |
+| Test wykrył usterkę | Naprawia przyczynę, powtarza recenzje i aktualizuje ten sam PR. Po trzech nieudanych próbach pyta |
+| Awaria sieci albo serwera testów | Ponawia test raz dla danego commitu |
+| Zmienił się `main` | Dołącza zmiany i powtarza dowody. Jeśli dotyczą tych samych plików, prosi o ponowną zgodę na plan |
+| Ktoś zostawił uwagę | Sprawdza ją w kodzie. Naprawia albo odpowiada z dowodem. Sprzeciw człowieka czeka na tę osobę albo na Twoją decyzję w czacie |
+| Testy się nie uruchomiły | Zgłasza to. Brak wyników nigdy nie oznacza powodzenia |
+
+**Domyślnie dostajesz otwarty PR gotowy do scalenia.** Napisz „full send”, żeby agent sam go scalił, gdy testy przejdą. Przy ryzyku `high` i tak pokaże gotowy commit i zapyta. Zgoda dotyczy tego commitu, więc po każdej zmianie zapyta ponownie. Zgoda wpisana w komentarzu na GitHubie się nie liczy. Po scaleniu agent przygotuje specyfikację [następnej części](#jedno-zlecenie-kilka-pr-ów), jeśli jakaś czeka.
 
 ## Co wykonuje agent
 
@@ -72,7 +87,7 @@ Zmiana SPEC wymaga ponownej recenzji SPEC i obu zgód. Zmiana PLAN zachowuje zgo
 
 ### Gdy `main` zmieni się w trakcie pracy
 
-Jeśli do `main` trafi inna zmiana, agent zabezpiecza lokalne zmiany, aktualizuje lokalny `main` i wprowadza go do `feature/<id>` przez `git rebase main` albo `git merge main`. Po rozwiązaniu konfliktów kończy rebase albo zatwierdza scalenie i wykonuje `pnpm factory rebase <id>`. Hook pre-commit przepuszcza commit scalenia dokładnie `main` lub `origin/main` i podaje ten następny krok ([hooki](hooks.md)). To samo polecenie wskazują hook Stop przy zmianach w katalogu roboczym i hook przed edycją kodu. Polecenie zapisuje w `.features/<id>/base.json` najnowszy commit `main` lub `origin/main` zawarty w gałęzi. `config.json` i dziennik zostają bez zmian, więc funkcja zachowuje identyfikator i wcześniejsze oceny. Bez tego kroku polecenia `factory` na gałęzi z nowszym `main` kończą się komunikatem `Main moved into this branch…`, a CI zgłasza `Base changed…`. Pliki innych funkcji z `.features/` należą wtedy do bazy i nie są liczone jako dane tej funkcji. `base.json` może wskazywać wyłącznie commit z `main` zawarty w gałęzi.
+Jeśli do `main` trafi inna zmiana, agent zabezpiecza lokalne zmiany, aktualizuje lokalny `main` i wprowadza go do `feature/<id>` przez `git rebase main` albo `git merge main`. Gdy PR jest już otwarty, używa wyłącznie `git merge main`. Po rozwiązaniu konfliktów kończy rebase albo zatwierdza scalenie i wykonuje `pnpm factory rebase <id>`. Hook pre-commit przepuszcza commit scalenia dokładnie `main` lub `origin/main` i podaje ten następny krok ([hooki](hooks.md)). To samo polecenie wskazują hook Stop przy zmianach w katalogu roboczym i hook przed edycją kodu. Polecenie zapisuje w `.features/<id>/base.json` najnowszy commit `main` lub `origin/main` zawarty w gałęzi. `config.json` i dziennik zostają bez zmian, więc funkcja zachowuje identyfikator i wcześniejsze oceny. Bez tego kroku polecenia `factory` na gałęzi z nowszym `main` kończą się komunikatem `Main moved into this branch…`, a CI zgłasza `Base changed…`. Pliki innych funkcji z `.features/` należą wtedy do bazy i nie są liczone jako dane tej funkcji. `base.json` może wskazywać wyłącznie commit z `main` zawarty w gałęzi.
 
 | Etap | Po zmianie bazy |
 | --- | --- |

@@ -1,6 +1,12 @@
 # Publikacja po review
 
-Celem polecenia jest jeden otwarty PR na `main`. Publikacja wymaga zgody właściciela repozytorium i jawnego `--confirm`. Polecenie nie scala zmian, nie włącza automatycznego merge i nie edytuje istniejącego PR. Odmowa lub błąd pomiędzy wysłaniem gałęzi i utworzeniem PR może pozostawić gałąź na serwerze.
+Agent używa tych poleceń w ramach [zgody na plan](factory-loop.md#od-planu-do-scalonego-pr). Ta strona opisuje, co sprawdzają.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `pnpm factory publish <id> github --confirm` | Otwiera jeden PR na `main`. Uruchomione ponownie wysyła do niego sprawdzoną poprawkę |
+| `pnpm factory ready <id>` | Tylko odczyt. Zwraca `ready`, `waiting`, `blocked`, `merged` albo `closed` z powodami |
+| `pnpm factory merge <id> <commit> --full-send` albo `--confirmed` | Scala dokładnie podany commit. Przy ryzyku `high` przyjmuje tylko `--confirmed` |
 
 ## GitHub
 
@@ -19,11 +25,14 @@ pnpm factory publish order-discounts github --confirm
 Identyfikator `order-discounts` oznacza gałąź `feature/order-discounts`. W przypadku innej funkcji wstaw jej identyfikator. Git i CLI muszą działać bez pytań interaktywnych.
 
 1. Publikator sprawdza aktualny commit, brak lokalnych zmian i zgodność bazy z bieżącym `main` na serwerze.
-2. Odczytuje [PR-y przez API](https://docs.github.com/en/rest/pulls/pulls) dla tej gałęzi. Istniejący otwarty PR z tą samą treścią, bazą i commitem zwraca jako `created: false`. Inna treść, inny commit, zamknięty PR albo niejednoznaczność zatrzymują działanie. Pierwsze otwarcie zwraca `created: true`.
-3. Dla nowej gałęzi wysyła zatwierdzony commit bez wymuszania zapisu. Ponownie odczytuje identyfikatory obu gałęzi i tworzy PR. Zwraca adres, numer PR i SHA. W razie timeoutu sprawdź serwer. Powtórzenie z identycznym stanem pozwala odzyskać wynik.
-4. Przed ręcznym merge sprawdź aktualny SHA, wyniki CI oraz decyzje recenzentów na serwerze. Samo otwarcie PR nie potwierdza tych warunków.
+2. Odczytuje [PR-y przez API](https://docs.github.com/en/rest/pulls/pulls) dla tej gałęzi. Bez PR wysyła zatwierdzony commit, tworzy PR i zwraca `created: true`.
+3. Istniejący otwarty PR aktualizuje tylko wtedy, gdy lokalna historia zawiera jego ostatni commit, a opis na serwerze jest taki jak w `PR.md` z tego commitu. Najpierw zmienia opis, potem wysyła kod bez wymuszania. Cudzy commit, cudza edycja opisu, zamknięty PR albo włączony auto-merge zatrzymują działanie. Przerwane polecenie można powtórzyć.
 
-Zmiana `main` wymaga wprowadzenia go do gałęzi, aktualizacji bazy przez `pnpm factory rebase <id>` oraz ponownej weryfikacji, zgodnie z [przebiegiem rozmowy](factory-loop.md). Jeśli istniejący PR wymaga poprawek, wykonaj review zmienionego zakresu i zaktualizuj go oddzielnie. Publikator odmawia nadpisania istniejącej gałęzi z innym SHA. Dla historii sięgającej limitu jednej strony wyników zatrzymuje się i wymaga sprawdzenia ręcznego. Git push i REST są oddzielnymi operacjami. Równoległy zapis na serwerze po ostatnim odczycie może zmienić wynik. Uprawnienia i ochrona gałęzi pozostają po stronie hostingu.
+`ready` wymaga zielonych zadań `verify` i `factory` z najnowszego uruchomienia `quality.yml` dla tego commitu, także w repozytorium bez ochrony gałęzi. Blokują: inny nieudany test, zmiana `main`, konflikt, szkic PR, prośba o zmiany, otwarty wątek i kolejka scalania. Trwające testy i brakująca wymagana akceptacja oznaczają `waiting`. Pole `feedback` podaje ostatnie komentarze i recenzje, które agent musi przeczytać.
+
+`merge` powtarza te sprawdzenia i używa [scalenia z podanym SHA](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request), bez planowania na później. SHA zabezpiecza gałąź PR, ale nie `main`. Bez ochrony gałęzi inna zmiana może trafić na `main` między ostatnim odczytem a scaleniem. Zamyka to reguła ochrony wymagająca aktualnej gałęzi. W prywatnym repozytorium na darmowym planie GitHub nie jest dostępna.
+
+GitHub uruchamia testy tylko z katalogu głównego repozytorium. Jeśli `.github/workflows/quality.yml` leży głębiej, `ready` zawsze zgłosi brakujące testy. Git push i API są oddzielnymi operacjami, więc równoległa zmiana na serwerze tuż po ostatnim odczycie może zmienić wynik. Dla historii sięgającej limitu jednej strony wyników polecenia zatrzymują się.
 
 ## Lokalna próba Gitea
 

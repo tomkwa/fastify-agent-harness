@@ -1,0 +1,38 @@
+# GitHub reads workflows only from here. backend/.github/workflows/quality.yml is for projects made from the starter.
+name: Starter
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: backend/.nvmrc
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.25.0
+      - name: Unpack the starter as its own repository, the way it is used
+        run: |
+          mkdir "$RUNNER_TEMP/starter"
+          git archive HEAD:backend | tar -x -C "$RUNNER_TEMP/starter"
+          cd "$RUNNER_TEMP/starter"
+          git init -q -b main
+          git add -A
+          git -c user.name=CI -c user.email=ci@example.invalid commit -qm Start
+      - run: pnpm install --frozen-lockfile && pnpm verify
+        working-directory: ${{ runner.temp }}/starter

@@ -77,7 +77,7 @@ For other tasks, go straight to the matching local procedure below.
 | Prepare a bounded implementation plan for an approved specification | `plan` |
 | Implement the approved plan after all required reviews, including high-risk CASES | `build` |
 | Review the complete factory diff against the plan and specification | `review` |
-| Prepare the reviewed pull request and stop before merge | `ship` |
+| Carry the reviewed pull request until its checks pass | `ship` |
 | Inspect a Fastify endpoint and follow persistence | `trace-request` |
 | Implement one approved task or bug fix during BUILD | `implement-feature` |
 | Locate callers, existing rules and tests before a change | `trace-impact` |

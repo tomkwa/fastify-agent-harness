@@ -39,7 +39,7 @@ Agent zacznie od prześledzenia `POST /orders` i `POST /orders/quote`. Trzeba us
 
 - Pytanie „Jak działa naliczanie rabatu?” prowadzi wyłącznie do analizy.
 - Zwykła zmiana przechodzi siedem etapów. Przy podwyższonym ryzyku (`high`), np. zmianie kwot, jest ich osiem. Po zgodzie na plan agent pisze testy, uruchamia je na dotychczasowym kodzie i zleca ich niezależną recenzję. Po pozytywnej ocenie wdraża po jednym zachowaniu.
-- Otrzymujesz lokalny szkic PR. Publikacja wymaga wyraźnego zlecenia. Agent nie scala zmian automatycznie.
+- Zgoda na plan obejmuje też PR na GitHubie. Agent otwiera go, czeka na testy, naprawia usterki i oddaje [PR gotowy do scalenia](docs/factory-loop.md#od-planu-do-scalonego-pr). Po słowach „full send” sam scala zmiany o zwykłym ryzyku.
 
 [Praca w czacie](docs/factory-loop.md) · [Testy przed wdrożeniem w trybie high](docs/high-risk.md) · [Delegowanie](docs/reviewer.md) · [Wcześniejszy pilotaż](docs/pilot.md) · [Archiwalne demo z zapisanymi odpowiedziami](examples/order-discounts/REPORT.md) · [Publikacja](docs/publish.md)
 
