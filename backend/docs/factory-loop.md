@@ -35,6 +35,12 @@ Główny agent dobiera poziom ryzyka, sprawdza istniejący kod i prowadzi pracę
 
 Przy dodawaniu [operacji HTTP](operations.md) agent wybiera w planie [dowód dla każdego zadania](slice-evidence.md). Dzięki temu da się porównać, czy na wersji bazowej i po zmianie obserwowano ten sam test.
 
+### Jedno zlecenie, kilka PR-ów
+
+Przed specyfikacją agent sprawdza, czy zlecenie zawiera rzeczy, które przydadzą się osobno albo muszą na coś poczekać. Może wtedy podzielić zlecenie na kilka części, każdą z własną małą specyfikacją, planem i PR-em. Rzeczy, które bez siebie działałyby błędnie, zostają razem. Przy pierwszej specyfikacji zobaczysz, co dostaniesz teraz, co poczeka i dlaczego. Możesz poprosić o inny podział. Każda kolejna część to dwie nowe zgody.
+
+Pozostałe części czekają w sekcji `Later PRs` w `REFINE.md` i razem z PR trafiają na `main`. Po scaleniu napisz w nowej rozmowie „Kontynuuj”. Jeśli nie wiadomo, czy spełniono warunek spoza kodu, np. czy zaktualizowano stare kasy, agent najpierw o to zapyta. Gdy rezygnujesz z odłożonej części, powiedz o tym przy następnej, bo nowa rozmowa nie zna poprzedniej.
+
 ### Pierwsza decyzja dotyczy specyfikacji
 
 Po pozytywnej recenzji agent zaczyna od spraw, których Twoje zlecenie nie rozstrzyga (sekcja `Open choices` w SPEC). Najpierw omawia najkosztowniejszą możliwą pomyłkę. Każda ma przykład, możliwe wyniki i propozycję agenta. Akceptacja wersji oznacza zgodę na te propozycje. Potem pokazuje dokument, kryteria akceptacji, ryzyka i wyłączenia. Możesz odpowiedzieć **Akceptuję specyfikację** albo poprosić o zmianę. Gdy zapytasz „Co z ponowieniem zamówienia z rabatem 50%?”, agent odpowie i nadal będzie czekał na zgodę.
