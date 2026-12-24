@@ -44,7 +44,7 @@ function fixture(t) {
   call(['new', id]);
   assert.equal(git('branch', '--show-current'), 'feature/' + id);
 
-  function run(stage, action) {
+  function run(stage, action, agent = 'sol-reviewer') {
     const next = JSON.parse(call(['run', id]));
     assert.equal(next.id, id);
     assert.equal(next.stage, stage);
@@ -54,7 +54,7 @@ function fixture(t) {
     }
     if (action === 'spawn') {
       assert.ok(next.prompt.includes(next.ticket));
-      assert.equal(next.agent, 'sol-reviewer');
+      assert.equal(next.agent, agent);
       const packet = JSON.parse(readFileSync(join(cwd, next.packet), 'utf8'));
       assert.equal(packet.stage, stage);
       assert.equal(packet.focus.mode, next.scope);
@@ -88,11 +88,11 @@ function fixture(t) {
     const packet = join(cwd, git('rev-parse', '--git-path', 'factory-session'), id + '.json');
     rmSync(stage ? packet + '.' + stage : packet);
   };
-  return { ci, git, write, call, doc, run, approve, submit, review, forgetSession };
+  return { cwd, ci, git, write, call, doc, run, approve, submit, review, forgetSession };
 }
 
 void test('native review waits for a response, rejects prose and requires each open ID on re-review', (t) => {
-  const { call, run, doc, approve, submit, write } = fixture(t);
+  const { cwd, call, run, doc, approve, submit, write } = fixture(t);
   run('idea', 'author');
   doc('idea', 'Discounts for orders.');
   const task = run('idea', 'spawn');
@@ -126,8 +126,28 @@ void test('native review waits for a response, rejects prose and requires each o
   assert.equal(payload.documents['IDEA.md'], 'Percentage discounts for orders.');
   assert.match(revised.prompt, /S1/);
   assert.throws(() => submit(revised), /Resolve or retain/);
-  submit(revised, { resolved: ['S1'] });
+  // A second rejection brings the arbiter. The reviewer after it still sees what changed since the last review.
+  submit(revised, { verdict: 'CHANGES', findings: [finding], summary: finding.evidence });
+  const dispute = run('idea', 'spawn', 'sol-arbiter');
+  assert.match(dispute.prompt, /now, later or drop for each pending ID: S1/);
+  submit(dispute, { verdict: 'CHANGES', findings: [finding], summary: 'S1 stays.' });
+  run('idea', 'author');
+  doc('idea', 'Percentage discounts from 1 to 50 for orders.');
+  const third = run('idea', 'spawn');
+  assert.equal(third.scope, 'delta');
+  assert.deepEqual(JSON.parse(call(['request', id])).focus.priorText, { 'IDEA.md': 'Percentage discounts for orders.' });
+  submit(third, { resolved: ['S1'] });
   run('refine', 'author');
+  // A comparison left from another checkout is not relabelled. The reviewer after the arbiter gets everything.
+  doc('refine', 'Percentages only.');
+  const cache = run('refine', 'spawn').packet + '.refine';
+  submit(run('refine', 'spawn'), { verdict: 'CHANGES', findings: [finding], summary: finding.evidence });
+  const stale = readFileSync(join(cwd, cache), 'utf8');
+  doc('refine', 'Percentages only. Coupons excluded.');
+  submit(run('refine', 'spawn'), { verdict: 'CHANGES', findings: [finding], summary: finding.evidence });
+  write(cache, stale);
+  submit(run('refine', 'spawn', 'sol-arbiter'), { resolved: ['S1'] });
+  assert.equal(run('refine', 'spawn').scope, 'full');
 });
 
 void test('losing the local comparison restores full review and preserves open blockers', (t) => {

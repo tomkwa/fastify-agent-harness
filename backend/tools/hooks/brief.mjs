@@ -78,7 +78,7 @@ async function context(parts) {
     return [
       'Use .agents/skills/factory/SKILL.md for feature ' + parts.factory + '.',
       'For an existing feature run pnpm factory status ' + parts.factory + ' before editing.',
-      'Start new work from a clean baseline. Review every stage. For high risk review CASES after PLAN and before code. Spawn a fresh native sol-reviewer on each round.',
+      'Start new work from a clean baseline. Review every stage. For high risk review CASES after PLAN and before code. Spawn the fresh native agent that run names on each round.',
       'Leave code and tests unchanged until the specification and plan each have reviewer and human approval.',
       'The factory marker alone does not authorize publication or merge.',
     ].join(' ');

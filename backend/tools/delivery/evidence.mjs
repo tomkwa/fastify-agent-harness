@@ -212,7 +212,7 @@ export function recordRed(id, checkpoint) {
   if (late) {
     const events = readJSON(folder + '/ledger.json');
     ensure(
-      events.some((e) => e.header.stage === 'cases' && e.answer.verdict === 'APPROVE'),
+      events.some(({ header: h, answer }) => h.stage === 'cases' && h.kind === 'review' && answer.verdict === 'APPROVE'),
       'Only stage acceptance tests before the first CASES approval.',
     );
   }

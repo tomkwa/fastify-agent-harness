@@ -22,6 +22,7 @@ const tracked = [
   '.agents/skills/factory/SKILL.md',
   '.claude/settings.json',
   '.claude/agents/sol-reviewer.md',
+  '.claude/agents/sol-arbiter.md',
   '.codex/hooks.json',
   '.cursor/hooks.json',
   '.cursor/rules/feature.mdc',

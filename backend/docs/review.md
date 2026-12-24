@@ -19,7 +19,7 @@ Przy recenzji ponowień sprawdź także zmianę ceny wyjściowej bez zmiany nale
 
 W `REVIEW.md` koordynator zapisuje, gdzie zapada decyzja i które miejsca korzystają z wyniku. Na przykład „Orders wylicza należność raz. Adapter zapisuje tę kwotę, Billing otrzymuje ją do wystawienia faktury, a Fastify zwraca ją klientowi”. Wymienia też niesprawdzone ścieżki.
 
-Częstość podawaj z okresem, źródłem i liczbą sytuacji narażonych na problem. Dla ponowienia po błędzie Billing policz zamówienia z takim ponowieniem. Udział we wszystkich żądaniach ma inne znaczenie. Przy braku danych wystarczy warunek wyzwalający. Rzadkość występowania nie usuwa potwierdzonego naruszenia umowy.
+Częstość podawaj z okresem, źródłem i liczbą sytuacji narażonych na problem. Dla ponowienia po błędzie Billing policz zamówienia z takim ponowieniem. Udział we wszystkich żądaniach ma inne znaczenie. Przy braku danych wystarczy warunek wyzwalający. Blokuje to, co da się opowiedzieć jako krótką prawdziwą historię: kto robi dziś coś zwyczajnego albo jaka zwykła awaria następuje i co przez to ginie. Rzadkie, ale zwyczajne szkody nadal blokują. Przypadek, który wymaga czegoś, czego nikt jeszcze nie napisał, albo wartości, której nikt by nie wybrał, jest uwagą `nit`.
 
 ## Dwie kontrole uruchamiane przez pnpm verify
 

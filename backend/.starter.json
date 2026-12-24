@@ -21,6 +21,7 @@
     ".agents/skills/trace-impact/SKILL.md",
     ".agents/skills/trace-request/SKILL.md",
     ".agents/skills/write-tests/SKILL.md",
+    ".claude/agents/sol-arbiter.md",
     ".claude/agents/sol-reviewer.md",
     ".claude/settings.json",
     ".claude/skills/add-migration/SKILL.md",
@@ -44,6 +45,7 @@
     ".claude/skills/trace-impact/SKILL.md",
     ".claude/skills/trace-request/SKILL.md",
     ".claude/skills/write-tests/SKILL.md",
+    ".codex/agents/sol-arbiter.toml",
     ".codex/agents/sol-reviewer.toml",
     ".codex/hooks.json",
     ".cursor/commands/build.md",
@@ -265,5 +267,5 @@
     "tsconfig.tests.json",
     "vitest.config.ts"
   ],
-  "sha256": "6ba8e2020a2e247c403984a36f92a625235a752cce805670e6c3e3c6144911f1"
+  "sha256": "58ae016a7710d86ad345a8d0a97b39cdbe83b9cda116507c19cf6696356dff8d"
 }

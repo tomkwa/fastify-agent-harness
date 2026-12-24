@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { issue, stages, validName } from './protocol.mjs';
+import { digest, issue, stages, validName } from './protocol.mjs';
 import { accept, complete, configOf, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
 
 const id = 'order-discounts';
@@ -240,6 +240,10 @@ for (const [risk, limit] of [
       writeDoc('idea', documents.idea + ' version ' + round);
       assert.equal(state(id).round, round);
       f.submit({ findings: [issueOne] });
+      if (round > 1) {
+        assert.equal(state(id).todo, 'arbiter');
+        f.submit({ findings: [issueOne] });
+      }
     }
     const stopped = state(id);
     assert.equal(stopped.todo, 'restart');
@@ -254,6 +258,144 @@ for (const [risk, limit] of [
   });
 }
 
+void test('an approval in between does not refill the review budget', (t) => {
+  const f = fixture(t);
+  let version = 0;
+  const reject = () => {
+    writeDoc('idea', documents.idea + ' version ' + ++version);
+    f.submit({ findings: [issueOne] });
+  };
+  const keep = () => {
+    assert.equal(state(id).todo, 'arbiter');
+    f.submit({ findings: [issueOne] });
+  };
+  const settle = () => {
+    writeDoc('idea', documents.idea + ' version ' + ++version);
+    f.submit({ resolved: ['S1'] });
+  };
+  reject();
+  settle();
+  reject();
+  keep();
+  settle();
+  assert.equal(state(id).stage, 'refine');
+  reject();
+  keep();
+  assert.equal(state(id).todo, 'restart');
+  f.submit();
+  settle();
+  reject();
+  assert.equal(state(id).request, undefined);
+  reject();
+  keep();
+  assert.equal(state(id).request, undefined);
+  reject();
+  keep();
+  assert.equal(state(id).todo, 'restart');
+});
+
+void test('from the second rejection an arbiter sorts the findings, and only a reviewer approves', (t) => {
+  const f = fixture(t);
+  f.through('refine');
+  const rare = { ...issueOne, id: 'S2', severity: 'should', evidence: 'A blank ID typed with an invisible sign.' };
+  writeDoc('spec');
+  f.submit({ findings: [issueOne, rare] });
+  assert.notEqual(state(id).todo, 'arbiter');
+  writeDoc('spec', documents.spec + ' Second version.');
+  f.submit({ findings: [issueOne, rare] });
+  // An edit does not skip the arbiter, who then decides about the edited text.
+  writeDoc('spec', documents.spec + ' Third version.');
+  assert.equal(state(id).todo, 'arbiter');
+  assert.deepEqual(state(id).request.header.pending, ['S1', 'S2']);
+  assert.throws(() => f.submit({ role: 'product' }), /role/i);
+  assert.throws(() => f.submit({ findings: [issueOne] }), /retain|resolve/i);
+  assert.throws(() => f.submit({ findings: [{ ...issueOne, severity: 'should' }], resolved: ['S2'] }), /downgrade/i);
+  assert.throws(() => f.submit({ findings: [{ ...issueOne, id: 'X1' }], resolved: ['S1', 'S2'] }), /open findings/i);
+  const later = { ...rare, id: 'L1', severity: 'nit', fix: 'Matters once IDs are typed by hand.' };
+  f.submit({ findings: [issueOne, later], resolved: ['S2'] });
+  // Only what the arbiter kept goes back to the author, and the text has to change.
+  assert.equal(state(id).request, undefined);
+  assert.deepEqual(state(id).findings.filter((x) => x.severity !== 'nit').map((x) => x.id), ['S1']);
+  writeDoc('spec', documents.spec + ' Fourth version.');
+  const next = state(id);
+  assert.equal(next.round, 3);
+  assert.deepEqual(next.pending, ['S1']);
+  assert.deepEqual(next.request.previous.settled.map((x) => [x.closed, x.later]), [[['S2'], [later]]]);
+  // A later stage learns it too.
+  f.submit({ resolved: ['S1'] });
+  f.submit();
+  writeDoc('plan');
+  assert.deepEqual(state(id).request.previous, { settled: next.request.previous.settled });
+});
+
+void test('an arbiter who closes everything asks for one more review of the same text, and the cap still ends it', (t) => {
+  const f = fixture(t);
+  const close = () => f.submit({ resolved: ['S1'] });
+  writeDoc('idea');
+  f.submit({ findings: [issueOne] });
+  writeDoc('idea', documents.idea + ' version 2');
+  f.submit({ findings: [issueOne] });
+  close();
+  assert.equal(state(id).stage, 'idea');
+  assert.equal(state(id).todo, 'review');
+  for (const todo of ['review', 'restart']) {
+    f.submit({ findings: [issueOne] });
+    assert.equal(state(id).todo, 'arbiter');
+    close();
+    assert.equal(state(id).todo, todo);
+  }
+  f.submit();
+  f.submit();
+  assert.equal(state(id).stage, 'refine');
+});
+
+for (const stage of ['spec', 'pr']) {
+  void test('an arbiter who closes everything at ' + stage + ' leaves the approval to a reviewer', (t) => {
+    const f = fixture(t);
+    f.through(stage === 'spec' ? 'refine' : 'review');
+    for (const version of [' First.', ' Second.']) {
+      writeDoc(stage, documents[stage] + version);
+      f.submit({ findings: [issueOne] });
+    }
+    assert.equal(state(id).todo, 'arbiter');
+    f.submit({ resolved: ['S1'] });
+    assert.equal(state(id).stage, stage);
+    assert.equal(state(id).todo, 'review');
+    f.submit();
+    assert.equal(state(id).todo, stage === 'spec' ? 'decision' : 'check');
+  });
+}
+
+void test('a ledger from before the arbiter stays valid, with its third rejection and its restart', (t) => {
+  const f = fixture(t);
+  for (const version of [1, 2]) {
+    writeDoc('idea', documents.idea + ' version ' + version);
+    f.submit({ findings: [issueOne] });
+  }
+  // The old workflow asked for a third review here and then for a restart, without an arbiter.
+  for (const [kind, role] of [['review', 'reviewer'], ['restart', 'product']]) {
+    const events = readJSON(log);
+    const last = events.at(-1);
+    const review = events.findLast((e) => e.header.kind === 'review');
+    const header = {
+      ...last.header, kind, role,
+      parent: kind === 'review' ? last.header.parent : digest(last),
+      link: digest(last),
+      previous: digest({ hash: digest(last), answer: review.answer }),
+      round: review.header.round + 1,
+      pending: kind === 'review' ? ['S1'] : [],
+    };
+    const findings = kind === 'review' ? [issueOne, { ...issueOne, id: 'S2' }] : [];
+    const answer = { stage: 'idea', verdict: findings.length ? 'CHANGES' : 'APPROVE', summary: 'Old entry.', findings, resolved: [] };
+    const channel = kind === 'review' ? 'subagent' : 'chat';
+    save(log, [...events, { header, answer, channel, checksum: digest([header, answer, channel]) }]);
+    assert.equal(state(id).todo, kind === 'review' ? 'arbiter' : 'review');
+  }
+  writeDoc('idea', documents.idea + ' version 4');
+  f.submit({ resolved: ['S1', 'S2'] });
+  assert.equal(state(id).stage, 'refine');
+});
+
 void test('feature IDs reject traversal and shell fragments', () => {
   for (const value of ['../main', '..', '-foo', 'two--words', 'a;b', 'a/b', 'UPPER', 'x'.repeat(49)]) {
     assert.equal(validName(value), false);
@@ -267,6 +409,9 @@ void test('restarting an exhausted code review after re-verifying build still re
   for (let i = 0; i < 3; i++) {
     writeDoc('review', 'Investigate the changed amount ' + i);
     f.submit({ findings: [issueOne] });
+    if (i) {
+      f.submit({ findings: [issueOne] });
+    }
   }
   writeDoc('build', documents.build + ' Updated the evidence.');
   f.submit();

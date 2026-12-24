@@ -4,6 +4,14 @@ import { digest } from './protocol.mjs';
 import { codeArgs, git, readJSON, save, split } from './repository.mjs';
 
 export function remember(path, request, event) {
+  // After an arbiter the next reviewer still compares with what the last reviewer saw.
+  if (request.header.kind === 'arbiter') {
+    const saved = readJSON(path);
+    if (saved.receipt === request.previous.hash) {
+      save(path, { ...saved, receipt: digest(event) });
+    }
+    return;
+  }
   const { documents } = request.payload;
   const revision = request.payload.files ? git('write-tree').trim() : null;
   save(path, { receipt: digest(event), documents, revision });

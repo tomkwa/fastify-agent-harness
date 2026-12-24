@@ -59,7 +59,7 @@ Pytanie o sprzeczne wymagania, rozszerzenie zakresu lub kolejny cykl po wyczerpa
 
 ### Od planu do scalonego PR
 
-Pytanie o plan podaje nazwę repozytorium. Twoja zgoda obejmuje wtedy także wysłanie kodu z zapisami recenzji, otwarcie PR, poprawki i odpowiedzi na uwagi. Po recenzji treści PR agent robi to sam. Potrzebuje [dostępu do GitHub](publish.md). Możesz też odpowiedzieć „zostaw lokalnie”.
+Pytanie o plan podaje nazwę repozytorium. Twoja zgoda obejmuje wtedy także wysłanie kodu z zapisami recenzji, otwarcie PR, poprawki, odpowiedzi na uwagi oraz zgłoszenia `edge-case` dla uwag, które [rozjemca](reviewer.md#rozjemca-od-drugiego-odrzucenia) odłożył na później. Po recenzji treści PR agent robi to sam. Potrzebuje [dostępu do GitHub](publish.md). Możesz też odpowiedzieć „zostaw lokalnie”.
 
 | Co się dzieje | Co robi agent |
 | --- | --- |

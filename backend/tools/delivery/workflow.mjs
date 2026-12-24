@@ -19,27 +19,55 @@ const tips = {
   pr: 'Use # Title, then problem, verification, rollout and risks. Check statements against evidence. No merge.',
 };
 
-function context(config, stage, parent, events, target, kind, link) {
+// What an arbiter put off or dropped, in any stage. Later reviewers get it with their packet.
+const settledIn = (ledger) =>
+  ledger.filter((e) => e.header.kind === 'arbiter' && e.answer.resolved.length)
+    .map(({ answer: { stage, summary, findings, resolved } }) => ({
+      stage, closed: resolved, summary, later: findings.filter((f) => f.severity === 'nit'),
+    }));
+
+function context(config, stage, parent, events, target, kind, link, settled) {
   const last = events.at(-1);
   const review = [...events].reverse().find((e) => e.header.role === 'reviewer');
   const pending = review?.answer.findings.filter((f) => f.severity !== 'nit').map((f) => f.id) ?? [];
   const count =
     last?.header.kind === 'restart' || review?.answer.verdict !== 'CHANGES' ? 0 : review.header.round;
-  const previous = last ? { hash: digest(last), answer: review?.answer } : null;
+  const previous = last || settled.length
+    ? { ...(last && { hash: digest(last), answer: review?.answer }), ...(settled.length && { settled }) }
+    : null;
   const header = {
     ...config,
     stage,
     kind,
-    role: kind === 'review' ? 'reviewer' : 'product',
+    role: ['review', 'arbiter'].includes(kind) ? 'reviewer' : 'product',
     parent,
     link,
     target,
     previous: digest(previous),
-    round: count + 1,
-    pending: kind === 'review' ? pending : [],
+    round: kind === 'arbiter' ? count : count + 1,
+    pending: ['review', 'arbiter'].includes(kind) ? pending : [],
   };
   return { header, previous };
 }
+
+// Rejections of one stage since the user last reopened it. An approval in between does not refill the budget.
+const rejections = (events) =>
+  events.slice(events.findLastIndex((e) => e.header.kind === 'restart') + 1)
+    .filter((e) => e.header.kind === 'review' && e.answer.verdict === 'CHANGES').length;
+
+// From the second rejection of a stage on, a fresh arbiter sorts the open findings before the author goes on.
+const contested = (events) =>
+  events.at(-1)?.header.kind === 'review' && events.at(-1).answer.verdict === 'CHANGES' && rejections(events) > 1;
+
+// An arbiter closes findings. Only a reviewer or the user approves.
+const approved = (event) => event?.answer.verdict === 'APPROVE' && ['review', 'decision'].includes(event.header.kind);
+
+// The user decides about more rounds. If the arbiter closed everything, one last review may still end the stage.
+const exhausted = (events, cap) => {
+  const last = events.at(-1);
+  return last?.header.role === 'reviewer' && !approved(last) &&
+    rejections(events) >= cap + (last.answer.verdict === 'APPROVE' ? 1 : 0);
+};
 
 // Recompute state from receipts. There is no mutable "approved" flag.
 function history(events, config) {
@@ -51,7 +79,7 @@ function history(events, config) {
   }
   const cap = config.risk === 'high' ? 5 : 3;
   let parent = digest(config);
-  for (const event of events) {
+  for (const [index, event] of events.entries()) {
     verifyEvent(event);
     const { header: h, answer } = event;
     ensure(path.includes(h.stage), 'Unknown stage.');
@@ -59,11 +87,17 @@ function history(events, config) {
     const last = list.at(-1);
     const prior = byStage.get(path[path.indexOf(h.stage) - 1])?.at(-1);
     const anchor = h.kind === 'review' ? digest(prior ?? config) : digest(last ?? config);
-    const { header } = context(config, h.stage, anchor, list, h.target, h.kind, parent);
+    const { header } = context(config, h.stage, anchor, list, h.target, h.kind, parent, settledIn(events.slice(0, index)));
     ensure(digest(header) === digest(h), 'History changed. Restore the recorded rounds.');
     inspectAnswer(answer, h.stage, h.pending);
-    if (h.kind === 'review') {
-      const priorReview = [...list].reverse().find((row) => row.header.kind === 'review');
+    if (h.role === 'reviewer') {
+      // Ledgers from before the arbiter have none after a second rejection. They stay valid.
+      ensure(
+        h.kind === 'review' ||
+          (contested(list) && answer.findings.every((f) => f.severity === 'nit' || h.pending.includes(f.id))),
+        'An arbiter only decides about open findings.',
+      );
+      const priorReview = [...list].reverse().find((row) => row.header.role === 'reviewer');
       for (const id of h.pending) {
         const old = priorReview.answer.findings.find((f) => f.id === id);
         const current = answer.findings.find((f) => f.id === id);
@@ -79,14 +113,14 @@ function history(events, config) {
       ensure(
         answer.verdict === 'APPROVE' &&
           !answer.findings.length &&
-          last?.header.kind === 'review' &&
+          last?.header.role === 'reviewer' &&
           (h.kind === 'restart' || (last.header.target === h.target && digest(last) === parent)),
         'Invalid checkpoint.',
       );
       ensure(
         h.kind === 'restart'
-          ? last.answer.verdict === 'CHANGES' && last.header.round === cap
-          : h.kind === 'decision' && last.answer.verdict === 'APPROVE' && ['spec', 'plan'].includes(h.stage),
+          ? exhausted(list, cap)
+          : h.kind === 'decision' && approved(last) && ['spec', 'plan'].includes(h.stage),
         'Unexpected product decision.',
       );
     }
@@ -114,7 +148,6 @@ const diffOptions = [
   '--full-index',
   '-U3',
 ];
-const approved = (event) => event?.answer.verdict === 'APPROVE' && event.header.kind !== 'restart';
 const heading = (stage) => stage.toUpperCase() + '.md';
 
 function snapshot(folder, stage, documents, config, parent, prior, start) {
@@ -242,7 +275,9 @@ export function state(id, designOnly = false) {
     const target = digest(payload);
     const records = byStage.get(stage);
     const last = records.at(-1);
-    const match = last?.header.target === target && last.header.parent === parent;
+    // The parent of an arbiter's entry is the review it decided about.
+    const upstream = (last?.header.kind === 'arbiter' ? records.at(-2) : last)?.header.parent;
+    const match = last?.header.target === target && upstream === parent;
     const human = ['spec', 'plan'].includes(stage);
     const decision = human && approved(last) && last.header.kind === 'review' && match;
     // A prior reviewer may have a correction, a human checkpoint, or a full budget.
@@ -256,12 +291,12 @@ export function state(id, designOnly = false) {
       passed.push(stage);
       continue;
     }
-    const restart =
-      last?.header.kind === 'review' && last.answer.verdict === 'CHANGES' && last.header.round === cap;
-    const kind = restart ? 'restart' : decision ? 'decision' : 'review';
-    const bind = restart || decision ? digest(last) : parent;
-    const request = context(root, stage, bind, records, target, kind, digest(events.at(-1) ?? root));
-    const unchanged = match && last.answer.verdict === 'CHANGES' && !restart;
+    const kind = contested(records) ? 'arbiter'
+      : exhausted(records, cap) ? 'restart'
+      : decision ? 'decision' : 'review';
+    const bind = kind === 'review' ? parent : digest(last);
+    const request = context(root, stage, bind, records, target, kind, digest(events.at(-1) ?? root), settledIn(events));
+    const unchanged = kind === 'review' && match && last.answer.verdict === 'CHANGES';
     if (unchanged) {
       return {
         ...base,

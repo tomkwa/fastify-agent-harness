@@ -4,6 +4,6 @@ For ordinary chat requests to add or change a product feature, including "Zrób 
 
 Keep SPEC and PLAN as separate chat decisions. For high risk, review executable CASES after PLAN approval and before production edits. Keep the approved tests fixed while checking each slice.
 
-Use a separate foreground Agent with `subagent_type: sol-reviewer` for each review. In T3 Code, use the factory delegation fallback when needed. A delegated reviewer only reviews the assigned material, never delegates or runs the author flow.
+Use a separate foreground Agent with `subagent_type: sol-reviewer` for each review, and `sol-arbiter` when the factory run names it. In T3 Code, use the factory delegation fallback when needed. A delegated reviewer only reviews the assigned material, never delegates or runs the author flow.
 
 Edit the original in `.agents/skills/` and run `node tools/skills/sync.mjs` when maintaining the generated files in `.claude/skills/`.

@@ -78,6 +78,11 @@ void test('both clients load the same one-round reviewer contract and inherit th
   const contract = role.split('"""')[1].trim();
   assert.equal(claude.split('\n---\n')[1].trim(), contract);
   assert.match(contract, /Never delegate/);
+  // The arbiter reads the same words in both clients. Claude Code pins the model the arbiter was tested with.
+  const arbiter = read('.claude/agents/sol-arbiter.md');
+  assert.match(arbiter, /^tools: Read, Grep, Glob\nmodel: claude-opus-5-6\neffort: high$/m);
+  assert.equal(arbiter.split('\n---\n')[1].trim(), read('.codex/agents/sol-arbiter.toml').split('"""')[1].trim());
+  assert.match(coordinator, /sol-arbiter/);
   assert.match(coordinator, /spawn_agent/);
   assert.match(coordinator, /subagent_type: sol-reviewer/);
   assert.match(coordinator, /wait-for-user/);
