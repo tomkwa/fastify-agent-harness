@@ -30,7 +30,7 @@ Dla 101 i 102 centów przy 50% po zaokrągleniu wychodzi po 51 centów. Test ze 
 
 Każde kryterium z SPEC musi wystąpić w wierszu danych tabeli oraz w co najmniej jednym nagłówku zadania. Użyj co najmniej czterech komórek w wierszu i kolejnych nagłówków drugiego poziomu od `## T1`. Jedno zadanie może obejmować kilka AC. Każde prowadzi przez potrzebne warstwy do wyniku, który da się sprawdzić. Dopisz właściciela reguły, miejsca wywołań, pliki, testy, wpływ na dane, sposób wdrożenia i wycofania.
 
-## 2. Po zgodzie na plan powstają testy i CASES.md
+## 2. Po recenzji planu powstają testy i CASES.md
 
 Przed utworzeniem `CASES.md` polecenie `pnpm factory run <id>` wskazuje [procedurę write-tests](skills.md#wybór-procedury). Ustal oczekiwany wynik z zatwierdzonego AC. Jeśli kryterium pozostawia wybór, wróć do SPEC.
 

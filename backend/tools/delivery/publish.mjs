@@ -92,7 +92,7 @@ export function parsePR(doc) {
 const sameText = (pr, text) => pr.title === text.title && pr.body?.replaceAll('\r\n', '\n').trimEnd() === text.body.trimEnd();
 // Called only after the factory verifies the review chain and receives explicit publication consent.
 // Run it again after a reviewed repair. It only ever moves the branch forward, never rewrites it.
-export async function publish({ id, base, title, body, provider }) {
+export async function publish({ id, base, title, body, provider, delivery }) {
   requireThat(typeof id === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(id) &&
     typeof base === 'string' && /^[a-f0-9]{40}$/.test(base), 'Invalid feature or base.');
   requireThat(typeof title === 'string' && title.trim() && title.length <= 200 && !/[\r\n]/.test(title), 'Expected a single-line title.');
@@ -100,6 +100,7 @@ export async function publish({ id, base, title, body, provider }) {
   const branch = 'feature/' + id;
   const head = snapshot(branch, base);
   const { host, repo } = destination(provider);
+  requireThat(!delivery || host === local || delivery.repo === repo, 'The approved SPEC does not deliver to ' + repo + '. Nothing was sent.');
   const endpoint = 'repos/' + repo + '/pulls';
   const ref = encodeURIComponent(repo.split('/')[0] + ':' + branch);
   const query = host === local ? 'limit=50&page=1' : 'per_page=100&head=' + ref;
@@ -251,10 +252,10 @@ export function ready({ id, base }) {
   };
 }
 
-// `sha` is the commit the user saw. A newer commit needs a new decision.
-export async function merge({ id, base, risk, sha, consent }) {
-  requireThat(consent === '--confirmed' || (consent === '--full-send' && risk === 'standard'),
-    'High risk needs the user\'s yes to this exact commit, after green checks. Then pass --confirmed. Full send does not cover it.');
+// `sha` is the reviewed commit. Without a merge in the approved SPEC the user has to see it first.
+export async function merge({ id, base, sha, consent, delivery }) {
+  requireThat(consent === '--confirmed' || (delivery?.to === 'merge' && delivery.repo === destination('github').repo),
+    'The approved SPEC does not deliver by merging into this repository. After green checks show this commit, ask, and pass --confirmed after a yes.');
   const before = ready({ id, base });
   if (before.state === 'merged') {
     requireThat(before.head === sha, 'Already merged by someone else at another commit, ' + before.head + '.');

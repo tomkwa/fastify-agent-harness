@@ -5,7 +5,7 @@ description: Implement a reviewed PostgreSQL migration during factory BUILD and 
 
 # Change a schema
 
-Even SQL-only and grant changes go through factory. During design inspect ownership and rollout risks without changing migration files. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD after the user separately approves the reviewed SPEC and PLAN.
+Even SQL-only and grant changes go through factory. During design inspect ownership and rollout risks without changing migration files. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 1. Inspect `db/`, `tools/db/` and `docs/database.md`. Identify the owner, runtime login and existing deployment conventions. Work on a fresh isolated database for verification.
 2. Add a numbered forward SQL change under `db/migrations/<owner>/`. Wire it into `db/compose-init.sql` and verify discovery in the disposable runner under `tools/db/`. Inspect `db/00-roles.sql` before changing privileges. Preserve previously applied migrations. Keep DDL scoped to the owner schema.

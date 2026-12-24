@@ -12,7 +12,7 @@ pnpm flow POST /orders --json
 
 [Factory](factory-loop.md) prowadzi zadanie od pomysłu do PR. Dla każdej operacji podaj wejście, wynik, skutki uboczne i sytuację, która obaliłaby błędną implementację. Określ, czy operacja potrzebuje zapisu, odczytu czy wyłącznie obliczeń. Brak zapisu sprawdzaj również przy poprawnej odpowiedzi HTTP.
 
-Dla istniejącej trasy agent zapisuje kontekst przed recenzją SPEC. Dla nowej trasy opisuje kontrakt i odwołuje się do działającego przykładu. Użytkownik zatwierdza w czacie najpierw SPEC, następnie PLAN. Przy publicznym kontrakcie lub pieniądzach wybierz [tryb high](high-risk.md). Przy nowej operacji HTTP wskaż w PLAN [test powiązany z każdym zadaniem](slice-evidence.md). Po akceptacji planu zacznij od testów CASES i ich niezależnego review. Kod produkcyjny powstaje w BUILD.
+Dla istniejącej trasy agent zapisuje kontekst przed recenzją SPEC. Dla nowej trasy opisuje kontrakt i odwołuje się do działającego przykładu. Użytkownik zatwierdza w czacie SPEC. PLAN zatwierdza recenzent. Przy publicznym kontrakcie lub pieniądzach wybierz [tryb high](high-risk.md). Przy nowej operacji HTTP wskaż w PLAN [test powiązany z każdym zadaniem](slice-evidence.md). Po akceptacji planu zacznij od testów CASES i ich niezależnego review. Kod produkcyjny powstaje w BUILD.
 
 ## W trakcie wdrożenia
 

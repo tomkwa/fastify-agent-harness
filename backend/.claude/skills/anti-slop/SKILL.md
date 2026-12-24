@@ -5,7 +5,7 @@ description: Clean up a change that introduces redundant fallbacks, duplicate lo
 
 # Inspect change quality
 
-For review only, report findings without creating a branch or editing. For product cleanup, follow `.agents/skills/factory/SKILL.md` and apply fixes in BUILD after the user separately approves the reviewed SPEC and PLAN.
+For review only, report findings without creating a branch or editing. For product cleanup, follow `.agents/skills/factory/SKILL.md` and apply fixes in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 Follow `trace-impact` before consolidating similar logic. Check the existing validator and the owning contract. Use Knip and source search for deletion decisions.
 

@@ -26,8 +26,8 @@ Główny agent dobiera poziom ryzyka, sprawdza istniejący kod i prowadzi pracę
 | --- | --- | --- |
 | `idea` | Dosłowny cytat ze zlecenia, odbiorca i sposób pomiaru efektu | `IDEA.md` |
 | `refine` | Czy ten efekt da się osiągnąć prościej | `REFINE.md` |
-| `spec` | Przykłady, błędy i ponowienia. Potem Twoja pierwsza decyzja | `SPEC.md` z kryteriami AC1, AC2… |
-| `plan` | Zadania, odpowiedzialność, dane, testy i wycofanie. Potem Twoja druga decyzja | `PLAN.md` z zadaniami T1, T2… powiązanymi z każdym AC |
+| `spec` | Przykłady, błędy, ponowienia i pytania, które wróciłyby później. Potem Twoja jedyna decyzja | `SPEC.md` z kryteriami AC1, AC2… |
+| `plan` | Zadania, odpowiedzialność, dane, testy i wycofanie. Zgodność z zatwierdzoną SPEC | `PLAN.md` z zadaniami T1, T2… powiązanymi z każdym AC |
 | `cases` tylko dla `high` | Czy testy na wersji bazowej wykazały brakujące zachowanie i chronią istniejące reguły | `CASES.md`, testy i wynik RED |
 | `build` | Czy wdrożenie realizuje wymagania i przechodzi testy | `BUILD.md` z AC, RED, GREEN oraz `proof.json` |
 | `review` | Czy cała zmiana, włącznie z nowymi plikami, powoduje regresję lub narusza granice modułów | `REVIEW.md` |
@@ -37,40 +37,59 @@ Przy dodawaniu [operacji HTTP](operations.md) agent wybiera w planie [dowód dla
 
 ### Jedno zlecenie, kilka PR-ów
 
-Przed specyfikacją agent sprawdza, czy zlecenie zawiera rzeczy, które przydadzą się osobno albo muszą na coś poczekać. Może wtedy podzielić zlecenie na kilka części, każdą z własną małą specyfikacją, planem i PR-em. Rzeczy, które bez siebie działałyby błędnie, zostają razem. Przy pierwszej specyfikacji zobaczysz, co dostaniesz teraz, co poczeka i dlaczego. Możesz poprosić o inny podział. Każda kolejna część to dwie nowe zgody.
+Przed specyfikacją agent sprawdza, czy zlecenie zawiera rzeczy, które przydadzą się osobno albo muszą na coś poczekać. Może wtedy podzielić zlecenie na kilka części, każdą z własną małą specyfikacją, planem i PR-em. Rzeczy, które bez siebie działałyby błędnie, zostają razem. Przy decyzji zobaczysz wszystkie części naraz, w kolejności i z zasadami. **Jedna zgoda obejmuje całość.**
 
-Pozostałe części czekają w sekcji `Later PRs` w `REFINE.md` i razem z PR trafiają na `main`. Po scaleniu napisz w nowej rozmowie „Kontynuuj”. Jeśli nie wiadomo, czy spełniono warunek spoza kodu, np. czy zaktualizowano stare kasy, agent najpierw o to zapyta. Gdy rezygnujesz z odłożonej części, powiedz o tym przy następnej, bo nowa rozmowa nie zna poprzedniej.
+Pełne teksty następnych części leżą w sekcji `Later PRs` w `REFINE.md` i razem z pierwszym PR trafiają na `main`. Po scaleniu agent sam zaczyna następną część i kopiuje jej tekst bez zmian. Program porównuje go z wersją na `main` i pilnuje kolejności. Inny, niepełny albo powtórzony tekst wymaga nowej zgody. Gdy część czeka na coś spoza kodu, np. na zaktualizowanie starych kas, agent kończy pracę i pisze, na jaki sygnał czeka. W nowej rozmowie wystarczy „Kontynuuj” razem z tym potwierdzeniem, np. „kasy wysyłają już złote, kontynuuj”.
 
-### Pierwsza decyzja dotyczy specyfikacji
+### Jedna decyzja: specyfikacja
 
-Po pozytywnej recenzji agent zaczyna od spraw, których Twoje zlecenie nie rozstrzyga (sekcja `Open choices` w SPEC). Najpierw omawia najkosztowniejszą możliwą pomyłkę. Każda ma przykład, możliwe wyniki i propozycję agenta. Akceptacja wersji oznacza zgodę na te propozycje. Potem pokazuje dokument, kryteria akceptacji, ryzyka i wyłączenia. Możesz odpowiedzieć **Akceptuję specyfikację** albo poprosić o zmianę. Gdy zapytasz „Co z ponowieniem zamówienia z rabatem 50%?”, agent odpowie i nadal będzie czekał na zgodę.
+Po Twojej zgodzie nikt nie odpowiada już na pytania, więc agent szuka ich wcześniej. Szkicuje plan na próbę, ogląda zapisane dane i dotychczasowych klientów i sprawdza, co masz lub rozstrzygasz tylko Ty: klucze, stare dane, dostęp, kwoty, kroki na produkcji. Pyta o to naraz, z przykładem i propozycją. Mniejsze sprawy trafiają do sekcji `Open choices` w SPEC.
+
+Po pozytywnej recenzji agent pokazuje otwarte kwestie, najkosztowniejszą pomyłkę najpierw, a potem to, co dostaniesz, co się zmieni dla obecnych klientów i co musisz zrobić samodzielnie. Akceptacja wersji oznacza zgodę na jego propozycje. Możesz odpowiedzieć **Akceptuję** albo poprosić o zmianę. „Akceptuję, ale…” oznacza poprawioną wersję i ponowne pytanie. Gdy zapytasz „Co z ponowieniem zamówienia z rabatem 50%?”, agent odpowie i nadal będzie czekał na zgodę.
 
 Przykładowo zlecenie nie rozstrzyga, czy podgląd dla 101 centów i 50% ma nadal zwracać 51 centów, czy odrzucić rabat. Propozycja do zatwierdzenia to HTTP 400, żeby podgląd odpowiadał warunkom nowego zakupu.
 
 W przykładowej SPEC limit 40% dotyczy **nowych zamówień**. Dla nowego ID rabat 41–50% oznacza HTTP 400 bez zapisu. Dla istniejącego ID liczą się zapisana cena wyjściowa, rabat i należność. Jeśli zgadzają się z ponowieniem, odpowiedź to 200. Przykładowo po usunięciu awarii Billing ponowienie 101 centów z rabatem 50% uzupełni brakującą fakturę na 51 centów. Zmiana rabatu na 40% pod tym samym ID oznacza konflikt 409. Nowe zamówienie na 101 centów z rabatem 40% daje należność 61 centów.
 
-### Druga decyzja dotyczy planu
+### Plan i testy bez pytań
 
-Po recenzji planu agent pokazuje kolejność prac, właścicieli reguł, sposób sprawdzenia wyniku, ewentualną migrację i możliwość wycofania. **Akceptuję plan, wdrażaj** pozwala rozpocząć pracę nad testami. Wcześniejsza zgoda dotyczyła wyłącznie specyfikacji.
+Zasięg zgody zapisuje linijka `Delivery` na końcu SPEC, w sekcji `After the yes`:
 
-W obu trybach agent [ustala oczekiwany wynik testu na podstawie zatwierdzonego kryterium](skills.md#wybór-procedury). W trybie `standard` sprawdza najpierw, czy test wskazuje oczekiwany błąd, potem wprowadza poprawkę i ponawia test. W trybie `high` [recenzja przypadków i weryfikacja kolejnych zadań](high-risk.md) odbywają się automatycznie po drugiej zgodzie. W obu trybach agent osobno zleca recenzję wdrożenia, całej zmiany i treści PR.
+| Linijka | Co robi agent po „Akceptuję” |
+| --- | --- |
+| `Delivery: merge OWNER/REPO` | Domyślnie. Wszystko aż do scalenia, także przy ryzyku `high` |
+| `Delivery: pull request OWNER/REPO` | Zostawia PR gotowy do scalenia. Powiedz „bez scalania” |
+| `Delivery: local` | Niczego nie wysyła. Powiedz „tylko lokalnie” |
+| Brak linijki | Pyta też o plan i o scalenie. Tak kończą się zadania zaczęte wcześniej |
 
-Pytanie o sprzeczne wymagania, rozszerzenie zakresu lub kolejny cykl po wyczerpaniu rund może przerwać pracę. Przy wyczerpaniu rund agent mówi, co już naprawił, co zostało otwarte i jakie masz wyjścia. „Tak” oznacza wtedy tylko dalsze poprawki i recenzje tego etapu, nigdy scalenie. O mniejszy zakres pyta osobno. Klient może też zapytać o dostęp do narzędzi.
+Linijka jest częścią zatwierdzonego tekstu, więc jej zmiana wymaga nowej zgody. Plan zatwierdza niezależny recenzent. Sprawdza kolejność prac, właścicieli reguł, migrację i wycofanie oraz to, czy plan nie rozstrzyga po cichu czegoś, co należy do Ciebie.
 
-### Od planu do scalonego PR
+W obu trybach agent [ustala oczekiwany wynik testu na podstawie zatwierdzonego kryterium](skills.md#wybór-procedury). W trybie `standard` sprawdza najpierw, czy test wskazuje oczekiwany błąd, potem wprowadza poprawkę i ponawia test. W trybie `high` [recenzja przypadków i weryfikacja kolejnych zadań](high-risk.md) odbywają się automatycznie po recenzji planu. W obu trybach agent osobno zleca recenzję wdrożenia, całej zmiany i treści PR.
 
-Pytanie o plan podaje nazwę repozytorium. Twoja zgoda obejmuje wtedy także wysłanie kodu z zapisami recenzji, otwarcie PR, poprawki, odpowiedzi na uwagi oraz zgłoszenia `edge-case` dla uwag, które [rozjemca](reviewer.md#rozjemca-od-drugiego-odrzucenia) odłożył na później. Po recenzji treści PR agent robi to sam. Potrzebuje [dostępu do GitHub](publish.md). Możesz też odpowiedzieć „zostaw lokalnie”.
+### Kiedy agent się zatrzyma
+
+1. Nie da się spełnić tego, co obiecuje specyfikacja, albo zostawia ona otwartą ważną sprawę: kwotę, dostęp, dane lub produkcję.
+2. Brakuje czegoś, co masz tylko Ty, i bez tego nie da się skończyć ani sprawdzić reszty.
+3. Trzeba by dotknąć produkcji albo usunąć dane.
+4. Po limicie rund, trzech nieudanych naprawach tego samego testu albo sprzeciwie człowieka zostaje poważny błąd lub czerwony test.
+
+Nie zadaje wtedy pytań po drodze. Kończy to, co bezpieczne, zostawia roboczy PR z powodem na górze opisu i raz pisze, co się stało i jakie są wyjścia. Niegotowy kod trafia na gałąź `blocked/<id>`. Zadanie `factory` jest na niej celowo czerwone. Dalej rusza dopiero po Twojej nowej zgodzie. Przenosi wtedy pracę z powrotem na `feature/<id>` i zamyka roboczy PR. Drobne sprawy rozstrzyga sam i wymienia w raporcie oraz w sekcji `Decided on the way` w PR.
+
+### Od zgody do scalonego PR
+
+Zgoda obejmuje wysłanie kodu z zapisami recenzji do wskazanego repozytorium, otwarcie PR, poprawki, odpowiedzi na uwagi, zgłoszenia `edge-case` dla uwag, które [rozjemca](reviewer.md#rozjemca-od-drugiego-odrzucenia) odłożył na później, i scalenie. Agent potrzebuje [dostępu do GitHub](publish.md).
 
 | Co się dzieje | Co robi agent |
 | --- | --- |
 | Testy na GitHubie trwają | Czeka. W T3 Code zostanie obudzony, w innym kliencie czeka poleceniem `gh pr checks --watch` |
-| Test wykrył usterkę | Naprawia przyczynę, powtarza recenzje i aktualizuje ten sam PR. Po trzech nieudanych próbach pyta |
+| Test wykrył usterkę | Naprawia przyczynę, powtarza recenzje i aktualizuje ten sam PR. Po trzech nieudanych próbach się zatrzymuje |
 | Awaria sieci albo serwera testów | Ponawia test raz dla danego commitu |
-| Zmienił się `main` | Dołącza zmiany i powtarza dowody. Jeśli dotyczą tych samych plików, prosi o ponowną zgodę na plan |
-| Ktoś zostawił uwagę | Sprawdza ją w kodzie. Naprawia albo odpowiada z dowodem. Sprzeciw człowieka czeka na tę osobę albo na Twoją decyzję w czacie |
+| Zmienił się `main` | Dołącza zmiany i powtarza dowody i recenzje |
+| Ktoś zostawił uwagę | Sprawdza ją w kodzie. Naprawia albo odpowiada z dowodem. Komentarz nie rozszerza zakresu |
+| Człowiek się sprzeciwia | Naprawia, jeśli mieści się to w specyfikacji. W przeciwnym razie się zatrzymuje i nie scala |
 | Testy się nie uruchomiły | Zgłasza to. Brak wyników nigdy nie oznacza powodzenia |
 
-**Domyślnie dostajesz otwarty PR gotowy do scalenia.** Napisz „full send”, żeby agent sam go scalił, gdy testy przejdą. Przy ryzyku `high` i tak pokaże gotowy commit i zapyta. Zgoda dotyczy tego commitu, więc po każdej zmianie zapyta ponownie. Zgoda wpisana w komentarzu na GitHubie się nie liczy. Po scaleniu agent przygotuje specyfikację [następnej części](#jedno-zlecenie-kilka-pr-ów), jeśli jakaś czeka.
+Na końcu dostajesz krótki raport: co działa, wyjątki od specyfikacji, co agent rozstrzygnął sam i co musisz zrobić. **Scalone nie znaczy wdrożone.** Zgoda wpisana w komentarzu na GitHubie się nie liczy.
 
 ## Co wykonuje agent
 
@@ -78,12 +97,12 @@ Pytanie o plan podaje nazwę repozytorium. Twoja zgoda obejmuje wtedy także wys
 
 1. Dla nowego zadania `pnpm factory new historical-discounts high` wymaga czystego katalogu roboczego na commicie `main` lub `origin/main`, jeśli lokalny `main` nie istnieje. Pominięcie `high` wybiera tryb standardowy. Przy wznowieniu agent sprawdza gałąź i `pnpm factory status historical-discounts`.
 2. Przed recenzją SPEC dla istniejącej trasy agent uruchamia `pnpm flow`, `pnpm flow POST /orders` i `pnpm factory context historical-discounts POST /orders orders place placeOrder billing`. W `CONTEXT.md` zapisuje kartę operacji, przepływ sprzed edycji, publiczne API i dostępne wskazówki z `impact`. Przy nieaktualnym indeksie Graphify sprawdza bieżący kod. Dla nowej trasy lub zmiany bez HTTP sam opisuje właściwe pliki, odpowiedzialność i nieweryfikowane założenia.
-3. Po każdym kroku `pnpm factory run <id>` wskazuje kolejne działanie. Dla `author` agent uzupełnia dokument, test albo brakujący wynik. Dla `spawn` deleguje recenzję i przekazuje odpowiedź do `submit`. Dla `wait-for-user` przedstawia dokument lub prosi o otwarcie kolejnego cyklu recenzji. Zapisuje zgodę przez `approve` dopiero po otrzymaniu jednoznacznej odpowiedzi na pytanie o konkretną wersję.
-4. Przed recenzją BUILD agent dodaje do indeksu Git pliki wdrożenia i wykonuje `pnpm factory prove <id>`. Program uruchamia pełne `verify` i wiąże jego wynik z indeksem. W trybie `high` wcześniej muszą być gotowe wyniki wszystkich zadań. Gdy po recenzji PR pojawi się `ready`, agent dodaje również katalog funkcji do indeksu i wykonuje `pnpm factory check <id>`. Commit wymaga upoważnienia.
+3. Po każdym kroku `pnpm factory run <id>` wskazuje kolejne działanie. Dla `author` agent uzupełnia dokument, test albo brakujący wynik. Dla `spawn` deleguje recenzję i przekazuje odpowiedź do `submit`. Dla `wait-for-user` przedstawia specyfikację. Gdy `kind` to `restart`, limit rund jest wyczerpany i agent się [zatrzymuje](#kiedy-agent-się-zatrzyma). Zapisuje zgodę przez `approve` dopiero po otrzymaniu jednoznacznej odpowiedzi na pytanie o konkretną wersję.
+4. Przed recenzją BUILD agent dodaje do indeksu Git pliki wdrożenia i wykonuje `pnpm factory prove <id>`. Program uruchamia pełne `verify` i wiąże jego wynik z indeksem. W trybie `high` wcześniej muszą być gotowe wyniki wszystkich zadań. Gdy po recenzji PR pojawi się `ready`, agent dodaje również katalog funkcji do indeksu i wykonuje `pnpm factory check <id>`. Zgodę na commit i wysłanie daje linijka `Delivery`.
 
 ## Wznowienie i granice kontroli
 
-Zmiana SPEC wymaga ponownej recenzji SPEC i obu zgód. Zmiana PLAN zachowuje zgodę na niezmienioną SPEC. Gdy po zmianie sesji nie wiadomo, którą wersję pokazano, agent musi wyświetlić ją ponownie. Zmiana wdrożenia wymaga aktualnych wyników i ponowienia zależnych recenzji. Szczegóły dotyczące zmian testów opisuje [procedura high](high-risk.md).
+Zmiana SPEC wymaga ponownej recenzji i nowej zgody. Zmiana PLAN zachowuje zgodę na niezmienioną SPEC. Gdy po zmianie sesji nie wiadomo, którą wersję pokazano, agent musi wyświetlić ją ponownie. Zmiana wdrożenia wymaga aktualnych wyników i ponowienia zależnych recenzji. Szczegóły dotyczące zmian testów opisuje [procedura high](high-risk.md).
 
 ### Gdy `main` zmieni się w trakcie pracy
 
@@ -92,7 +111,7 @@ Jeśli do `main` trafi inna zmiana, agent zabezpiecza lokalne zmiany, aktualizuj
 | Etap | Po zmianie bazy |
 | --- | --- |
 | IDEA, REFINE, SPEC i decyzja o SPEC | Pozostają ważne. Oceniono treść dokumentów, a ta się nie zmieniła. Jeśli nowy `main` zmienia oczekiwany wynik, popraw SPEC jak przy każdej zmianie zakresu. |
-| PLAN i decyzja o PLAN | Pozostają ważne, chyba że `main` od początkowej bazy zmienił plik, który zmienia także ta funkcja. Wtedy pakiet planu zawiera pole `main` z listą wspólnych plików i ich zmianą w `main`. Potrzebne są nowa recenzja planu i nowa decyzja użytkownika. Kontrola używa bieżącego indeksu, więc nakładający się plik dodany później również otwiera plan. |
+| PLAN | Pozostaje ważny, chyba że `main` od początkowej bazy zmienił plik, który zmienia także ta funkcja. Wtedy pakiet planu zawiera pole `main` z listą wspólnych plików i ich zmianą w `main`. Potrzebna jest nowa recenzja planu. O zgodę agent pyta tylko w zadaniu bez linijki `Delivery`. Kontrola używa bieżącego indeksu, więc nakładający się plik dodany później również otwiera plan. |
 | CASES (high) | `pnpm factory red <id>` mierzy RED od nowa na nowej bazie. Testy z `main` są częścią bazy. Nie trafiają do zmian testów ani do porażek RED tej funkcji. Potem nowa recenzja CASES i kontrole `slice` od T1. |
 | BUILD, REVIEW, PR | Zawsze od nowa: `pnpm factory prove <id>` i trzy recenzje. Zmiany i dowód są liczone względem nowej bazy. |
 

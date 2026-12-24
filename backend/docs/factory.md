@@ -8,7 +8,7 @@ Otwórz [samodzielny projekt](../README.md#przygotuj-projekt) po `pnpm install -
 
 > Dodaj w billing odczyt kwoty faktury po orderId. Przy braku faktury zwróć null. Błąd bazy przekaż wyżej.
 
-Agent przygotowuje pomysł i specyfikację, ustala właściciela, pobiera kontekst i przygotowuje plan. Z pierwszym testem czeka na akceptację specyfikacji i planu. [Oczekiwane wyniki](skills.md#wybór-procedury) bierze z zatwierdzonych kryteriów. W [trybie high](high-risk.md) najpierw pokazuje niezależnemu recenzentowi testy i ich wynik na dotychczasowym kodzie. Po pozytywnej recenzji wdraża kolejne zachowania z planu. Możesz dołączyć opcjonalny nagłówek, aby wskazać moduł i operację.
+Agent przygotowuje pomysł i specyfikację, ustala właściciela i pobiera kontekst. Z planem i pierwszym testem czeka na akceptację specyfikacji, a potem pracuje sam. [Oczekiwane wyniki](skills.md#wybór-procedury) bierze z zatwierdzonych kryteriów. W [trybie high](high-risk.md) najpierw pokazuje niezależnemu recenzentowi testy i ich wynik na dotychczasowym kodzie. Po pozytywnej recenzji wdraża kolejne zachowania z planu. Możesz dołączyć opcjonalny nagłówek, aby wskazać moduł i operację.
 
 ```text
 [feature billing getInvoiceAmount]
@@ -36,7 +36,7 @@ function prepareTask(repoDir, { owner, method, dependency, acceptance }) {
 }
 ```
 
-**Jeżeli używasz pluginu Addy'ego**, jego wskazówki dotyczące planowania i podziału pracy możesz wykorzystać w PLAN. Zachowaj obie decyzje w czacie oraz recenzje wymagane dla poziomu ryzyka. Dla każdej małej zmiany użyj lokalnego [implement-feature](../.agents/skills/implement-feature/SKILL.md) przy kroku 2 polecenia [build](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/.claude/commands/build.md). Do planu lub opisu zadania dopisz komendę do wygenerowania kontekstu. Odśwież wynik po zmianie kontraktu. Uruchom `pnpm check:task` przed każdym autoryzowanym commitem, bo po commicie hook Stop może widzieć czyste drzewo.
+**Jeżeli używasz pluginu Addy'ego**, jego wskazówki dotyczące planowania i podziału pracy możesz wykorzystać w PLAN. Zachowaj decyzję o specyfikacji w czacie oraz recenzje wymagane dla poziomu ryzyka. Dla każdej małej zmiany użyj lokalnego [implement-feature](../.agents/skills/implement-feature/SKILL.md) przy kroku 2 polecenia [build](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/.claude/commands/build.md). Do planu lub opisu zadania dopisz komendę do wygenerowania kontekstu. Odśwież wynik po zmianie kontraktu. Uruchom `pnpm check:task` przed każdym autoryzowanym commitem, bo po commicie hook Stop może widzieć czyste drzewo.
 
 Ten starter nie rejestruje poleceń pluginu w klientach, nie włącza automatycznych commitów i nie wymaga globalnej instalacji. Zawiera 21 procedur lokalnych i cztery procedury referencyjne na żądanie. Nie instaluj ponownie całego katalogu upstream do `.agents/skills`, ponieważ synchronizacja projektu wymaga jawnego rejestrowania lokalnych procedur.
 

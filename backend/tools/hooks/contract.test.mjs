@@ -194,6 +194,8 @@ void test('pre-push checks the pushed commit, not the files on disk', () => {
   cmd('git', ['commit', '-qm', 'broken', '--no-verify']);
   rmSync(join(dir, 'fail'));
   assert.match(cmd('git', ['push', remote, 'HEAD:refs/heads/x'], '', false), /ARCH-001/);
+  // Unfinished work may only go to a branch that says so.
+  cmd('git', ['push', remote, 'HEAD:refs/heads/blocked/x']);
   // The reverse: a good commit is not blocked by unfinished work on disk.
   cmd('git', ['reset', '-q', '--hard', 'HEAD~1']);
   writeFileSync(join(dir, 'fail'), '');

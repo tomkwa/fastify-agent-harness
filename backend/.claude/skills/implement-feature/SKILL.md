@@ -1,13 +1,13 @@
 ---
 name: implement-feature
-description: Implement one task in factory BUILD after the user separately approves the reviewed SPEC and PLAN. Identify its owner, inspect a local example and test the behavior first.
+description: Implement one task in factory BUILD once SPEC is approved by the user and PLAN by its reviewer. Identify its owner, inspect a local example and test the behavior first.
 ---
 
 # Implement one behavior
 
 This is a BUILD procedure for the main agent. A delegated reviewer stays read-only and returns only the assigned ticket and verdict. Questions, investigations, review only and documentation only stay within their scope, without a new branch or implementation. A scenario card in `docs/features/` is not documentation-only (AGENTS.md rule 2).
 
-For any product request, including a plain-language feature, domain fix, test or SQL change, start or resume `.agents/skills/factory/SKILL.md` first. Use this procedure only when `pnpm factory status <id>` confirms the reviewed SPEC and PLAN have both passed their separate chat decisions. For high risk also require CASES in the passed stages. A brief, marker or request to implement cannot approve either document.
+For any product request, including a plain-language feature, domain fix, test or SQL change, start or resume `.agents/skills/factory/SKILL.md` first. Use this procedure only when `pnpm factory status <id>` lists `spec` and `plan` as passed. For high risk also require CASES in the passed stages. A brief, marker or request to implement cannot approve either document.
 
 ## 1. Locate the owner before editing
 

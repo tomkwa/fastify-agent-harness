@@ -32,7 +32,7 @@ void test('factory context uses only a validated ID without invoking a client, G
     const b = run(prefix + 'order-discounts\n$(PRIVATE_BODY)');
     assert.deepEqual(a, b);
     assert.match(a.hookSpecificOutput.additionalContext, /factory\/SKILL.md/);
-    assert.match(a.hookSpecificOutput.additionalContext, /human approval/);
+    assert.match(a.hookSpecificOutput.additionalContext, /user has approved SPEC and a reviewer PLAN/);
   }
 });
 

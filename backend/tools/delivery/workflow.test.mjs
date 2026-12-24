@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { digest, issue, stages, validName } from './protocol.mjs';
-import { accept, complete, configOf, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
+import { accept, complete, configOf, delivery, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
 
 const id = 'order-discounts';
 const folder = '.features/' + id;
@@ -394,6 +394,115 @@ void test('a ledger from before the arbiter stays valid, with its third rejectio
   writeDoc('idea', documents.idea + ' version 4');
   f.submit({ resolved: ['S1', 'S2'] });
   assert.equal(state(id).stage, 'refine');
+});
+
+const ending = (line) => '\n\n## After the yes\n\n' + line + '\n';
+
+void test('the consent is one Delivery line at the end of SPEC', () => {
+  const merge = 'Delivery: merge acme/shop';
+  const example = '```markdown' + ending(merge) + '```\n';
+  assert.deepEqual(delivery('AC1' + ending(merge)), { to: 'merge', repo: 'acme/shop' });
+  assert.deepEqual(delivery(example + ending('Delivery: pull request acme/shop')), { to: 'pull request', repo: 'acme/shop' });
+  assert.equal(delivery('AC1' + ending('Delivery: local')).to, 'local');
+  for (const unclear of [
+    undefined, 'AC1\n' + merge + '\n', 'AC1' + ending('Delivery: merge'), 'AC1' + ending('Delivery: local acme/shop'),
+    'AC1' + ending(merge + '\nDelivery: local'), example + ending('The user decides later.'),
+  ]) {
+    assert.equal(delivery(unclear), null, unclear);
+  }
+});
+
+void test('with a Delivery line in the approved SPEC only a reviewer decides about PLAN', (t) => {
+  const f = fixture(t);
+  f.through('refine');
+  const spec = (line) => writeDoc('spec', documents.spec + ending(line));
+  spec('Delivery: merge acme/shop');
+  f.submit();
+  assert.equal(state(id).todo, 'decision');
+  f.submit();
+  writeDoc('plan');
+  f.submit();
+  assert.equal(state(id).stage, 'build');
+  // The yes was for that text. Another destination is another question.
+  spec('Delivery: merge acme/other');
+  f.submit();
+  assert.equal(state(id).todo, 'decision');
+  f.submit();
+  // Without a complete line the user sees the plan too.
+  spec('Delivery: merge');
+  f.submit();
+  f.submit();
+  f.submit();
+  assert.equal(state(id).stage, 'plan');
+  assert.equal(state(id).todo, 'decision');
+});
+
+// Both work on the current fixture: land puts the feature on main, next starts another one there.
+function land(message = 'First part') {
+  git('add', '-A');
+  git('commit', '-qm', message);
+  git('branch', '-f', 'main');
+}
+function next(name, text) {
+  git('switch', '-qc', 'feature/' + name, 'main');
+  const dir = '.features/' + name + '/';
+  mkdirSync(dir, { recursive: true });
+  save(dir + 'config.json', { id: name, base: git('rev-parse', 'HEAD').trim(), risk: 'standard' });
+  for (const [doc, body] of [['IDEA', 'Later part'], ['REFINE', 'As approved'], ['SPEC', text]]) {
+    writeFileSync(dir + doc + '.md', body + '\n');
+    accept(name, receipt(state(name).request));
+  }
+  const { stage, todo } = state(name);
+  git('add', '-A');
+  git('commit', '-qm', name);
+  return stage === 'spec' ? todo : stage;
+}
+
+void test('one yes covers the next part, complete, unchanged, in order and once', (t) => {
+  const f = fixture(t);
+  const merge = ending('Delivery: merge acme/shop').trimEnd();
+  const part = (body, end = merge) => 'Part of: ' + id + '\nAC1 ' + body + end;
+  const search = part('Search orders.\n\n```json\n{"note":"x"}\n```\n\nAC2 Wait for the old tills.');
+  const exported = part('Export all orders.');
+  const loose = part('Print orders.', ending('Delivery: merge acme/other').trimEnd());
+  f.through('idea');
+  writeDoc('refine', [
+    documents.refine, '```markdown', part('Rejected.'), '```', '', '## Later PRs', '',
+    ...[search, exported, loose].flatMap((text) => ['````markdown', text, '````', '']),
+  ].join('\n'));
+  f.submit();
+  writeDoc('spec', documents.spec + merge);
+  f.submit();
+  land();
+  // The user has not approved the first SPEC yet.
+  assert.equal(next('early', search), 'decision');
+  git('switch', '-q', 'feature/' + id);
+  f.submit();
+  land('Approved');
+  for (const [name, text] of [
+    ['changed', search.replace('Search orders', 'Search orders and customers')],
+    ['cut', search.replace('\n\nAC2 Wait for the old tills.', '')],
+    ['unknown', search.replace(id, 'unknown')],
+    ['rejected', part('Rejected.')],
+    ['too-early', exported],
+  ]) {
+    assert.equal(next(name, text), 'decision', name);
+  }
+  // Two sessions start the same part. Once one of them is on main, the other needs a yes.
+  assert.equal(next('twin', search), 'plan');
+  assert.equal(next('search', search), 'plan');
+  git('branch', '-f', 'main');
+  git('switch', '-q', 'feature/twin');
+  git('merge', '-q', '--no-edit', 'main');
+  rebase('twin');
+  assert.equal(state('twin').todo, 'decision');
+  git('add', '-A');
+  git('commit', '-qm', 'Rebased');
+  assert.equal(next('search-again', search), 'decision');
+  assert.equal(next('export', exported), 'plan');
+  git('branch', '-f', 'main');
+  // It would end elsewhere than the part the user approved with it.
+  assert.equal(next('print', loose), 'decision');
 });
 
 void test('feature IDs reject traversal and shell fragments', () => {

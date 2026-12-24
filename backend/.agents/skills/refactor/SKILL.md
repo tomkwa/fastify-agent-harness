@@ -5,7 +5,7 @@ description: During factory BUILD, restructure approved business code without ch
 
 # Refactor safely
 
-Product refactors follow the same review process even when behavior stays the same. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD after the user separately approves the reviewed SPEC and PLAN.
+Product refactors follow the same review process even when behavior stays the same. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 Run `pnpm impact <owner> <symbol>` first. Follow `trace-impact` to check indirect consumers and stale results. Use the same search after the change.
 

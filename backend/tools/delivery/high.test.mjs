@@ -122,7 +122,7 @@ void test('high risk requires reviewed failing cases and ordered passing slices 
   review('spec', 'AC1 Silver pays 90. AC2 Gold pays 80. Regular price is 100.');
   assert.equal(patch(http), 'deny');
   // The guard names what is missing now: the PLAN, not the SPEC that the user already approved.
-  assert.match(why(http), /^\[FACTORY\] Product changes wait for the separate review and chat approval of PLAN\. Next factory step: Write \.features\/member-prices\/PLAN\.md\./);
+  assert.match(why(http), /^\[FACTORY\] Product changes wait for the approval of PLAN\. Next factory step: Write \.features\/member-prices\/PLAN\.md\./);
   assert.doesNotMatch(why(http), /SPEC/);
   assert.match(why(folder + 'ledger.json'), /^\[FACTORY\] Only the factory CLI writes feature state\./);
   write(folder + 'PLAN.md', '## T1 AC1 Silver\n## T2 AC2 Gold');

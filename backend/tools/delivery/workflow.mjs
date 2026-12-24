@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { digest, ensure, inspectAnswer, stages, stagesFor, verifyEvent } from './protocol.mjs';
+import { digest, ensure, inspectAnswer, stages, stagesFor, validName, verifyEvent } from './protocol.mjs';
 import { ancestor, configOf, file, git, mergingMain, readJSON, save, split, codeArgs, tree } from './repository.mjs';
 import { caseEvidence, sliceEvidence, tasksFor } from './evidence.mjs';
 
@@ -129,6 +129,34 @@ function history(events, config) {
   }
   return { byStage, cap };
 }
+
+// The last section of the approved SPEC says how far its one yes reaches.
+// With exactly one such line a reviewer's approval is enough for PLAN.
+export function delivery(spec = '') {
+  const [, ...sections] = spec.split(/^## After the yes$/m);
+  const lines = [...(sections.at(-1) ?? '').matchAll(/^Delivery: (local|merge|pull request)(?: (\S+\/\S+))?$/gm)];
+  const [, to, repo] = lines.length === 1 ? lines[0] : [];
+  return to && (to === 'local') === !repo ? { to, repo } : null;
+}
+
+// The next part of an approved request needs no second yes: main holds its whole text under
+// `## Later PRs`, every part before it is merged, it is not, and it ends as the first one does.
+function promised(base, spec) {
+  const first = /^Part of: (\S+)$/m.exec(spec)?.[1];
+  const on = (path) => git('show', base + ':' + path);
+  const merged = split(git('ls-tree', '-r', '--name-only', '-z', base, '--', '.features')).filter((path) => path.endsWith('/SPEC.md'));
+  const root = '.features/' + first + '/';
+  if (!validName(first) || !merged.includes(root + 'SPEC.md')) {
+    return false;
+  }
+  const approved = on(root + 'SPEC.md');
+  const later = on(root + 'REFINE.md').split(/^## Later PRs$/m).at(1) ?? '';
+  const done = new Set(merged.map((path) => on(path).trim()));
+  const next = [...later.matchAll(/^(`{3,})markdown\n([\s\S]*?)\n\1$/gm)].map((m) => m[2].trim()).find((part) => !done.has(part));
+  return next === spec.trim() && Boolean(delivery(spec)) && digest(delivery(spec)) === digest(delivery(approved)) &&
+    JSON.parse(on(root + 'ledger.json')).some(({ header: h }) => h.stage === 'spec' && h.kind === 'decision');
+}
+
 // Deterministic patches regardless of the user's Git diff settings.
 const diffOptions = [
   '-c',
@@ -278,11 +306,11 @@ export function state(id, designOnly = false) {
     // The parent of an arbiter's entry is the review it decided about.
     const upstream = (last?.header.kind === 'arbiter' ? records.at(-2) : last)?.header.parent;
     const match = last?.header.target === target && upstream === parent;
-    const human = ['spec', 'plan'].includes(stage);
+    const spec = documents['SPEC.md'];
+    const human = stage === 'spec' ? !promised(config.base, spec) : stage === 'plan' && !delivery(spec);
     const decision = human && approved(last) && last.header.kind === 'review' && match;
     // A prior reviewer may have a correction, a human checkpoint, or a full budget.
     const decisionMatches =
-      human &&
       last?.header.kind === 'decision' &&
       last.header.target === target &&
       records.at(-2)?.header.parent === parent;

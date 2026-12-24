@@ -5,7 +5,7 @@ description: Prepare executable examples in high-risk CASES or add approved beha
 
 # Test behavior
 
-A request only to investigate a mutant ends with findings. Adding or changing product tests is product work even when production code stays unchanged. For product edits, follow `.agents/skills/factory/SKILL.md` first. Wait for separate chat approvals of SPEC and PLAN. For standard changes follow these steps in BUILD.
+A request only to investigate a mutant ends with findings. Adding or changing product tests is product work even when production code stays unchanged. For product edits, follow `.agents/skills/factory/SKILL.md` first. Wait for the user's approval of SPEC and the review of PLAN. For standard changes follow these steps in BUILD.
 
 For HTTP use stable case IDs as the first token of literal t.test titles and bind the selected examples using `docs/slice-evidence.md`. Include independent before/after observations when no write is allowed.
 

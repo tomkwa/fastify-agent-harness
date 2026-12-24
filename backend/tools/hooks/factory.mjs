@@ -20,7 +20,7 @@ function deny(message, ...guidance) {
 }
 // Outside a readable feature the guard cannot tell the stage, so it states the whole rule.
 const denial = deny(
-  '[FACTORY] Product changes require separate reviews and chat approvals of SPEC and PLAN.',
+  '[FACTORY] Product changes require a SPEC the user approved in chat and a reviewed PLAN.',
   'The main agent must automatically follow .agents/skills/factory/SKILL.md for ordinary Polish or English requests.',
   'For an active feature run pnpm factory status <id> first. Never ask the user to type a command.',
   'During design edit only Markdown in the active feature. High risk requires CASES review before product code. After PLAN, prepare only the acceptance tests.',
@@ -87,7 +87,7 @@ function guard() {
   if (!design.passed.includes('plan')) {
     const missing = ['SPEC', 'PLAN'].filter((s) => !design.passed.includes(s.toLowerCase()));
     return deny(
-      '[FACTORY] Product changes wait for the separate review and chat approval of ' + missing.join(' and ') + '.',
+      '[FACTORY] Product changes wait for the approval of ' + missing.join(' and ') + '.',
       'Next factory step: ' + nextStep(design) + '.',
       'Until then edit only Markdown in .features/' + id + '/. Follow .agents/skills/factory/SKILL.md and never ask the user to type a command.',
     );

@@ -16,7 +16,9 @@ function run(cwd, command, ...args) {
 
 // One line per ref: <local ref> <local oid> <remote ref> <remote oid>. A deletion has a zero local oid.
 const input = process.stdin.isTTY ? '' : readFileSync(0, 'utf8');
-const oids = input.split('\n').filter(Boolean).map((line) => line.split(' ')[1]).filter((oid) => !/^0+$/.test(oid));
+// A blocked/<id> branch keeps unfinished work for a draft PR. CI shows it red.
+const pushed = input.split('\n').filter(Boolean).map((line) => line.split(' ')).filter(([, , ref]) => !ref.startsWith('refs/heads/blocked/'));
+const oids = pushed.map(([, oid]) => oid).filter((oid) => !/^0+$/.test(oid));
 const commits = new Set(oids.map((oid) => git('rev-parse', '--verify', oid + '^{commit}').trim()));
 const onDisk = git('status', '--porcelain') ? undefined : git('rev-parse', 'HEAD').trim();
 try {

@@ -198,19 +198,34 @@ void test('ready needs both named checks, and any failure, objection or new main
   assert.match(ready().blocked[0], /main moved/);
 });
 
-void test('merge needs a ready PR, the shown commit and fresh consent at high risk', (t) => {
-  const { invoke, head } = setup(t);
-  const merge = (params, live = {}) => invoke({ risk: 'standard', sha: head, consent: '--full-send', ...params }, { LIVE: JSON.stringify(live) }, 'merge');
-  invoke();
-  assert.throws(() => merge({ risk: 'high' }), /exact commit/);
-  assert.throws(() => merge({ consent: undefined }), /exact commit/);
-  assert.throws(() => merge({ risk: 'high', consent: '--confirmed', sha: 'a'.repeat(40) }), /ask again/);
-  assert.throws(() => merge({}, { checks: [] }), /Not ready/);
-  assert.equal(invoke({}, {}, 'ready').state, 'ready');
-  assert.deepEqual(merge({ risk: 'high', consent: '--confirmed' }).mergeCommit, 'squash');
-  assert.equal(merge({}).state, 'merged');
-  assert.throws(() => merge({ sha: 'a'.repeat(40) }), /another commit/);
+const approved = { to: 'merge', repo: 'org/project' };
+const elsewhere = [{ to: 'local' }, { to: 'merge', repo: 'org/other' }];
+
+void test('publish sends nothing when the approved SPEC names another destination', (t) => {
+  const { cmd, invoke } = setup(t);
+  for (const delivery of elsewhere) {
+    assert.throws(() => invoke({ delivery }), /does not deliver to org\/project/);
+  }
+  assert.equal(cmd('ls-remote', 'origin', 'refs/heads/feature/discounts'), '');
+  assert.equal(invoke({ delivery: { to: 'pull request', repo: 'org/project' } }).created, true);
 });
+
+for (const [consent, given] of [['an approved SPEC', { delivery: approved }], ['a fresh yes', { consent: '--confirmed' }]]) {
+  void test('merge needs a ready PR, the reviewed commit and ' + consent, (t) => {
+    const { invoke, head } = setup(t);
+    const merge = (params, live = {}) => invoke({ sha: head, ...params }, { LIVE: JSON.stringify(live) }, 'merge');
+    invoke();
+    for (const delivery of [undefined, { to: 'pull request', repo: 'org/project' }, ...elsewhere]) {
+      assert.throws(() => merge({ delivery }), /show this commit, ask/);
+    }
+    assert.throws(() => merge({ ...given, sha: 'a'.repeat(40) }), /ask again/);
+    assert.throws(() => merge(given, { checks: [] }), /Not ready/);
+    assert.equal(invoke({}, {}, 'ready').state, 'ready');
+    assert.deepEqual(merge(given).mergeCommit, 'squash');
+    assert.equal(merge(given).state, 'merged');
+    assert.throws(() => merge({ ...given, sha: 'a'.repeat(40) }), /another commit/);
+  });
+}
 
 void test('publish stops before mutation on invalid input, dirty tree, wrong branch, push URL or base', (t) => {
   const { cmd, invoke, temp } = setup(t);

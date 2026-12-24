@@ -5,12 +5,12 @@
 | Stan | Co obejmuje kontrola przed edycją |
 | --- | --- |
 | Poza `feature/<id>`, również na `main` | Blokuje rozpoznawane zapisy TypeScript w `apps/` i `packages/`, SQL w `db/` i testy w `tools/db/` |
-| Gałąź funkcji przed obiema zgodami | Dopuszcza wyłącznie Markdown w katalogu aktywnej funkcji |
-| `standard` po zgodzie na plan | Otwiera edycję kodu i testów |
-| `high` po zgodzie na plan | Oprócz dokumentów funkcji dopuszcza pliki testowe `packages/*/tests/*.test.ts` i `tools/db/http.test.mjs` |
+| Gałąź funkcji przed zgodą na SPEC i recenzją PLAN | Dopuszcza wyłącznie Markdown w katalogu aktywnej funkcji |
+| `standard` po recenzji planu | Otwiera edycję kodu i testów |
+| `high` po recenzji planu | Oprócz dokumentów funkcji dopuszcza pliki testowe `packages/*/tests/*.test.ts` i `tools/db/http.test.mjs` |
 | `high` po recenzji CASES | Dopuszcza wdrożenie. Zmiana ocenionych testów wymaga [ponownego RED i recenzji](high-risk.md) |
 
-Próba zapisania testu wraz z kodem produkcyjnym przed pozytywną recenzją CASES w trybie `high` blokuje całą taką edycję. Zmiana wcześniej ocenianej wersji może ponownie zablokować zapis. Na gałęzi funkcji powód odmowy wskazuje to, czego brakuje w bieżącym stanie: zgodę na SPEC lub PLAN, pozytywną recenzję CASES albo `pnpm factory rebase <id>` po wprowadzeniu nowszego `main`, razem z następnym krokiem. Sprawdź `pnpm factory status <id>`. Powłoka, narzędzia poza konfiguracją i wyłączone hooki mogą ominąć kontrolę. Skrypty CLI same tworzą pliki stanu. Nie edytuj ich ręcznie.
+Próba zapisania testu wraz z kodem produkcyjnym przed pozytywną recenzją CASES w trybie `high` blokuje całą taką edycję. Zmiana wcześniej ocenianej wersji może ponownie zablokować zapis. Na gałęzi funkcji powód odmowy wskazuje to, czego brakuje w bieżącym stanie: zgodę na SPEC, recenzję PLAN, pozytywną recenzję CASES albo `pnpm factory rebase <id>` po wprowadzeniu nowszego `main`, razem z następnym krokiem. Sprawdź `pnpm factory status <id>`. Powłoka, narzędzia poza konfiguracją i wyłączone hooki mogą ominąć kontrolę. Skrypty CLI same tworzą pliki stanu. Nie edytuj ich ręcznie.
 
 ## Pierwsze uruchomienie
 

@@ -5,7 +5,7 @@ description: During factory BUILD, implement an approved operation in an existin
 
 # Implement an operation
 
-Treat direct requests for a new operation or a domain bug fix as product changes. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD after the user separately approves the reviewed SPEC and PLAN.
+Treat direct requests for a new operation or a domain bug fix as product changes. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 If no matching brief is present, run `pnpm brief <owner> <method>`. Inspect the suggested domain and adapter files before adding helpers.
 

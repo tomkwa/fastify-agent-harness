@@ -16,9 +16,9 @@ Jeżeli klient nie pokazuje menu, wskaż mu bezpośrednio `.agents/skills/module
 
 ## Wybór procedury
 
-W [trybie high](high-risk.md) po akceptacji planu agent pisze testy w CASES i zleca ich niezależną recenzję. CASES nie ma osobnego skrótu. Dopiero pozytywna recenzja otwiera BUILD. W trybie standardowym agent pisze testy w BUILD.
+W [trybie high](high-risk.md) po recenzji planu agent pisze testy w CASES i zleca ich niezależną recenzję. CASES nie ma osobnego skrótu. Dopiero pozytywna recenzja otwiera BUILD. W trybie standardowym agent pisze testy w BUILD.
 
-Gdy brakuje `CASES.md` w trybie high lub `BUILD.md` w trybie standardowym, `pnpm factory run <id>` poleca przed pierwszym testem przeczytać [`.agents/skills/write-tests/SKILL.md`](../.agents/skills/write-tests/SKILL.md). Ustal oczekiwany wynik na podstawie zatwierdzonego kryterium akceptacji (AC). Kod pomaga znaleźć przypadki. Jeśli AC nie rozstrzyga wyniku, wróć do [SPEC](factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji). Wskaż błędną implementację, którą odrzuci nowy test. Jeśli istniejący test już ją odrzuca, nie dodawaj kolejnego.
+Gdy brakuje `CASES.md` w trybie high lub `BUILD.md` w trybie standardowym, `pnpm factory run <id>` poleca przed pierwszym testem przeczytać [`.agents/skills/write-tests/SKILL.md`](../.agents/skills/write-tests/SKILL.md). Ustal oczekiwany wynik na podstawie zatwierdzonego kryterium akceptacji (AC). Kod pomaga znaleźć przypadki. Jeśli AC nie rozstrzyga wyniku, wróć do [SPEC](factory-loop.md#jedna-decyzja-specyfikacja). Wskaż błędną implementację, którą odrzuci nowy test. Jeśli istniejący test już ją odrzuca, nie dodawaj kolejnego.
 
 | Procedura | Kiedy ją uruchomić |
 | --- | --- |

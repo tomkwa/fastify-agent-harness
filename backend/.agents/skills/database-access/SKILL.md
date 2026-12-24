@@ -5,7 +5,7 @@ description: During factory BUILD, implement approved Kysely queries, repositori
 
 # Access data
 
-For a query investigation, report the existing behavior and stop. A persistence or SQL change is product work. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD after the user separately approves the reviewed SPEC and PLAN.
+For a query investigation, report the existing behavior and stop. A persistence or SQL change is product work. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 1. Resolve the table owner in `tools/architecture/modules.json` and read `docs/database.md`. The sample stores orders in `orders.orders` and invoices in `billing.invoices`.
 2. Work in the owning package's `src/operations/<method>/postgres.ts`. Wire in `src/infrastructure/create*.ts`. Reuse its configured pool, Kysely type and adapter. Pass the appropriate URL from the API composition root. Keep migration and owner credentials outside the running app.

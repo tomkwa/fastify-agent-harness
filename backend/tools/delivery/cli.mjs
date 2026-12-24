@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { digest, ensure, issue, stagesFor, ticketFor, validName } from './protocol.mjs';
-import { accept, complete, configOf, file, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
+import { accept, complete, configOf, delivery, file, git, readJSON, rebase, save, state, tree } from './workflow.mjs';
 
 import { recordRed, recordSlice, requireSlices } from './evidence.mjs';
 import { isProseDoc } from './gates.mjs';
@@ -21,7 +21,7 @@ const usage = [
   'pnpm factory approve <id> <ticket>    (only after the user agrees in chat)',
   'pnpm factory publish <id> github|gitea --confirm   (again after a reviewed repair)',
   'pnpm factory ready <id>   (live PR state: ready, waiting, blocked, merged)',
-  'pnpm factory merge <id> <commit> --full-send|--confirmed   (only what the user agreed to)',
+  'pnpm factory merge <id> <commit> [--confirmed]   (--confirmed only after a yes to this commit)',
   'See docs/factory-loop.md.',
 ].join('\n');
 
@@ -81,7 +81,7 @@ function run() {
       reference: ticket.slice(0, 8),
       prompt:
         header.kind === 'restart'
-          ? 'Ask for a fresh review budget in chat. Do not approve the document.'
+          ? 'The round limit is reached. With a Delivery line in the approved SPEC this is a stop, see After the yes in factory. Otherwise ask for a fresh review budget in chat. Do not approve the document.'
           : 'Present the current document and tradeoffs. Stop for explicit user approval in chat. Never infer consent from silence.',
     });
     return;
@@ -320,7 +320,8 @@ async function main() {
       complete(id);
       const { folder, config } = configOf(id);
       const { parsePR, publish } = await import('./publish.mjs');
-      out(await publish({ id, base: config.base, ...parsePR(file(folder + '/PR.md')), provider: arg }));
+      const approved = delivery(file(folder + '/SPEC.md'));
+      out(await publish({ id, base: config.base, ...parsePR(file(folder + '/PR.md')), provider: arg, delivery: approved }));
       return;
     }
     case 'ready': {
@@ -332,8 +333,8 @@ async function main() {
     case 'merge': {
       complete(id);
       const { merge } = await import('./publish.mjs');
-      const { base, risk } = configOf(id).config;
-      out(await merge({ id, base, risk, sha: arg, consent: confirm }));
+      const { folder, config } = configOf(id);
+      out(await merge({ id, base: config.base, sha: arg, consent: confirm, delivery: delivery(file(folder + '/SPEC.md')) }));
       return;
     }
     default:

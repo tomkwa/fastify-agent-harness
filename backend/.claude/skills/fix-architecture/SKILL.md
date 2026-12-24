@@ -5,7 +5,7 @@ description: Diagnose a failed import, package export, layer, registration or cy
 
 # Repair a boundary violation
 
-For diagnosis alone, report the rule and evidence without creating a branch or editing. Route any product repair through `.agents/skills/factory/SKILL.md` before editing. Apply it in BUILD after the user separately approves the reviewed SPEC and PLAN.
+For diagnosis alone, report the rule and evidence without creating a branch or editing. Route any product repair through `.agents/skills/factory/SKILL.md` before editing. Apply it in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 1. Run `pnpm check:architecture`. Record the rule, importing file, resolved target and dependency direction. Inspect the module registry and both public entries.
 2. For a deep, relative or type-only import, locate the public operation or DTO. Use the approved package root. If the target is private, add behavior to its owner instead of re-exporting internals.

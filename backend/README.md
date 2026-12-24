@@ -35,11 +35,11 @@ Oczekiwany wynik to `{"amountCents":51}`. [Wycena](docs/features/orders.quote.md
 
 Agent zacznie od prześledzenia `POST /orders` i `POST /orders/quote`. Trzeba ustalić też granicę rabatu w wycenie. W specyfikacji ustali, co ma się stać, gdy klient ponowi żądanie z inną ceną lub innym rabatem. [Historyczne wyniki tego pilota](docs/pilot.md) są dostępne osobno.
 
-**W rozmowie zatwierdzasz dwie rzeczy.** Najpierw rozpatrujesz [otwarte kwestie](docs/factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji) i sprawdzasz kryteria akceptacji i odpowiadasz np. „Akceptuję specyfikację”. Potem sprawdzasz plan zmian, testów i wycofania, po czym możesz odpowiedzieć „Akceptuję plan, wdrażaj”. Pytanie lub prośba o poprawki pozostawia decyzję otwartą. Agent sam obsługuje polecenia, identyfikatory i recenzje.
+**Na początku ustalacie wszystko, potem agent pracuje sam.** Najpierw wyjaśnia z Tobą [wszystkie wątpliwości](docs/factory-loop.md#jedna-decyzja-specyfikacja) i pokazuje specyfikację. Gdy odpowiesz np. „Akceptuję”, pisze plan, testy i kod, zleca recenzje, otwiera PR i go scala, bez kolejnych pytań. Pytanie lub prośba o poprawki pozostawia decyzję otwartą. Agent sam obsługuje polecenia, identyfikatory i recenzje.
 
 - Pytanie „Jak działa naliczanie rabatu?” prowadzi wyłącznie do analizy.
-- Zwykła zmiana przechodzi siedem etapów. Przy podwyższonym ryzyku (`high`), np. zmianie kwot, jest ich osiem. Po zgodzie na plan agent pisze testy, uruchamia je na dotychczasowym kodzie i zleca ich niezależną recenzję. Po pozytywnej ocenie wdraża po jednym zachowaniu.
-- Zgoda na plan obejmuje też PR na GitHubie. Agent otwiera go, czeka na testy, naprawia usterki i oddaje [PR gotowy do scalenia](docs/factory-loop.md#od-planu-do-scalonego-pr). Po słowach „full send” sam scala zmiany o zwykłym ryzyku.
+- Zwykła zmiana przechodzi siedem etapów. Przy podwyższonym ryzyku (`high`), np. zmianie kwot, jest ich osiem. Agent pisze wtedy testy przed kodem, uruchamia je na dotychczasowej wersji i zleca ich niezależną recenzję. Po pozytywnej ocenie wdraża po jednym zachowaniu.
+- Zgoda obejmuje też [PR i scalenie](docs/factory-loop.md#od-zgody-do-scalonego-pr), także przy podwyższonym ryzyku. Scalenie niczego nie wdraża. Jeśli wolisz scalać samodzielnie, powiedz „bez scalania”. Gdy agent utknie, zostawia roboczy PR z powodem na górze.
 
 [Praca w czacie](docs/factory-loop.md) · [Testy przed wdrożeniem w trybie high](docs/high-risk.md) · [Delegowanie](docs/reviewer.md) · [Wcześniejszy pilotaż](docs/pilot.md) · [Archiwalne demo z zapisanymi odpowiedziami](examples/order-discounts/REPORT.md) · [Publikacja](docs/publish.md)
 

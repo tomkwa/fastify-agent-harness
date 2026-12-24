@@ -1,12 +1,12 @@
 # Publikacja po review
 
-Agent używa tych poleceń w ramach [zgody na plan](factory-loop.md#od-planu-do-scalonego-pr). Ta strona opisuje, co sprawdzają.
+Agent używa tych poleceń w ramach [zgody na specyfikację](factory-loop.md#od-zgody-do-scalonego-pr). Ta strona opisuje, co sprawdzają.
 
 | Polecenie | Działanie |
 | --- | --- |
 | `pnpm factory publish <id> github --confirm` | Otwiera jeden PR na `main`. Uruchomione ponownie wysyła do niego sprawdzoną poprawkę |
 | `pnpm factory ready <id>` | Tylko odczyt. Zwraca `ready`, `waiting`, `blocked`, `merged` albo `closed` z powodami |
-| `pnpm factory merge <id> <commit> --full-send` albo `--confirmed` | Scala dokładnie podany commit. Przy ryzyku `high` przyjmuje tylko `--confirmed` |
+| `pnpm factory merge <id> <commit>` | Scala dokładnie podany commit, gdy zatwierdzona SPEC ma linijkę `Delivery: merge` z tym repozytorium. W innym razie wymaga `--confirmed` po Twojej zgodzie na pokazany commit |
 
 ## GitHub
 

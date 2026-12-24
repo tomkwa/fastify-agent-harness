@@ -5,7 +5,7 @@ description: During factory BUILD, connect modules through approved public opera
 
 # Connect modules
 
-Inspect contracts during planning. Adding a provider operation or a contract test is product work. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD after the user separately approves the reviewed SPEC and PLAN.
+Inspect contracts during planning. Adding a provider operation or a contract test is product work. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 Check both halves of an existing integration with `trace-impact`. For example, inspect `pnpm impact billing issue`, then `pnpm brief orders place billing` and verify the injected call in the orders source.
 

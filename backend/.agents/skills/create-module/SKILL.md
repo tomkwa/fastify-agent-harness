@@ -5,7 +5,7 @@ description: During factory BUILD, register an approved business module and veri
 
 # Register a module
 
-Decide ownership, dependencies and data isolation during design. Defer scaffolding and registry changes to BUILD. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD after the user separately approves the reviewed SPEC and PLAN.
+Decide ownership, dependencies and data isolation during design. Defer scaffolding and registry changes to BUILD. For product edits, follow `.agents/skills/factory/SKILL.md` first. Use the steps below in BUILD once SPEC is approved by the user and PLAN by its reviewer.
 
 Check the owning responsibility against the modules already listed in `tools/architecture/modules.json`. Extend an existing owner when only its internal behavior changes. Until step 1 is done, `pnpm brief` cannot target the new owner. Use the nearest existing owner as a pattern while planning.
 
