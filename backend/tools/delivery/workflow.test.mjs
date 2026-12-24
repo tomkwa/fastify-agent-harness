@@ -406,7 +406,8 @@ void test('the consent is one Delivery line at the end of SPEC', () => {
   assert.equal(delivery('AC1' + ending('Delivery: local')).to, 'local');
   for (const unclear of [
     undefined, 'AC1\n' + merge + '\n', 'AC1' + ending('Delivery: merge'), 'AC1' + ending('Delivery: local acme/shop'),
-    'AC1' + ending(merge + '\nDelivery: local'), example + ending('The user decides later.'),
+    'AC1' + ending(merge + '\nDelivery: local'), example + ending('The user decides later.'), 'AC1\n\n' + example,
+    'AC1' + ending('The user decides later.') + '\n## Notes\n\n' + merge + '\n',
   ]) {
     assert.equal(delivery(unclear), null, unclear);
   }

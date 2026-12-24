@@ -150,6 +150,27 @@ void test('native review waits for a response, rejects prose and requires each o
   assert.equal(run('refine', 'spawn').scope, 'full');
 });
 
+void test('publish through the CLI obeys the Delivery line the user approved', (t) => {
+  const { call, git, write, run, approve, review } = fixture(t);
+  git('remote', 'add', 'origin', 'https://github.com/acme/shop.git');
+  review('idea', 'Percentage discounts for orders.');
+  review('refine', 'Only a fixed 10% discount.');
+  review('spec', 'AC1 For an amount of 100 charge 90.\n\n## After the yes\n\nDelivery: local\n');
+  approve(run('spec', 'wait-for-user'));
+  review('plan', 'T1 AC1 Test the discounted amount before changing it.');
+  write('amount.test.mjs', amountTest(90));
+  write('amount.ts', 'export const amount = 90;\n');
+  git('add', '.');
+  call(['prove', id]);
+  review('build', 'AC1 RED expected 90 but got 100. GREEN after applying 10%.');
+  review('review', 'Verified AC1.');
+  review('pr', '# Apply order discount\nAC1 verified locally.');
+  git('add', '.');
+  git('commit', '-qm', 'Reviewed change');
+  // Refused before the first question to the server.
+  assert.throws(() => call(['publish', id, 'github', '--confirm']), /does not deliver to acme\/shop\. Nothing was sent/);
+});
+
 void test('losing the local comparison restores full review and preserves open blockers', (t) => {
   const { run, doc, submit, forgetSession } = fixture(t);
   doc('idea', 'Apply a discount on every retry.');

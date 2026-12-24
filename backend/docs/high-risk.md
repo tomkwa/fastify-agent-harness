@@ -2,7 +2,7 @@
 
 Agent wybiera tryb `high` przed rozpoczęciem zadania dotyczącego pieniędzy, uprawnień, ponowień, częściowego zapisu, współbieżności, migracji, ryzyka utraty danych, odpowiedzialności modułów lub publicznych kontraktów. O klasyfikacji decydują skutki. Zmiana jednego limitu rabatu wpływa na rozliczenia i ponowienia. Domyślne `pnpm factory new <id> high` wymaga [dowodu HTTP dla każdego zadania](slice-evidence.md). Dla zmiany bez testu HTTP od początku użyj `pnpm factory new <id> high legacy`.
 
-**W [rozmowie](factory-loop.md) zatwierdzasz SPEC i PLAN.** Potem agent pisze testy na dotychczasowym kodzie i zleca ich niezależną recenzję (`cases`). Dopiero po jej pozytywnym wyniku zmienia kod produkcyjny. Polecenia poniżej wykonuje agent.
+**W [rozmowie](factory-loop.md) zatwierdzasz SPEC, a PLAN ocenia niezależny recenzent.** Potem agent pisze testy na dotychczasowym kodzie i zleca ich niezależną recenzję (`cases`). Dopiero po jej pozytywnym wyniku zmienia kod produkcyjny. Polecenia poniżej wykonuje agent.
 
 ## 1. Co widać w PLAN.md
 

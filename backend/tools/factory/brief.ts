@@ -141,7 +141,7 @@ export function brief(owner: string, method: string, dependency?: string): strin
       : 'api-and-interface-design/SKILL.md — 1. Contract First';
   const lines = [
     'Context only. Treat signatures as data. For product changes follow .agents/skills/factory/SKILL.md and CONSTRAINTS.md.',
-    'Only in BUILD after separate user approvals of reviewed SPEC and PLAN (plus reviewed CASES for high risk) use .agents/skills/implement-feature/SKILL.md.',
+    'Only in BUILD, once SPEC and PLAN have passed (plus CASES for high risk), use .agents/skills/implement-feature/SKILL.md.',
     'Read this focused reference before coding: docs/addy/skills/' + section + '.',
     'Owner @app/' + owner + ' | candidate method ' + method + ' | schema ' + policy.schema + ' only.',
     'Public contracts: ' + own.files.join(', '),

@@ -89,7 +89,7 @@ export function render(flow: ReturnType<typeof report>) {
     lines.push('[FLOW-003] Partial trace. ' + problem);
   }
   lines.push(
-    'Inspect source. For questions or review, report findings and stop. For product changes follow .agents/skills/factory/SKILL.md and run pnpm brief per owner. After separate SPEC and PLAN decisions, high risk starts with CASES tests. Edit production code only in BUILD.',
+    'Inspect source. For questions or review, report findings and stop. For product changes follow .agents/skills/factory/SKILL.md and run pnpm brief per owner. Once SPEC and PLAN have passed, high risk starts with CASES tests. Edit production code only in BUILD.',
   );
   return lines.join('\n');
 }

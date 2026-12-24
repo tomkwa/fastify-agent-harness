@@ -71,7 +71,8 @@ W obu trybach agent [ustala oczekiwany wynik testu na podstawie zatwierdzonego k
 1. Nie da się spełnić tego, co obiecuje specyfikacja, albo zostawia ona otwartą ważną sprawę: kwotę, dostęp, dane lub produkcję.
 2. Brakuje czegoś, co masz tylko Ty, i bez tego nie da się skończyć ani sprawdzić reszty.
 3. Trzeba by dotknąć produkcji albo usunąć dane.
-4. Po limicie rund, trzech nieudanych naprawach tego samego testu albo sprzeciwie człowieka zostaje poważny błąd lub czerwony test.
+4. Po limicie rund albo trzech nieudanych naprawach tego samego testu zostaje poważny błąd lub czerwony test.
+5. Człowiek się sprzeciwia, w recenzji albo zwykłym komentarzu, np. „nie scalajcie jeszcze”, a poprawka w granicach specyfikacji tego nie załatwia. Zielone testy tu nie wystarczą.
 
 Nie zadaje wtedy pytań po drodze. Kończy to, co bezpieczne, zostawia roboczy PR z powodem na górze opisu i raz pisze, co się stało i jakie są wyjścia. Niegotowy kod trafia na gałąź `blocked/<id>`. Zadanie `factory` jest na niej celowo czerwone. Dalej rusza dopiero po Twojej nowej zgodzie. Przenosi wtedy pracę z powrotem na `feature/<id>` i zamyka roboczy PR. Drobne sprawy rozstrzyga sam i wymienia w raporcie oraz w sekcji `Decided on the way` w PR.
 

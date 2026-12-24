@@ -133,8 +133,8 @@ function history(events, config) {
 // The last section of the approved SPEC says how far its one yes reaches.
 // With exactly one such line a reviewer's approval is enough for PLAN.
 export function delivery(spec = '') {
-  const [, ...sections] = spec.split(/^## After the yes$/m);
-  const lines = [...(sections.at(-1) ?? '').matchAll(/^Delivery: (local|merge|pull request)(?: (\S+\/\S+))?$/gm)];
+  const [, ...sections] = spec.replaceAll(/^(`{3,})[^\n]*\n[\s\S]*?\n\1$/gm, '').split(/^## After the yes$/m);
+  const lines = [...(sections.at(-1) ?? '').split(/^## /m)[0].matchAll(/^Delivery: (local|merge|pull request)(?: (\S+\/\S+))?$/gm)];
   const [, to, repo] = lines.length === 1 ? lines[0] : [];
   return to && (to === 'local') === !repo ? { to, repo } : null;
 }

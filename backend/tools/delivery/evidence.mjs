@@ -313,7 +313,7 @@ export function recordSlice(id, checkpoint, task, suite, pattern) {
 
 export function requireSlices(id, checkpoint) {
   const { config, folder } = configOf(id);
-  ensure(checkpoint.passed.includes('plan'), 'Obtain review and product approval for the plan first.');
+  ensure(checkpoint.passed.includes('plan'), 'PLAN has not passed yet. Run pnpm factory run first.');
   if (config.risk !== 'high') {
     return;
   }
