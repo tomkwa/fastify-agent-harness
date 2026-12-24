@@ -15,6 +15,8 @@ export function createOrders(
 ): Orders {
   const pool = new pg.Pool({ connectionString, max: 3 });
   pool.on('error', onIdleError);
+  // The pool listens only to idle clients. Without this, losing a connection in use would stop the process.
+  pool.on('connect', (client) => client.on('error', () => {}));
   const client = new Kysely<OrdersDatabase>({ dialect: new PostgresDialect({ pool }) });
   const db = client.withSchema('orders');
   const save: SaveOrder = (order) => saveOrder(db, order);

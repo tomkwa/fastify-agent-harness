@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg, { Client } from 'pg';
 import { buildApi } from '../../apps/api/dist/app.js';
 import { temporaryDatabase } from './cluster.mjs';
@@ -309,6 +310,29 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
           await persisted(urls, input);
         },
       );
+
+      await t.test('a connection lost in use fails its own request and the API keeps working', async (s) => {
+        const input = { orderId: 'http-lost', amountCents: 20 };
+        const { connect } = pg.Pool.prototype;
+        for (const login of ['orders_app', 'billing_app']) {
+          const cut = s.mock.method(pg.Pool.prototype, 'connect', async function cutOnce() {
+            const client = await connect.call(this);
+            if (client.user === login) {
+              cut.mock.restore();
+              // Not events.once. It would listen for the error itself and hide a missing listener.
+              const ended = new Promise((resolve) => {
+                client.once('end', resolve);
+              });
+              await admin.query('SELECT pg_terminate_backend($1)', [client.processID]);
+              await Promise.race([ended, delay(1000)]);
+            }
+            return client;
+          });
+          await post(input, 500, { error: 'INTERNAL_ERROR' });
+        }
+        await submit(input);
+        await checkWrites(input);
+      });
 
       // Observe all rows, including writes under a newly generated ID. The test
       // administrator uses a dedicated Client, independent from the two app pools.
