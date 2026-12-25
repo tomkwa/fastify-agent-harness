@@ -23,6 +23,7 @@
     ".agents/skills/write-tests/SKILL.md",
     ".claude/agents/sol-arbiter.md",
     ".claude/agents/sol-reviewer.md",
+    ".claude/agents/sol-simplifier.md",
     ".claude/settings.json",
     ".claude/skills/add-migration/SKILL.md",
     ".claude/skills/add-use-case/SKILL.md",
@@ -47,6 +48,7 @@
     ".claude/skills/write-tests/SKILL.md",
     ".codex/agents/sol-arbiter.toml",
     ".codex/agents/sol-reviewer.toml",
+    ".codex/agents/sol-simplifier.toml",
     ".codex/hooks.json",
     ".cursor/commands/build.md",
     ".cursor/commands/factory.md",
@@ -267,5 +269,5 @@
     "tsconfig.tests.json",
     "vitest.config.ts"
   ],
-  "sha256": "13b2fc585ffa6ec2c82f6a2f22ee1b7d74226fcf15d6625267ca904240483e96"
+  "sha256": "7ae1516fc450abc9e937f34862a5154bc217ad8ad392207cf00d508c697d09df"
 }

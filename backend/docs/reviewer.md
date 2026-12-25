@@ -37,6 +37,10 @@ Recenzent ma szukać dziur, więc zawsze jakąś znajdzie. Pierwsza recenzja eta
 
 Decyzja jest osobnym wpisem w `ledger.json` w tym samym formacie co recenzja. Nie zatwierdza etapu, robi to nadal recenzent. Późniejsi recenzenci widzą zamknięte uwagi w `previous.settled` i mogą do nich wrócić tylko z nowym dowodem. W Claude Code rozjemca pracuje na Opus 5.6 z wysokim wysiłkiem, w innych klientach na modelu sesji. Dzienniki sprzed wprowadzenia rozjemcy pozostają ważne.
 
+## Jedno spojrzenie na uproszczenia
+
+Pod koniec BUILD, gdy testy zmiany przechodzą, a pełna weryfikacja jeszcze nie ruszyła, świeży subagent `sol-simplifier` czyta zmianę z jednym pytaniem: czy ten sam wynik da się mieć prościej. Autor sprawdza każdy pomysł w kodzie, wprowadza te, które się bronią, i zapisuje decyzje w `BUILD.md` pod `## Simplified`. Odbywa się to raz na funkcję, niczego nie blokuje i o nic nie pyta użytkownika. W Claude Code ten subagent pracuje na Opus 5.6 z wysokim wysiłkiem, w innych klientach na modelu sesji.
+
 ## Co sprawdzić po poprawce
 
 Pole `scope` zwracane przez `run` odpowiada `focus.mode` w pakiecie. Tryb `full` oznacza sprawdzenie całego materiału dla danego etapu. Jest używany przy pierwszej ocenie, gdy w bieżącym katalogu Git brakuje wiarygodnej wersji do porównania oraz po wykryciu zmian wcześniejszych wymagań, publicznych kontraktów, bazy lub reguł projektu. [Mechanizm porównania](../tools/delivery/focus.mjs) rozpoznaje wybrane pliki i ścieżki.

@@ -83,6 +83,10 @@ void test('both clients load the same one-round reviewer contract and inherit th
   assert.match(arbiter, /^tools: Read, Grep, Glob\nmodel: claude-opus-5-6\neffort: high$/m);
   assert.equal(arbiter.split('\n---\n')[1].trim(), read('.codex/agents/sol-arbiter.toml').split('"""')[1].trim());
   assert.match(coordinator, /sol-arbiter/);
+  const simplifier = read('.claude/agents/sol-simplifier.md');
+  assert.match(simplifier, /^tools: Read, Grep, Glob\nmodel: claude-opus-5-6\neffort: high$/m);
+  assert.equal(simplifier.split('\n---\n')[1].trim(), read('.codex/agents/sol-simplifier.toml').split('"""')[1].trim());
+  assert.match(coordinator, /Simplify once per feature.*sol-simplifier/);
   assert.match(coordinator, /spawn_agent/);
   assert.match(coordinator, /subagent_type: sol-reviewer/);
   assert.match(coordinator, /wait-for-user/);
