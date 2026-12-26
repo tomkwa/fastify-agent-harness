@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { modulePolicies } from '../factory/brief.ts';
@@ -49,15 +49,6 @@ export function testSites(content) {
   }
   visit(source);
   return hits;
-}
-
-function scenarioIds(map) {
-  return [...map.matchAll(/^\|[ \t]*([A-Z][A-Z0-9]{1,11}-\d{2,4})[ \t]*\|[ \t]*[^|\s]/gmu)].map((m) => m[1]);
-}
-
-// Every ID in every card, also of a route that pnpm flow cannot follow. pnpm check:cards ties cards to routes.
-export function allScenarioIds() {
-  return readdirSync(join(root, 'docs/features')).flatMap((file) => scenarioIds(read('docs/features/' + file)));
 }
 
 // Static titles only prove a test exists. A full run must also pass each card ID exactly once.
@@ -117,7 +108,9 @@ export function operationCard(flow, data = sources()) {
   const path = 'docs/features/' + operationId + '.md';
   const map = data.read(path).trim();
   requireMap(map.includes('`' + endpoint + '`'), 'Document ' + endpoint + ' in ' + path + '.');
-  const ids = scenarioIds(map);
+  const ids = [...map.matchAll(/^\|[ \t]*([A-Z][A-Z0-9]{1,11}-\d{2,4})[ \t]*\|[ \t]*[^|\s]/gmu)].map(
+    (m) => m[1],
+  );
   requireMap(
     ids.length && new Set(ids).size === ids.length,
     'Expected distinct scenario IDs in ' + path + '.',
@@ -186,6 +179,9 @@ function coverage(flows, data) {
   }
   return covered;
 }
+
+// Every route needs its card with its own IDs, so a deleted, emptied or copied card stops the HTTP run.
+export const scenarioIds = (flows, data = sources()) => [...coverage(flows, data).keys()];
 
 export function checkCards(flows, data = sources()) {
   const covered = coverage(flows, data);

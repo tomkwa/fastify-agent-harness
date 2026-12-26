@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contextText } from '../delivery/context.mjs';
 import { report } from '../flow/report.ts';
-import { checkCards, operationCard, testSites, unmappedTitles } from './operation.mjs';
+import { checkCards, operationCard, scenarioIds, testSites, unmappedTitles } from './operation.mjs';
 
 const route = {
   method: 'GET',
@@ -49,6 +49,21 @@ void test('titles can change, IDs stay unique and resolve to literal test declar
   }
   const orphan = testSites(example + '\n' + example.replace('PLAN-01', 'PLAN-02'));
   assert.throws(() => checkCards([route], { ...data, sites: orphan }), /Missing map for test ID PLAN-02/);
+});
+
+void test('the HTTP run needs a card of every route, with rows and with IDs of its own', () => {
+  const bill = { ...route, path: '/bill', steps: route.steps.map((s) => (s.kind === 'port' ? { ...s, label: 'Sales.bill' } : s)) };
+  const cards = { 'docs/features/sales.plan.md': note, 'docs/features/sales.bill.md': '`GET /bill`\n| BILL-01 | Show the bill. |\n' };
+  const both = (more) => scenarioIds([route, bill], {
+    ...data,
+    routes: { ...data.routes, 'sales.bill': { method: 'GET', path: '/bill', access: 'read' } },
+    sites: testSites(example + '\n' + example.replace('PLAN-01', 'BILL-01')),
+    read: (path) => ({ ...cards, ...more })[path] ?? assert.fail('Missing ' + path),
+  });
+  assert.deepEqual(both(), ['PLAN-01', 'BILL-01']);
+  assert.throws(() => both({ 'docs/features/sales.bill.md': undefined }), /Missing docs\/features\/sales\.bill\.md/);
+  assert.throws(() => both({ 'docs/features/sales.bill.md': '`GET /bill`\n' }), /Expected distinct scenario IDs/);
+  assert.throws(() => both({ 'docs/features/sales.bill.md': note.replace('/plan', '/bill') }), /Scenario ID reused across maps: PLAN-01/);
 });
 
 void test('the Stop hook gets every title without a row, and every other card error still throws', () => {
