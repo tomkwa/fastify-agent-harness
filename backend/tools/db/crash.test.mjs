@@ -24,6 +24,7 @@ async function start(t, urls) {
     await sleep(20);
   }
   return {
+    child,
     base: /http:\S+/.exec(output)[0],
     kill: async () => {
       child.kill('SIGKILL');
@@ -132,5 +133,27 @@ void test('an invoice that failed before a crash is issued by two restarted serv
     const { rows } = await admin.query('SELECT count(*)::int AS invoices, (SELECT count(*)::int FROM billing.saves) AS numbers FROM billing.invoices');
     assert.deepEqual(rows, [{ invoices: ids.length, numbers: ids.length }]);
     await Promise.all(servers.map((server) => server.kill()));
+  });
+});
+
+void test('a server asked to stop ends in time even when Billing does not answer', async (t) => {
+  await temporaryDatabase(async ({ admin, urls }) => {
+    const server = await start(t, urls);
+    await admin.query('BEGIN; LOCK TABLE billing.invoices IN EXCLUSIVE MODE');
+    const response = await fetch(server.base + '/orders', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'idempotency-key': uuid() },
+      body: JSON.stringify({ orderId: 'slow', amountCents: 100 }),
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal((await response.json()).invoice, 'waiting');
+    server.child.kill('SIGTERM');
+    const [code] = await once(server.child, 'exit', { signal: AbortSignal.timeout(15_000) });
+    assert.equal(code, 0);
+    await admin.query('COMMIT');
+    await admin.query('UPDATE orders.effects SET due_at = now()');
+    const next = await start(t, urls);
+    await until(async () => (await (await fetch(next.base + '/orders/slow')).json()).invoice === 'issued', 10);
+    await next.kill();
   });
 });

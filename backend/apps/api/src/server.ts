@@ -20,3 +20,5 @@ try {
 } finally {
   await api.close();
 }
+// A query without an answer would keep the process alive.
+process.exit();
