@@ -185,6 +185,27 @@ void test('a write in another module is refused unless later() plans it, a read 
   assert.ok(flow.steps.some((s) => s.label === 'Billing.find'));
 });
 
+void test('a payment given to the API is traced inside later() and refused inside the save', (t) => {
+  const f = copy(t);
+  const given = 'send: (order: string) => Promise<void>';
+  f.edit('apps/api/src/app.ts', (s) => s
+    .replace('retryEvery = 5000)', 'retryEvery = 5000, ' + given + ' = async () => {})')
+    .replace('urls.orders, billing, options)', 'urls.orders, billing, options, send)'));
+  const wire = (call) => f.edit(factory, (s) => s
+    .replace('options: Options)', 'options: Options, ' + given + ')')
+    .replace('{ issueInvoice: Invoice }>', '{ issueInvoice: Invoice; send: string }>')
+    .replace('{ issueInvoice },', '{ issueInvoice, send },')
+    .replace("await later('issueInvoice'", call + "\n          await later('issueInvoice'"));
+  wire("await later('send', order.orderId);");
+  const { steps } = JSON.parse(f.run(['tools/flow/cli.mjs', 'POST', '/orders', '--json'], 0));
+  assert.ok(steps.some((s) => s.kind === 'external' && steps[s.parent].label === 'later send'));
+  for (const call of ['await send(order.orderId);', "await fetch('https://pay.example');"]) {
+    f.restore(factory);
+    wire(call);
+    assert.match(f.run(['tools/flow/check.mjs'], 1), /FLOW-003.*(send|fetch) leaves this program inside a save that may still be undone/);
+  }
+});
+
 void test('a second document of a save is traced, also its reading and a write to it', (t) => {
   const f = copy(t);
   f.edit(factory, (s) => s.replace("orders.save(input.orderId, input, 'note', note, ({ tx }) =>",

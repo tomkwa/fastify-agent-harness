@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { root } from '../graph/snapshot.ts';
 
 type Step = {
-  kind: 'route' | 'port' | 'call' | 'callback' | 'document' | 'effect' | 'sql';
+  kind: 'route' | 'port' | 'call' | 'callback' | 'document' | 'effect' | 'external' | 'sql';
   label: string;
   at: string;
   target?: string;
@@ -128,14 +128,35 @@ function withTransaction(checker: ts.TypeChecker, env: Bindings, fn: ts.Signatur
   return scope;
 }
 
+// A function handed to buildApi, such as a payment. What it does is decided outside this code.
+function isGiven(checker: ts.TypeChecker, env: Bindings, expr: ts.Expression) {
+  const end = value(checker, env, expr);
+  const decl = ts.isIdentifier(end) ? checker.getSymbolAtLocation(end)?.valueDeclaration : undefined;
+  return decl !== undefined && ts.isParameter(decl);
+}
+
+// fetch, a payment library and everything else that answers later. Only PostgreSQL and the language itself may do that in a save.
+function waitsOutside(checker: ts.TypeChecker, node: ts.CallExpression, decl: ts.SignatureDeclaration) {
+  const from = file(decl);
+  const language = ts.isInterfaceDeclaration(decl.parent) && /^(Promise|Array)/.test(decl.parent.name.text);
+  return !language && !from.includes('/kysely/') && checker.getTypeAtLocation(node).getSymbol()?.getName() === 'Promise';
+}
+
+// The function that performs an effect, or the name of one that was given from outside.
 function performer(checker: ts.TypeChecker, env: Bindings, opened: ts.CallExpression, name?: string) {
   const all = opened.arguments[2] && value(checker, env, opened.arguments[2]);
   const property = all && ts.isObjectLiteralExpression(all) ? all.properties.find((p) => p.name?.getText() === name) : undefined;
   if (property && ts.isShorthandPropertyAssignment(property)) {
-    const decl = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
-    return decl && ts.isVariableDeclaration(decl) && decl.initializer ? functionOf(checker, env, decl.initializer) : undefined;
+    const symbol = checker.getShorthandAssignmentValueSymbol(property);
+    const decl = symbol?.valueDeclaration;
+    const written = (symbol && env.get(symbol)) ?? (decl && ts.isVariableDeclaration(decl) ? decl.initializer : undefined);
+    return written ? (functionOf(checker, env, written) ?? (isGiven(checker, env, written) ? written : undefined)) : undefined;
   }
-  return property && ts.isPropertyAssignment(property) ? functionOf(checker, env, property.initializer) : undefined;
+  if (!property || !ts.isPropertyAssignment(property)) {
+    return;
+  }
+  const { initializer } = property;
+  return functionOf(checker, env, initializer) ?? (isGiven(checker, env, initializer) ? initializer : undefined);
 }
 
 function implementation(
@@ -323,12 +344,16 @@ function inspect(
     for (const effect of effects) {
       const name = literal(effect.arguments[0]);
       const fn = performer(checker, env, opened, name);
-      if (!fn?.body) {
+      if (!fn || (ts.isFunctionLike(fn) && !fn.body)) {
         fail(effect, 'Name the effect literally, as in the object given to openDocuments');
         continue;
       }
       const child = steps.push({ kind: 'effect', label: 'later ' + name, at: at(effect), target: at(fn), parent: index }) - 1;
-      visit(fn.body, env, child, depth + 1);
+      if (ts.isFunctionLike(fn) && fn.body) {
+        visit(fn.body, env, child, depth + 1);
+      } else {
+        steps.push({ kind: 'external', label: String(name), at: at(fn), parent: child });
+      }
     }
   }
   function visit(body: ts.Node, env: Bindings, parent: number, depth: number) {
@@ -360,6 +385,8 @@ function inspect(
           } else {
             fail(node, 'Unresolved Kysely table or schema');
           }
+        } else if (waitsOutside(checker, node, decl)) {
+          steps.push({ kind: 'external', label: callee.getText(), at: at(node), parent });
         }
         return;
       }
@@ -406,14 +433,19 @@ function inspect(
           followDocument(node, fn, env, parent, depth);
           return;
         }
-        if (!ts.isArrowFunction(fn)) {
+        const known = functionOf(checker, env, callee);
+        if (!known && isGiven(checker, env, callee)) {
+          steps.push({ kind: 'external', label: callee.text, at: at(node), parent });
+          return;
+        }
+        if (!known?.body) {
           fail(node, 'Unresolved callback');
           return;
         }
-        followed.add(fn);
+        followed.add(known);
         const index =
-          steps.push({ kind: 'callback', label: callee.text, at: at(node), target: at(fn), parent }) - 1;
-        visit(fn.body, bind(checker, env, fn, node), index, depth + 1);
+          steps.push({ kind: 'callback', label: callee.text, at: at(node), target: at(known), parent }) - 1;
+        visit(known.body, bind(checker, env, known, node), index, depth + 1);
       } else {
         fail(node, 'Unsupported local call');
       }
@@ -448,6 +480,9 @@ function inspect(
   for (const [index, step] of steps.entries()) {
     if (step.kind === 'port' && nearest(step.parent, ['port', 'effect'])?.kind === 'port' && writes(index)) {
       problems.push(step.at + ' ' + step.label + ' writes in another module. Plan it with later(), so it is neither lost nor repeated');
+    }
+    if (step.kind === 'external' && nearest(step.parent, ['document', 'effect'])?.kind === 'document') {
+      problems.push(step.at + ' ' + step.label + ' leaves this program inside a save that may still be undone. Plan it with later()');
     }
   }
   return { method, path, steps, problems };

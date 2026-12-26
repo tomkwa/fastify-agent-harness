@@ -22,7 +22,7 @@ Dla istniejącej trasy agent zapisuje kontekst przed recenzją SPEC. Dla nowej t
 | `operations/<method>/execute.ts` wewnątrz `src` | Dodaj nazwaną funkcję operacji. Wspólną regułę pobierz z własnej domeny | Przekaż wyłącznie potrzebne funkcje. Czyste obliczenie przyjmuje same dane |
 | `decision.ts` lub `postgres.ts` obok `execute.ts` | Dodaj wyłącznie przy potrzebie odrębnej decyzji lub zapytania do własnego schematu | Zapytanie dostaje `tx`. Decyzję biznesową podejmuje moduł. Nie importuj wnętrza innej operacji |
 | `infrastructure/create*.ts` | Powiąż metodę z operacją i potrzebnymi portami | Fabryka zwraca jawny obiekt. Metoda jest funkcją strzałkową, jak `note` [niżej](#operacja-która-zapisuje) |
-| `apps/api/src/routes/<owner>/<method>.route.ts` | Według [przykładu](../apps/api/src/routes/orders/place.route.ts) wyeksportuj funkcję `register<Owner><Method>`, np. `registerOrdersPlace`. W środku umieść jedno wywołanie `api.post` lub odpowiednika z literalną ścieżką, opcjami i funkcją strzałkową. Zadeklaruj schemat i obsługę błędów. Dla ścisłej kontroli całkowitych liczb JSON ustaw `config: { exactIntegers: true }`. ID w ścieżce ma do 256 jednostek UTF-16 (`maxParamLength`), a emoji liczy się podwójnie. Zdekodowane ID ze znakiem NUL (`%00`) odrzuca schemat, inaczej klient dostanie 500 | Handler wywołuje metodę właściciela. Przyjmij tylko `Pick<Orders, 'place'>` lub odpowiednik, bez fabryki, URL bazy i innych metod |
+| `apps/api/src/routes/<owner>/<method>.route.ts` | Według [przykładu](../apps/api/src/routes/orders/place.route.ts) wyeksportuj funkcję `register<Owner><Method>`, np. `registerOrdersPlace`. W środku umieść jedno wywołanie `api.post` lub odpowiednika z literalną ścieżką, opcjami i funkcją strzałkową. Zadeklaruj schemat i obsługę błędów. Pole `type: 'integer'` w treści samo włącza ścisłą kontrolę liczb całkowitych. ID w ścieżce ma do 256 jednostek UTF-16 (`maxParamLength`), a emoji liczy się podwójnie. Zdekodowane ID ze znakiem NUL (`%00`) odrzuca schemat, inaczej klient dostanie 500 | Handler wywołuje metodę właściciela. Przyjmij tylko `Pick<Orders, 'place'>` lub odpowiednik, bez fabryki, URL bazy i innych metod |
 | [Kontrakt tras](../tools/routes/public.json) | Zadeklaruj zatwierdzone metodę, adres, kolejność wywołań publicznych, miejsca zapisu oraz tryb dostępu. Przy zapisie dodaj `example`: dwie różne poprawne treści i, dla zmiany, SQL przykładowego dokumentu | Na każdej takiej trasie same ruszają [wspólne wypadki](../tools/db/accidents.test.mjs). Przy obliczeniu bez I/O użyj `"access": "pure"` i `"writes": []`. Uzgodnij zmianę z recenzentem |
 | `docs/features/<owner>.<method>.md` | Opisz scenariusze z perspektywy klienta, metodę i ścieżkę w pojedynczym znaczniku kodu, np. `POST /orders` | Każdy identyfikator z pierwszej kolumny tabeli, np. `ORD-01`, rozpoczyna dokładnie jeden literalny tytuł `t.test` w [zestawie HTTP](../tools/db/http.test.mjs). Zachowaj testy zatwierdzone w CASES |
 
@@ -44,7 +44,7 @@ note: (input) =>
   ),
 ```
 
-Do tego reguła `validateNote`, zapytanie `writeNote` i [trasa](../apps/api/src/routes/orders/note.route.ts) z `changeHeaders`. Trasa, która tworzy dokument, używa `createHeaders`. Resztę robi wspólny kod: rozpoznaje powtórkę po `Idempotency-Key`, odrzuca stary ekran po `If-Match` i ustawia zapisy jednego dokumentu w kolejce. `input` podany do `save` musi zawierać wszystko, od czego zależy zapis.
+Do tego reguła `validateNote`, zapytanie `writeNote`, [trasa](../apps/api/src/routes/orders/note.route.ts) z `changeHeaders` i wpis nowej migracji w `db/compose-init.sql`. `write` dostaje `{ tx, doc, later }`: `doc` to dokument z `look`, taki jaki jest teraz, pod blokadą. Na nim oprzyj regułę, np. ile zostało do zwrotu. Trasa, która tworzy dokument, używa `createHeaders`. Resztę robi wspólny kod: rozpoznaje powtórkę po `Idempotency-Key`, odrzuca stary ekran po `If-Match` i ustawia zapisy jednego dokumentu w kolejce. `input` podany do `save` musi zawierać wszystko, od czego zależy zapis.
 
 | Potrzebujesz | Napisz |
 | --- | --- |
@@ -52,7 +52,8 @@ Do tego reguła `validateNote`, zapytanie `writeNote` i [trasa](../apps/api/src/
 | Pole, które zmienia się samo, np. stan magazynu | `is_document('shop.products', live => '{stock}')`. Jego zmiana nie unieważnia ekranu, który go nie zapisuje |
 | Tabela, której nikt nie edytuje | `is_no_document('shop.rates', 'powód')` |
 | Drugi dokument w tym samym zapisie | `orders.with({ product: products.at(id) }).save(…, ({ tx, others }) => …)`. Regułę oprzyj na `others.product`: to jego stan pod blokadą |
-| Zapis w innym module, płatność, e-mail | `await later('issueInvoice', {…})` w `write` i funkcja o tej nazwie w `openDocuments`. Rusza po zapisie, ponawiana w tle pod stałym numerem, który odbiorca musi rozpoznać |
+| Zapis w innym module, płatność, e-mail | `await later('issueInvoice', {…})` w `write` i funkcja o tej nazwie w `openDocuments`. Rusza po zapisie, ponawiana w tle pod stałym numerem, który odbiorca musi rozpoznać. Stan (`waiting`, `done`, `stuck`) jest w polu `effects` odczytanego dokumentu, [przykład](../packages/orders/src/domain/viewOrder.ts) |
+| Zewnętrzny operator | Funkcję, która go woła, napisz w `apps/api/src` i podaj przez `buildApi` do fabryki modułu, a stamtąd do `openDocuments`. Moduł sam nie łączy się z siecią |
 
 Tryb `pure` ogranicza powiązanie w fabryce do `(input) => compute(input)`. Funkcja z `execute.ts` nie dostaje portu SQL, callbacku ani innego serwisu. Tryb `read` zezwala na odczyt. W `write` kontrakt podaje oczekiwane miejsca zapisu.
 
