@@ -7,12 +7,12 @@ export interface Save {
   readonly saveId: string;
   readonly version: string;
 }
-interface Effect {
+interface EffectStatus {
   readonly id: string;
   readonly name: string;
   readonly status: 'waiting' | 'done' | 'stuck';
 }
-export type Versioned<Doc> = Doc & { readonly version: string; readonly effects: ReadonlyArray<Effect> };
+export type Versioned<Doc> = Doc & { readonly version: string; readonly effects: ReadonlyArray<EffectStatus> };
 export interface Options {
   // A line for the log. It never contains the connection.
   readonly report: (problem: string) => void;
@@ -42,12 +42,33 @@ interface Change<DB, Effects, Others> {
 
 // Attempts wait 4 s, 16 s, 64 s and so on, about 6 hours together. Payment providers may forget a number after 24 hours.
 const ATTEMPTS = 8;
+// An attempt has to end before its minute does. After a minute another server may start the same effect.
+const GIVE_UP = 45_000;
+// The answer to a person waits this long for an effect and then shows it as waiting.
+const ANSWER = 3000;
+// Closing waits this long for effects that have started. Another server repeats the ones that did not make it.
+const CLOSE = 5000;
+// So many effects run at once, so a slow one does not hold up the others.
+const AT_ONCE = 10;
+
+// Stops waiting, not the work. False means that the time ran out.
+async function within(ms: number, work: Promise<unknown>): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(resolve, ms, false);
+  });
+  try {
+    return await Promise.race([work.then(() => true), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const refuse = (code: string) => Object.assign(new Error(code), { code });
 
 // A module never sees its connection. Reading is read-only in PostgreSQL and the only way to write is create() or save().
 // An effect gets the number of the save that planned it. The receiver must recognise that number, because an effect may
-// be repeated. shortcut: it has to give up within a minute, then another server may start it again.
+// be repeated, also while a call that gave no answer in time is still going on.
 export function openDocuments<DB, Effects = Record<never, never>>(
   connectionString: string,
   schema: string,
@@ -64,44 +85,60 @@ export function openDocuments<DB, Effects = Record<never, never>>(
   const saves = sql.table(schema + '.saves');
   const effects = sql.table(schema + '.effects');
 
-  // Takes one waiting effect. The new due_at keeps every other server away from it.
-  async function attempt(saveId?: string): Promise<boolean> {
-    const { rows: [effect] } = await sql<{ id: string; name: keyof Effects & string; input: Effects[keyof Effects & string]; attempts: number }>`
-      UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '1 minute'
-      WHERE id = (SELECT id FROM ${effects} WHERE status = 'waiting' AND due_at <= now() ${saveId ? sql`AND id = ${saveId}` : sql``}
-                  ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id, name, input, attempts`.execute(db);
-    if (!effect) {
-      return false;
-    }
-    const { id, name, input, attempts } = effect;
+  interface Effect {
+    readonly id: string;
+    readonly name: keyof Effects & string;
+    readonly input: Effects[keyof Effects & string];
+    readonly attempts: number;
+  }
+  async function attempt({ id, name, input, attempts }: Effect): Promise<void> {
     try {
       if (attempts > ATTEMPTS) {
         throw new Error('The server stopped during the last attempt');
       }
-      await perform[name](input, id);
-      await sql`UPDATE ${effects} SET status = 'done' WHERE id = ${id}`.execute(db);
+      if (!(await within(GIVE_UP, perform[name](input, id)))) {
+        throw new Error(`No answer within ${GIVE_UP / 1000} seconds`);
+      }
+      await sql`UPDATE ${effects} SET status = 'done' WHERE id = ${id} AND status = 'waiting'`.execute(db);
     } catch (error) {
       const status = attempts < ATTEMPTS ? 'waiting' : 'stuck';
-      await sql`UPDATE ${effects} SET status = ${status}, due_at = now() + interval '1 second' * 4 ^ ${attempts}::integer
+      const { numAffectedRows } = await sql`
+        UPDATE ${effects} SET status = ${status}, due_at = now() + interval '1 second' * 4 ^ ${attempts}::integer
         WHERE id = ${id} AND attempts = ${attempts} AND status = 'waiting'`.execute(db);
-      if (status === 'stuck') {
+      if (status === 'stuck' && numAffectedRows) {
         report(`ERROR ${schema}.effects ${id} ${name} is stuck and needs a human. ${String(error)}`);
       }
     }
-    return true;
+  }
+
+  const running = new Map<string, Promise<void>>();
+  const unfinished = (error: unknown) => report(`Cannot finish ${schema}.effects now. ${String(error)}`);
+  // Starts one waiting effect. The new due_at keeps every other server away from it.
+  async function start(saveId?: string): Promise<boolean> {
+    try {
+      const { rows: [effect] } = await sql<Effect>`
+        UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '1 minute'
+        WHERE id = (SELECT id FROM ${effects} WHERE status = 'waiting' AND due_at <= now() AND id <> ALL(${[...running.keys()]}::uuid[])
+                      ${saveId ? sql`AND id = ${saveId}` : sql``}
+                    ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING id, name, input, attempts`.execute(db);
+      if (effect) {
+        running.set(effect.id, attempt(effect).catch(unfinished).finally(() => running.delete(effect.id)));
+      }
+      return effect !== undefined;
+    } catch (error) {
+      unfinished(error);
+      return false;
+    }
   }
 
   let closing = false;
   let retrying: Promise<void> | undefined;
   async function retry() {
-    try {
-      let more = true;
-      while (more && !closing) {
-        more = await attempt();
+    while (!closing && (await start())) {
+      if (running.size >= AT_ONCE) {
+        await Promise.race(running.values());
       }
-    } catch (error) {
-      report(`Cannot finish ${schema}.effects now. ${String(error)}`);
     }
     retrying = undefined;
   }
@@ -146,7 +183,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
       db.transaction().setIsolationLevel('repeatable read').setAccessMode('read only').execute(async (tx) => {
         const doc = await look(tx, id);
         const state = await stateNow(tx, id);
-        const { rows: planned } = await sql<Effect>`
+        const { rows: planned } = await sql<EffectStatus>`
           SELECT id, name, status FROM ${effects} WHERE document = ${table + '/' + id} ORDER BY id`.execute(tx);
         return doc && state ? { ...doc, version: state.version, effects: planned } : undefined;
       });
@@ -203,7 +240,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
         }, before, effect);
       });
       if (effect.planned) {
-        await attempt(saveId);
+        await within(ANSWER, start(saveId).then(() => running.get(saveId)));
       }
       const saved = await open(id);
       if (!saved) {
@@ -282,13 +319,17 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     return { open, at, with: writers, ...writers<Record<never, never>>({}) };
   }
 
+  async function finish() {
+    await retrying;
+    await Promise.all(running.values());
+    await client.destroy();
+  }
   return {
     document,
     close: async () => {
       closing = true;
       clearInterval(timer);
-      await retrying;
-      await client.destroy();
+      await within(CLOSE, finish());
     },
   };
 }

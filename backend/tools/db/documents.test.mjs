@@ -698,19 +698,120 @@ void test('a server that dies in the last attempt does not leave the effect wait
   assert.match(lines[0], /stopped during the last attempt/);
 });
 
-void test('a very late failure does not undo what another server finished meanwhile', async (t) => {
+// Effects that some save left behind, the first one due the longest.
+async function leave(t, inputs, attempts = 0) {
+  t.after(() => q("UPDATE shop.effects SET status = 'done' WHERE status = 'waiting'"));
+  const ids = inputs.map(() => uuid());
+  for (const [i, input] of inputs.entries()) {
+    await q(`INSERT INTO shop.effects (id, document, name, input, attempts, due_at)
+      VALUES ($1, 'orders/none', 'pay', $2, $3, now() - interval '1 second' * $4::integer)`, ids[i], input, attempts, inputs.length - i);
+  }
+  return ids;
+}
+// A provider that answers when the test tells it to.
+function hanging() {
+  const calls = [];
+  const pay = (input, saveId) => new Promise((resolve, reject) => {
+    calls.push({ input, saveId, resolve, reject });
+  });
+  return { calls, pay };
+}
+// Moves only the clock of the server. Waiting for something real needs the real clock again.
+function later(t, ms) {
+  t.mock.timers.tick(ms);
+  t.mock.timers.reset();
+}
+async function called(calls) {
+  while (!calls.length) {
+    await new Promise(setImmediate);
+  }
+}
+
+void test('a person gets the answer after 3 seconds even when the effect is slow', async (t) => {
+  const { calls, pay } = hanging();
+  const kind = paying(server(t, pay));
   const id = await order();
-  const one = as(await orders().open(id));
-  let fail;
-  const slow = payout(paying(server(t, () => new Promise((_resolve, reject) => {
-    fail = reject;
-  }))), id, one);
-  await until(() => fail);
-  await due(one.saveId);
-  server(t, async () => {}, 10);
+  const one = as(await kind.open(id));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const saved = payout(kind, id, one);
+  await called(calls);
+  later(t, 3000);
+  assert.deepEqual((await saved).effects, [{ id: one.saveId, name: 'pay', status: 'waiting' }]);
+  calls[0].resolve();
   await until(async () => (await effectOf(one.saveId)).status === 'done');
-  fail(new Error('Timeout'));
-  assert.deepEqual((await slow).effects, [{ id: one.saveId, name: 'pay', status: 'done' }]);
+});
+
+void test('an attempt without an answer gives up before another server may start it', async (t) => {
+  const { calls, pay } = hanging();
+  const lines = [];
+  const [id] = await leave(t, [{}], 7);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  server(t, pay, 10, (line) => lines.push(line));
+  await called(calls);
+  assert.ok((await effectOf(id)).due_at > Date.now() + 50_000, 'Nobody else starts it for a minute');
+  later(t, 45_000);
+  await until(() => lines.length > 0);
+  assert.deepEqual(lines, [`ERROR shop.effects ${id} pay is stuck and needs a human. Error: No answer within 45 seconds`]);
+  assert.equal((await effectOf(id)).status, 'stuck');
+});
+
+void test('a slow effect holds up neither the others nor closing, and its late success still counts', async (t) => {
+  const { calls, pay } = hanging();
+  const [slow, ...fast] = await leave(t, [{ slow: true }, {}, {}]);
+  const documents = open((input, saveId) => (input.slow ? pay(input, saveId) : Promise.resolve()), 10);
+  await until(async () => (await Promise.all(fast.map(effectOf))).every(({ status: now }) => now === 'done'));
+  await due(slow);
+  await sleep(50);
+  assert.equal(calls.length, 1, 'The server that works on it does not start it again');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const closed = documents.close();
+  later(t, 5000);
+  await closed;
+  assert.equal((await effectOf(slow)).status, 'waiting');
+  calls[0].resolve();
+  await until(async () => (await effectOf(slow)).status === 'done');
+});
+
+void test('effects start in the order they became due, 10 at once, and none after closing', async (t) => {
+  const { calls, pay } = hanging();
+  const ids = await leave(t, Array.from({ length: 25 }, () => ({})));
+  const documents = open(pay, 10);
+  await until(() => calls.length === 10);
+  await sleep(50);
+  assert.deepEqual(calls.map(({ saveId }) => saveId), ids.slice(0, 10));
+  const closed = documents.close();
+  calls.forEach(({ resolve }) => resolve());
+  await closed;
+  assert.equal(calls.length, 10);
+});
+
+void test('two servers on one effect: whoever writes the result first is right, and only a true problem is logged', async (t) => {
+  // The first server answers when the second one has already given up.
+  const [dead] = await leave(t, [{}], 7);
+  const lines = [];
+  const slow = hanging();
+  server(t, slow.pay, 10, (line) => lines.push(line));
+  await until(() => slow.calls.length === 1);
+  await due(dead);
+  const other = open(async () => {}, 10, (line) => lines.push(line));
+  await until(() => lines.length > 0);
+  await other.close();
+  slow.calls[0].resolve();
+  await sleep(50);
+  assert.deepEqual([(await effectOf(dead)).status, lines.length], ['stuck', 1]);
+
+  // The second one fails for the last time after the first one has made it.
+  const [paid] = await leave(t, [{}], 6);
+  await until(() => slow.calls.length === 2);
+  const second = hanging();
+  server(t, second.pay, 10, (line) => lines.push(line));
+  await due(paid);
+  await until(() => second.calls.length === 1);
+  slow.calls[1].resolve();
+  await until(async () => (await effectOf(paid)).status === 'done');
+  second.calls[0].reject(new Error('Too late'));
+  await sleep(50);
+  assert.deepEqual([(await effectOf(paid)).status, lines.length], ['done', 1]);
 });
 
 void test('a server lost in the middle of a save does not hold the document for long', async () => {
