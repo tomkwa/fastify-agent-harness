@@ -217,6 +217,9 @@ policy('factory building its own client', O + 'infrastructure/createOrders.ts', 
 policy('operation opening documents by itself', src, "import { openDocuments } from '@app/documents';", 'ARCH-002');
 policy('SQL opening documents by itself', A + 'postgres.ts', "import { openDocuments } from '@app/documents';", 'ARCH-002');
 policy('route opening documents', 'apps/api/src/routes/orders/probe.route.ts', "import { openDocuments } from '@app/documents';", 'ARCH-001');
+for (const query of ["tx.updateTable('effects')", "tx.insertInto('saves')", "tx.mergeInto('effects as e')", "e.ref('effects.status')"]) {
+  policy('SQL touching the tables of documents: ' + query, A + 'postgres.ts', query + ';', 'DB-003.*Plan an effect with later');
+}
 policy('raw SQL constructor', A + 'postgres.ts', "import {sql} from 'kysely';", 'ARCH-010');
 policy('SQL in a factory', O + 'infrastructure/createOrders.ts', "db.selectFrom('orders');", 'DB-003');
 policy(

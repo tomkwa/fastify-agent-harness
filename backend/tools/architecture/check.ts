@@ -581,6 +581,10 @@ function inspect(file: string, owner: string, base: string) {
         );
       }
     }
+    // Also as a column, an alias or the target of a merge.
+    if (operation?.[2] === 'postgres' && ts.isStringLiteralLike(node) && /^(?:saves|effects)\b/.test(node.text)) {
+      fail('DB-003', at(node), 'Only @app/documents writes and reads saves and effects. Plan an effect with later().');
+    }
     if (http && ts.isCallExpression(node)) {
       checkHandler(node, at);
     }

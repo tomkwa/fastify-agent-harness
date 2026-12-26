@@ -6,12 +6,18 @@ CREATE SCHEMA documents;
 GRANT USAGE ON SCHEMA documents TO orders_owner, billing_owner;
 
 -- Two counters. Live columns, such as stock, change by themselves and raise only live_version. A write that changes
--- nothing raises neither, unless it asks for one more by writing a different number into the counter.
+-- nothing raises neither, unless it asks for one more by writing a different number into the counter. A new row always
+-- starts at 1.0.
 CREATE FUNCTION documents.next_version() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     live text[] := TG_ARGV[0];
     counters text[] := '{version,live_version,live_written_by}';
 BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.version := 1;
+        NEW.live_version := 0;
+        RETURN NEW;
+    END IF;
     NEW.version := OLD.version + (NEW.version <> OLD.version
         OR to_jsonb(NEW) - live - counters IS DISTINCT FROM to_jsonb(OLD) - live - counters)::integer;
     NEW.live_version := OLD.live_version + (NEW.live_version <> OLD.live_version
@@ -74,7 +80,7 @@ BEGIN
     EXECUTE format('ALTER TABLE %s ADD COLUMN version integer NOT NULL DEFAULT 1, ADD COLUMN live_version integer NOT NULL DEFAULT 0, ADD COLUMN live_written_by xid8', tab);
     EXECUTE format('CREATE TRIGGER live BEFORE UPDATE OF %s ON %s FOR EACH ROW EXECUTE FUNCTION documents.live_written()',
         (SELECT string_agg(quote_ident(c), ', ') FROM unnest(live || '{live_version}') AS c), tab);
-    EXECUTE format('CREATE TRIGGER version BEFORE UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION documents.next_version(%L)', tab, live);
+    EXECUTE format('CREATE TRIGGER version BEFORE INSERT OR UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION documents.next_version(%L)', tab, live);
     EXECUTE format('GRANT UPDATE (version, live_version) ON %s TO %I', tab,
         (SELECT relnamespace::regnamespace || '_app' FROM pg_class WHERE oid = tab));
 END $$;

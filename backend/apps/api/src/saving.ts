@@ -29,8 +29,9 @@ export function saveOf(headers: ChangeHeaders) {
 export function requireSave({ method, url, schema, config }: RouteOptions): void {
   const reads = [method].flat().every((name) => ['GET', 'HEAD', 'OPTIONS'].includes(name));
   const reason = config && 'writesNothing' in config && config.writesNothing;
-  // An address with a parameter names a document that already exists.
-  const isSave = schema?.headers === changeHeaders || (schema?.headers === createHeaders && !url.includes(':'));
+  // Any other method, and an address with a parameter, names a document that already exists.
+  const creates = method === 'POST' && !/[:*]/.test(url);
+  const isSave = schema?.headers === changeHeaders || (schema?.headers === createHeaders && creates);
   if (!reads && !isSave && !(typeof reason === 'string' && reason.trim())) {
     throw new Error(
       `${String(method)} ${url} writes without createHeaders or changeHeaders from apps/api/src/saving.ts. ` +

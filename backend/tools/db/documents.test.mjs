@@ -336,6 +336,15 @@ void test('a document is named by its primary key, whatever its name, and a tabl
   await q('DROP TABLE shop.pairs');
 });
 
+void test('nobody chooses the version of a document, neither of a new one nor of an old one', async () => {
+  const id = uuid();
+  await q('INSERT INTO shop.orders (id, version, live_version) VALUES ($1, 2147483647, 5)', id);
+  assert.equal((await orders().open(id)).version, '1.0');
+  await q('UPDATE shop.orders SET version = 2147483647 WHERE id = $1', id);
+  await q('UPDATE shop.orders SET version = 1 WHERE id = $1', id);
+  assert.equal((await orders().open(id)).version, '3.0');
+});
+
 void test('a write that changes nothing raises no version, and a person who saves the same text again succeeds', async () => {
   const [id, goodId, part] = [await order(), await good(), uuid()];
   await q('INSERT INTO shop.refunds VALUES ($1, $2, 1)', part, id);

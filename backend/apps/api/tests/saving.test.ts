@@ -30,6 +30,10 @@ it('requires the version on an address that names an existing document', () => {
   expect(saving('/orders/:orderId/refunds', changeHeaders)).not.toThrow();
   expect(saving('/refunds', createHeaders)).not.toThrow();
   expect(saving('/settings', changeHeaders)).not.toThrow();
+  expect(saving('/files/*', createHeaders)).toThrow(/writes without/);
+  for (const method of ['PUT', 'PATCH', 'DELETE', ['POST', 'PUT']]) {
+    expect(() => api.route({ method, url: '/note', handler, schema: { headers: createHeaders } })).toThrow(/writes without/);
+  }
 });
 
 it('accepts a route that writes nothing only with a reason, and every read', () => {
