@@ -301,7 +301,8 @@ export function openDocuments<DB, Effects = Record<never, never>>(
           if (!before || !doc) {
             throw refuse('NOT_FOUND');
           }
-          const [seen, seenLive] = version.split('.');
+          // Two numbers and nothing else. A version that no screen could show matches no document.
+          const [, seen, seenLive] = /^(\d+)\.(\d+)$/.exec(version) ?? [];
           const [now, nowLive] = before.version.split('.');
           if (seen !== now) {
             throw refuse('CHANGED');

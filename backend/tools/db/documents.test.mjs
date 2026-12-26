@@ -326,6 +326,14 @@ void test('reading cannot write and never shows old data under a new version', a
   assert.deepEqual([seen, version], ['paid', '1.0']);
 });
 
+void test('a version that no screen could show is refused', async () => {
+  const id = await order();
+  for (const version of ['', '1', '1.', '1.0.0', '1.0 ', ' 1.0', '1.0x', '01.0', '1.0\n']) {
+    assert.equal(await code(refund(orders(), id, as({ version }))), 'CHANGED', JSON.stringify(version));
+  }
+  assert.equal(await units(id), 0);
+});
+
 void test('a refused save leaves its number free, so the person can try again after a correction', async () => {
   const id = await order();
   const one = as(await orders().open(id));
