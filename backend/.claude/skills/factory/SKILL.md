@@ -30,6 +30,7 @@ After the yes nobody answers questions, so find them now, for every part of the 
 
 - a key, an account, an address or a server, and who provides it when,
 - what happens to data and clients that exist today, and what cannot be undone,
+- which data changes by itself, such as stock, and what happens when two people do this at once,
 - amounts and rounding, who may see or do something, how long something is kept,
 - what a person sees when it fails, and the exact shape of what they get,
 - steps outside the code, above all in production, who does them and in which order.
@@ -76,7 +77,7 @@ Use `Delivery: merge OWNER/REPO` by default, also for risky changes. Use `Delive
 
 ### Operation design in this stack
 
-Use `docs/operations.md` for HTTP. Read the nearest verified operation with `pnpm card METHOD /path`. Name the owner, projected method, permission (pure/read/write), public errors and observable side effects. Keep the approved customer examples separate from the TS graph. For a new endpoint, capture a related live context, then add a separate note in CONTEXT.md covering what is missing. For a pure computation do not inject the full service, pool, storage callbacks or Billing.
+Use `docs/operations.md` for HTTP. Read the nearest verified operation with `pnpm card METHOD /path`. Name the owner, projected method, permission (pure/read/write), public errors and observable side effects. Keep the approved customer examples separate from the TS graph. For a new endpoint, capture a related live context, then add a separate note in CONTEXT.md covering what is missing. For a pure computation do not inject the full service, storage callbacks or Billing.
 
 For new high-risk HTTP work bind each vertical task to a distinct failing HTTP example in PLAN. Add exactly one plain line such as `Proof T1 http | ORD-04 rejects 41 percent on a new order before either write` under each task heading. A feature created with `high` rejects a PLAN with a missing or Markdown-formatted row. Use `pnpm factory new <id> high legacy` only for high-risk work without an HTTP test. Follow `docs/slice-evidence.md`. Start the literal title with a stable ID. Stage the test in CASES. Until CASES APPROVE, `pnpm check:cards` reports `Missing map for test ID` for exactly these IDs. That is expected and the Stop hook accepts it. Never rename the test or add the row early. In BUILD add its row in `docs/features/<owner>.<method>.md`, update the authorized public contract in `tools/routes/public.json` and run `pnpm routes:generate` rather than editing the generated projection. Recheck `pnpm check:routes`, `pnpm check:cards`, the live operation card and the named HTTP test. Never change the contract simply to silence a mismatch.
 
@@ -90,7 +91,7 @@ For **high** risk include a Markdown decision table in PLAN.md with at least fou
 | AC | Input | Result | Writes |
 | --- | --- | --- | --- |
 | AC1 | POST /orders with a new ID at 41% | 400 INVALID_ORDER | None |
-| AC2 | POST replay of a matching 50% order | 200 invoiced | Fill only a missing invoice |
+| AC2 | POST replay of a matching 50% order | 200 with the order | Fill only a missing invoice |
 | AC3 | 6 cents at 25% | 5 cents due | Both rows store 5 |
 
 ## T1 AC1 AC2 AC3 Enforce the new limit in Orders and preserve valid historical retries

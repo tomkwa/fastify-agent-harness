@@ -49,7 +49,7 @@ Po pozytywnej recenzji agent pokazuje otwarte kwestie, najkosztowniejszą pomył
 
 Przykładowo zlecenie nie rozstrzyga, czy podgląd dla 101 centów i 50% ma nadal zwracać 51 centów, czy odrzucić rabat. Propozycja do zatwierdzenia to HTTP 400, żeby podgląd odpowiadał warunkom nowego zakupu.
 
-W przykładowej SPEC limit 40% dotyczy **nowych zamówień**. Dla nowego ID rabat 41–50% oznacza HTTP 400 bez zapisu. Dla istniejącego ID liczą się zapisana cena wyjściowa, rabat i należność. Jeśli zgadzają się z ponowieniem, odpowiedź to 200. Przykładowo po usunięciu awarii Billing ponowienie 101 centów z rabatem 50% uzupełni brakującą fakturę na 51 centów. Zmiana rabatu na 40% pod tym samym ID oznacza konflikt 409. Nowe zamówienie na 101 centów z rabatem 40% daje należność 61 centów.
+W przykładowej SPEC limit 40% dotyczy **nowych zamówień**. Dla nowego ID rabat 41–50% oznacza HTTP 400 bez zapisu. Dla istniejącego ID liczą się zapisana cena wyjściowa, rabat i należność. Jeśli zgadzają się z ponowieniem, odpowiedź to 200. Zmiana rabatu na 40% pod tym samym ID oznacza konflikt 409. Nowe zamówienie na 101 centów z rabatem 40% daje należność 61 centów.
 
 ### Plan i testy bez pytań
 

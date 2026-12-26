@@ -11,7 +11,7 @@ mkdir ../my-project && git archive HEAD:backend | tar -x -C ../my-project
 cd ../my-project
 ```
 
-Jeśli pobierasz ZIP dystrybucji, rozpakuj go poza repozytorium Git i wejdź do katalogu `backend`. Zachowaj ukryte pliki i katalogi. W obu wariantach otwórz w edytorze katalog z `AGENTS.md` i `pnpm-workspace.yaml`. Inicjalizacja w podkatalogu klonu zatrzyma się z komunikatem `[SETUP] A parent directory is already a Git repository.`
+Jeśli pobierasz ZIP dystrybucji, rozpakuj go poza repozytorium Git i wejdź do katalogu `backend`. Zachowaj ukryte pliki i katalogi. W obu wariantach otwórz w edytorze katalog z `AGENTS.md` i `pnpm-workspace.yaml`. **Szablon musi być korzeniem własnego repozytorium Git.** W podkatalogu innego działają tylko `pnpm verify` i hooki agentów. Inicjalizacja, factory i `pnpm hooks:install` odmówią tam jednym zdaniem.
 
 Potrzebujesz Git, Node 24 od wersji 24.14 i pnpm 11.25.0. Użyj Linuxa, macOS lub WSL. Przy pierwszym uruchomieniu możesz [zlecić przygotowanie agentowi](#zacznij-w-t3-code) albo [wykonać polecenia ręcznie](#opcjonalne-uruchomienie-ręczne).
 
@@ -45,11 +45,11 @@ Agent zacznie od prześledzenia `POST /orders` i `POST /orders/quote`. Trzeba us
 
 ## Co jest w starterze
 
-Jeden proces API, dwa moduły i dwie role PostgreSQL. `POST /orders` waliduje żądanie, zapisuje zamówienie i czeka na wystawienie faktury. Moduły wywołują się bezpośrednio w Node.js, bez kolejki i workerów. Fastify jest zależnością wyłącznie warstwy HTTP.
+Jeden proces API, dwa moduły i dwie role PostgreSQL. `POST /orders` zapisuje zamówienie razem ze zleceniem faktury, a serwer wystawia ją zaraz po zapisie albo dokańcza w tle. Fastify jest zależnością wyłącznie warstwy HTTP.
 
 W dostarczonym kodzie maksymalny rabat wynosi **50%**. Zmniejszenie go do 40% to propozycja pierwszego zadania. Przy 101 centach i rabacie 50% należność to 51 centów. Odpowiedź zwraca cenę po rabacie. To lokalny przykład dla zaufanego wywołującego.
 
-[Kontrakt i ponowienia](docs/example.md) · [Migracje](docs/database.md) · [Przepływ wywołań](docs/flow.md) · [Graphify MCP](docs/graph-mcp.md) · [Procedury Addy’ego](docs/addy/README.md) · [Review i kontrola obliczeń](docs/review.md) · [Testy](docs/verification.md)
+[Kontrakt i awarie](docs/example.md) · [Migracje](docs/database.md) · [Przepływ wywołań](docs/flow.md) · [Graphify MCP](docs/graph-mcp.md) · [Procedury Addy’ego](docs/addy/README.md) · [Review i kontrola obliczeń](docs/review.md) · [Testy](docs/verification.md)
 
 ## Opcjonalne uruchomienie ręczne
 
@@ -66,17 +66,17 @@ Jeśli chcesz sprawdzić endpoint ręcznie, uruchom `pnpm dev` i w drugim termin
 
 ```sh
 curl -i http://127.0.0.1:3000/orders \
-  -H 'Content-Type: application/json' \
+  -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
   --data '{"orderId":"demo-001","amountCents":12990}'
 ```
 
 Oczekiwany wynik to HTTP 200 i następująca treść.
 
 ```json
-{"orderId":"demo-001","amountCents":12990,"status":"invoiced"}
+{"orderId":"demo-001","amountCents":12990,"note":"","invoice":"issued","version":"1.0"}
 ```
 
-Powtórz żądanie. Ten sam identyfikator, cena wyjściowa i rabat dają tę samą odpowiedź. Zmień kwotę przy tym samym identyfikatorze, aby zobaczyć 409. Jeżeli port jest zajęty, użyj `PORT=3001 pnpm dev`. Serwer nasłuchuje na localhost. Ctrl+C zatrzymuje demo i usuwa tymczasową bazę, a pnpm może zgłosić przerwanie polecenia. Do jednorazowego wywołania tego samego handlera bez otwierania portu HTTP użyj `pnpm demo`.
+Powtórz żądanie, a dostaniesz to samo zamówienie. Zmień kwotę przy tym samym `orderId`, aby zobaczyć 409. Jeżeli port jest zajęty, użyj `PORT=3001 pnpm dev`. Serwer nasłuchuje na localhost. Ctrl+C zatrzymuje demo i usuwa tymczasową bazę, a pnpm może zgłosić przerwanie polecenia. Do jednorazowego wywołania tego samego handlera bez otwierania portu HTTP użyj `pnpm demo`.
 
 Do własnej bazy zastosuj [role i migracje](docs/database.md), ustaw `ORDERS_DATABASE_URL` oraz `BILLING_DATABASE_URL`, następnie uruchom `pnpm build` i `pnpm start`. W tym wariancie baza jest zewnętrzna. Starter nie zapewnia uwierzytelnienia użytkowników i nie powinien być udostępniany publicznie bez dodatkowych zabezpieczeń.
 
@@ -88,7 +88,7 @@ Wypróbuj w Codex lub Claude Code z włączonymi hookami. Nagłówek musi zaczyn
 
 ```text
 [flow POST /orders]
-Prześledź zapis od handlera do bazy. Co zostanie po awarii drugiego zapisu?
+Prześledź zapis od handlera do bazy. Co zostanie po awarii faktury?
 Potwierdź to testem na tymczasowej bazie. Nie zmieniaj kodu.
 ```
 
@@ -99,15 +99,14 @@ flowchart TD
     A["Fastify · POST /orders"] --> O["Orders.place → placeOrder"]
     O --> V["validateOrder"]
     O --> P["discountedAmount"]
-    O --> S["1 · save"]
-    S --> T["orders.orders"]
-    O --> B["2 · Billing.issue → issueInvoice"]
+    O --> S["1 · create"]
+    S --> T["orders.orders + zlecenie faktury"]
+    T -. "2 · po zapisie, w tle" .-> B["Billing.issue → issueInvoice"]
     B --> W["validateInvoice"]
-    B --> R["record"]
-    R --> I["billing.invoices"]
+    B --> I["billing.invoices"]
 ```
 
-**Zapisy mają osobne transakcje.** Awaria fakturowania po zapisie zamówienia zwraca 500. Po usunięciu przyczyny ponów ten sam identyfikator, cenę wyjściową i procent rabatu. Klient odpowiada za ponowienie. [Przykład i semantyka błędów](docs/example.md).
+**Zapisy mają osobne transakcje.** Awaria faktury nie cofa zamówienia: odpowiedź to 200 z `"invoice":"waiting"`, a serwer dokończy ją sam. [Przykład i błędy](docs/example.md).
 
 ## Indeksowanie
 

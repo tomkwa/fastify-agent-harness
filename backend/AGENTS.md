@@ -21,7 +21,7 @@ Read the request for intent. Answer in the user's language. Never require comman
 
 For any HTTP operation, read [the operation recipe](docs/operations.md). Use `pnpm card <METHOD> <path>` for an existing route or the closest related scenario. Do not copy a writing operation into a pure one.
 
-For an ownership question, see [the system map](ARCHITECTURE.md). For order retries, [customer scenarios](docs/features/orders.place.md) describe the expected results. Keep research samples out of product code.
+For an ownership question, see [the system map](ARCHITECTURE.md). For repeats and failures, [customer scenarios](docs/features/orders.place.md) describe the expected results. Keep research samples out of product code.
 
 For a request to explain or change an endpoint, start with [trace-request](.agents/skills/trace-request/SKILL.md).
 Read a matching injected route report or run `pnpm flow` then `pnpm flow <METHOD> </path>` before editing.
@@ -60,6 +60,7 @@ For other tasks, go straight to the matching local procedure below.
 - Use explicit named exports in `src/index.ts`. Keep repositories and clients private.
   Shared rules live in `domain`, public shapes in `contracts`. For one behavior use
   `operations/<method>/execute.ts`, optional `decision.ts` and `postgres.ts`. Wire in `infrastructure`.
+- Save only through `@app/documents`, as in [the note example](docs/operations.md#operacja-która-zapisuje).
 - Compose the modules in `apps/api/src/app.ts`. Only the owning adapter queries
   its schema. Keep credentials out of source, logs and test snapshots.
 - When a check fails, repair its cause. Keep invariants, existing tests and

@@ -1,6 +1,6 @@
 # Review zmian w logice biznesowej
 
-Starter zachowuje limit 50%. W [pilotażu na osobnej kopii](pilot.md) limit 40% dotyczy nowych zamówień. Identyczne ponowienie zamówienia z dawnym rabatem 41–50% nadal pozwala wystawić brakującą fakturę.
+Starter zachowuje limit 50%. W [pilotażu na osobnej kopii](pilot.md) limit 40% dotyczy nowych zamówień. Identyczne ponowienie zamówienia z dawnym rabatem 41–50% nadal przechodzi.
 
 ## Co wymaga poprawki
 
@@ -15,7 +15,7 @@ Recenzent wskazuje miejsce w kodzie lub dokumencie, konkretny warunek, naruszon�
 
 Po poprawce [nowy recenzent](reviewer.md) sprawdza otwarte uwagi, zmieniony fragment i jego wpływ na zależności. Zgłasza także nowo wykazane P0 i P1. Pomija czysto stylistyczne sugestie. Podobieństwo walidatorów na dwóch publicznych wejściach samo nie uzasadnia rozszerzania API. Ponowne wyliczanie należności w adapterze narusza odpowiedzialność Orders, nawet gdy oba wzory dają obecnie ten sam wynik.
 
-Przy recenzji ponowień sprawdź także zmianę ceny wyjściowej bez zmiany należności. Zarówno 101, jak i 102 centy przy 50% dają po zaokrągleniu 51 centów. Dla zapisanych 101 centów ponowienie z kwotą 102 powinno zwrócić 409, nawet jeśli końcowa należność się zgadza. Jeśli brakowało faktury, konflikt nie może spowodować jej wystawienia.
+Przy recenzji ponowień sprawdź także zmianę ceny wyjściowej bez zmiany należności. Zarówno 101, jak i 102 centy przy 50% dają po zaokrągleniu 51 centów. Dla zapisanych 101 centów ponowienie z kwotą 102 powinno zwrócić 409, nawet jeśli końcowa należność się zgadza.
 
 W `REVIEW.md` koordynator zapisuje, gdzie zapada decyzja i które miejsca korzystają z wyniku. Na przykład „Orders wylicza należność raz. Adapter zapisuje tę kwotę, Billing otrzymuje ją do wystawienia faktury, a Fastify zwraca ją klientowi”. Wymienia też niesprawdzone ścieżki.
 

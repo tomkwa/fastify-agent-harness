@@ -14,7 +14,7 @@ Próba zapisania testu wraz z kodem produkcyjnym przed pozytywną recenzją CASE
 
 ## Pierwsze uruchomienie
 
-Otwórz katalog startera jako główny katalog repozytorium i projektu w edytorze. Skrypty zakładają powłokę POSIX, Node 24, Git i pnpm w `PATH` procesu agenta. W Windows użyj WSL z zainstalowanymi w nim narzędziami. Przed włączeniem hooków przejrzyj konfiguracje, skrypty i komendy z `package.json`. Uruchamiają kod z bieżącej kopii repozytorium.
+Otwórz katalog startera jako główny katalog repozytorium i projektu w edytorze. W podkatalogu innego repozytorium działają hooki agentów, a hooki Git nie. Skrypty zakładają powłokę POSIX, Node 24, Git i pnpm w `PATH` procesu agenta. W Windows użyj WSL z zainstalowanymi w nim narzędziami. Przed włączeniem hooków przejrzyj konfiguracje, skrypty i komendy z `package.json`. Uruchamiają kod z bieżącej kopii repozytorium.
 
 W trybie czatu przygotowaniem zależności zajmuje się agent. Przy ręcznej diagnostyce użyj [sekcji README](../README.md), a następnie `pnpm exec lefthook validate` i `pnpm test:hooks`.
 

@@ -16,41 +16,27 @@ Skrypt tworzy losowe hasło administratora i osobne hasło dla każdego modułu.
 Oczekiwany wynik demonstracji
 
 ```json
-{"orderId":"demo-001","amountCents":12990,"status":"invoiced"}
+{"orderId":"demo-001","amountCents":12990,"note":"","invoice":"issued","version":"1.0"}
 ```
 
 ## Model uprawnień
 
 | Moduł | Tabela | Właściciel bez logowania | Login aplikacji |
 | --- | --- | --- | --- |
-| orders | `orders.orders` | `orders_owner` | `orders_app` |
-| billing | `billing.invoices` | `billing_owner` | `billing_app` |
+| orders | `orders.orders`, `saves`, `effects` | `orders_owner` | `orders_app` |
+| billing | `billing.invoices`, `saves`, `effects` | `billing_owner` | `billing_app` |
 
-- Loginy mają `USAGE` na własnym schemacie, `SELECT` i `INSERT` na jego tabelach oraz `USAGE` i `SELECT` na sekwencjach. Przykład potrzebuje wyłącznie dopisywania i odczytu rekordów.
+- Loginy mają `USAGE` na własnym schemacie, `SELECT` i `INSERT` na jego tabelach oraz `USAGE` i `SELECT` na sekwencjach. `UPDATE` dostają na liczniki wersji, stan skutków i kolumny nazwane w migracji, np. `note`.
+- Wersję dokumentu podbija sama baza, także przy imporcie i ręcznym SQL. Zapis aplikacji do dokumentu, którego nie zgłosił, baza odrzuca. Zgłaszanie opisuje [przykład notatki](operations.md#operacja-która-zapisuje), a mechanizm komentarze w [01-documents.sql](../db/01-documents.sql).
 - Użytkownicy aplikacji nie dziedziczą uprawnień właścicieli ani sąsiedniego modułu. Baza odrzuca nawet zapytanie z pełną nazwą cudzej tabeli. `search_path` ustala domyślną kolejność rozwiązywania nazw.
 - Przy tworzeniu obiektów liczy się rola wykonująca DDL. Dlatego każda migracja wykonuje `SET LOCAL ROLE` wewnątrz transakcji. Domyślne uprawnienia z `db/00-roles.sql` działają wtedy także na przyszłych tabelach.
-- `orders` zapisuje zamówienie, potem wywołuje publiczne `billing.issue`. Po częściowej awarii można ponowić operację z tym samym identyfikatorem, kwotą wyjściową i rabatem. Oba zapisy mają osobne transakcje. Ta demonstracja nie zawiera trwałej kolejki ponowień.
 - Wspólny proces aplikacji zna oba adresy. Ochrona PostgreSQL dotyczy aktywnego loginu. Kod kontrolujący cały proces może otworzyć drugie połączenie. Przy wymaganej izolacji nieufnego kodu rozdziel wykonanie i sekrety.
 
 ## Jak odczytać wynik testu
 
-Test sprawdza właścicieli tabel i zgodność schematów z `tools/architecture/modules.json`. Uruchamia dwie kopie demonstracji równolegle, następnie powtarza operację. Sprawdza faktyczny stan obu tabel i reakcję na różne kwoty pod tym samym identyfikatorem.
+Test bierze moduły, loginy i schematy z rejestru, a tabele z katalogu PostgreSQL po migracjach. Uruchamia demonstrację dwa razy równolegle i trzeci raz potem, i sprawdza stan obu tabel. Każdy login próbuje czytać i zmieniać każdą tabelę każdego innego modułu, przejść na cudzą rolę, zmienić i skasować własne wpisy oraz tworzyć tabele. Każda próba musi zakończyć się dokładnie `SQLSTATE 42501`. Błędne hasło, brak tabeli, błąd składni, moduł bez tabeli i tabela poza schematami modułów to porażka testu. Osobna próba sprawdza, że tabela dodana później zachowa dostęp aplikacji.
 
-Moduły, loginy i schematy test bierze z rejestru, a tabele każdego schematu z katalogu PostgreSQL po migracjach. Każdy login jest sprawdzany wobec każdej tabeli każdego innego modułu. Moduł bez tabeli albo tabela poza schematami modułów kończą test błędem. Każda zabroniona operacja musi zakończyć się dokładnie `SQLSTATE 42501`. Błędne hasło, brak tabeli lub błąd składni powodują porażkę testu.
-
-| Próby na każdy login | Liczba |
-| --- | ---: |
-| Obcy SELECT, JOIN, UPDATE, INSERT, DELETE | 5 na obcą tabelę |
-| UPDATE i DELETE własnych niezmiennych wpisów | 2 na własną tabelę |
-| Zmiana roli na obcy login | 1 na obcy moduł |
-| Zmiana roli na właściciela migracji | 1 |
-| CREATE TABLE w swoim schemacie i w public | 2 |
-| Obcy SELECT po zmianie search_path | 1 na obcą tabelę |
-| Obcy SELECT po chwilowym nadaniu samego USAGE na schemat | 1 na obcą tabelę |
-
-Test kontroluje też zapis do nowej tabeli z sekwencją po migracji. To sprawdza, czy wdrożenie kolejnej tabeli zachowa dostęp aplikacji.
-
-Na końcu [test](../tools/db/test.mjs) sprawdza efektywne uprawnienia każdego loginu do tabel i kolumn w schematach modułów, w tym nadane przez `PUBLIC`. Dopuszcza tylko `SELECT` i `INSERT` we własnym schemacie. Nadmiarowe prawo, np. `TRUNCATE` albo `UPDATE` jednej kolumny, powoduje błąd. Wynik wskazuje login, uprawnienie, tabelę i ewentualnie kolumny. Zatwierdzony wyjątek wpisz jako dokładny wiersz oczekiwanego wyniku w porównaniu `excess`. Pozostałe próby odmowy nadal obowiązują.
+Na końcu [test](../tools/db/test.mjs) sprawdza efektywne uprawnienia każdego loginu do tabel i kolumn w schematach modułów, w tym nadane przez `PUBLIC`. Nadmiarowe prawo, np. `TRUNCATE` albo `UPDATE` jednej kolumny, powoduje błąd z nazwą loginu, tabeli i kolumn. Prawo z migracji dopisz jako dokładny wiersz w porównaniu `excess`.
 
 ## Opcjonalna baza deweloperska w Docker Compose
 
@@ -79,21 +65,25 @@ docker compose --env-file "$DB_ENV" down
 
 Polecenie `down` pozostawia wolumen z danymi. Gdy uruchomisz bazę ponownie, użyj tego samego pliku haseł. Skrypty inicjalizacyjne obrazu PostgreSQL wykonują się tylko na pustym wolumenie. Zmiana zmiennej środowiskowej nie obraca hasła istniejącej roli. Nie umieszczaj pliku, haseł ani adresów w repozytorium.
 
-## Aktualizacja bazy sprzed wprowadzenia rabatów
+## Aktualizacja istniejącej bazy
 
-[Druga migracja Orders](../db/migrations/orders/002-order-discount.sql) dodaje `original_amount_cents` i `discount_pct` w tabeli `orders.orders`. Stare wiersze dostają dotychczasową kwotę i 0%. Kolumna `amount_cents` przechowuje należność końcową. Billing nadal dostaje tylko identyfikator i tę należność.
+Baza ze starego szablonu dostaje kolejno pliki, których jeszcze nie ma. Przećwicz to na kopii danych.
 
-Dla istniejącej bazy z samą migracją 001 zaplanuj przerwę w zapisie. Migracja aktualizuje całą tabelę i wymaga blokady. Stary kod nie podaje nowych wymaganych kolumn.
+1. Zatrzymaj wszystkie stare serwery i wykonaj kopię do odtworzenia. Stary kod nie zleca faktur, więc jego zamówienia zostałyby bez nich.
+2. Uruchom raz, każdy przez `psql -v ON_ERROR_STOP=1 -f`: `db/migrations/orders/002-order-discount.sql` (jeśli go brakuje), potem **jako administrator** `db/01-documents.sql`, na końcu `db/migrations/billing/002-saving.sql` i `db/migrations/orders/003-saving.sql`.
+3. Uruchom nową wersję. Stare zamówienia otwierają się z wersją `1.0`. Serwer zleca fakturę dla każdego, a Billing rozpoznaje te, które już ma, więc powstają tylko brakujące.
 
-1. Przećwicz aktualizację na kopii danych. Zatrzymaj ruch, dokończ żądania i wykonaj kopię do odtworzenia.
-2. Kontem uprawnionym do przełączenia na `orders_owner` uruchom raz `psql -v ON_ERROR_STOP=1 -f db/migrations/orders/002-order-discount.sql` z parametrami połączenia wskazującymi właściwą bazę.
-3. Uruchom nową wersję i sprawdź ponowienie historycznego zamówienia z rabatem 0%. Wznów ruch po weryfikacji. [Test HTTP](../tools/db/http.test.mjs) tworzy historyczny rekord przed migracją i sprawdza jego ponowienie po aktualizacji.
+[Test aktualizacji](../tools/db/upgrade.test.mjs) robi to samo na bazie z danymi. Po przyjęciu nowych zapisów nie odtwarzaj kopii bez ich uzgodnienia.
 
-Przed wznowieniem ruchu możesz wrócić do zgodnej wersji aplikacji i bazy z kopii. Po przyjęciu nowych zamówień zachowaj ich dane i uzgodnij zapisy przed odtworzeniem. Sam powrót do starej wersji aplikacji uniemożliwi nowe zapisy.
+## Numery zapisów i skutki
+
+`<moduł>.saves` pamięta numer każdego zapisu i rośnie bez końca. Numery starsze niż 30 dni możesz kasować jako właściciel schematu: `DELETE FROM orders.saves WHERE saved_at < now() - interval '30 days'`. Strona trzyma niedokończony zapis 7 dni, a serwer ponawia skutek około 6 godzin, więc nikt już o nie nie zapyta. Nawet spóźniona powtórka niczego nie zapisze drugi raz: zmianę zatrzyma stara wersja, a tworzenie zajęty identyfikator. Dostanie tylko odmowę zamiast potwierdzenia.
+
+`<moduł>.effects` nie kasuj, bo dokument pokazuje z niej stan skutku. Skutek `stuck` wznów po usunięciu przyczyny. Przy płatności sprawdź najpierw u operatora, czy nie przeszła, bo może pamiętać numer tylko przez dobę: `UPDATE orders.effects SET status = 'waiting', attempts = 0, due_at = now() WHERE id = '…' AND status = 'stuck'`.
 
 ## Zmiana schematu
 
-1. Dodaj plik z kolejnym numerem w `db/migrations/<moduł>/`. Użyj `BEGIN`, `SET LOCAL ROLE <moduł>_owner` i `COMMIT`.
+1. Dodaj plik z kolejnym numerem w `db/migrations/<moduł>/`. Użyj `BEGIN`, `SET LOCAL ROLE <moduł>_owner` i `COMMIT`. Każdą nową tabelę zgłoś jako [dokument, część albo nazwany wyjątek](operations.md#operacja-która-zapisuje).
 2. Dodaj ścieżkę do `db/compose-init.sql` dla nowych wolumenów. Skrypt testowy najpierw migruje moduły, od których zależy dany moduł. W każdym katalogu wykonuje pliki SQL w kolejności nazw.
 3. Dla istniejącej bazy zastosuj nową migrację osobno, z konta uprawnionego do przejścia na właściciela. Wykonaj ją najpierw na kopii z danymi. Bootstrap tworzy role w całym klastrze i jest przeznaczony do jednorazowego użycia na nowej bazie deweloperskiej.
 4. Zaktualizuj typy Kysely i sprawdź `pnpm test:db`. Przy kolejnym module rozszerz bootstrap i Compose według [kroków dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module). Testy bazy biorą moduły z rejestru, a tabele z katalogu PostgreSQL.

@@ -15,13 +15,13 @@ Obie kontrole statyczne korzystają z [rejestru modułów](../tools/architecture
 | Miejsce | Zasada |
 |---|---|
 | `apps/api/src/app.ts` | Tworzy Fastify, składa serwisy przez publiczne fabryki i wstrzykuje konfigurację |
-| `apps/api/src/routes/<owner>/<method>.route.ts` | Typy Fastify i właściciela oraz pomocnicze funkcje z `errors.ts` i `pricing.ts`. Metodę dostarcza wygenerowany rejestr |
+| `apps/api/src/routes/<owner>/<method>.route.ts` | Typy Fastify i właściciela oraz pomocnicze pliki `errors.ts`, `order.ts`, `pricing.ts` i `saving.ts`. Metodę dostarcza wygenerowany rejestr |
 | `packages/*/src/index.ts` | Jawne kontrakty z `contracts/<Nazwa>.ts` oraz fabryki z `infrastructure/create<Nazwa>.ts`. Nazwa eksportu odpowiada nazwie pliku |
 | `contracts` | Wyłącznie własne kontrakty |
 | `domain` i `operations/<method>/decision.ts` | Własna domena oraz typy własnych kontraktów. Bez I/O |
 | `operations/<method>/execute.ts` | Własna domena, typy własnych kontraktów i dozwolonych sąsiadów, decyzja z tego samego katalogu. Zależności przekazane przez argumenty |
-| `operations/<method>/postgres.ts` | Typy Kysely, własnych kontraktów, domeny i tej samej operacji. Połączenie dostaje z fabryki |
-| `infrastructure` | Fabryka otwiera własną pulę pg i składa operacje z adapterami. Może używać publicznych typów dozwolonych sąsiadów |
+| `operations/<method>/postgres.ts` | Typy Kysely, własnych kontraktów, domeny i tej samej operacji. Transakcję `tx` dostaje z `@app/documents` |
+| `infrastructure` | Fabryka otwiera dokumenty przez `openDocuments` i składa operacje z adapterami. Może używać publicznych typów dozwolonych sąsiadów |
 | `tests` | Własne pliki, Vitest i publiczne API dozwolonych modułów. Testy bazodanowe z surowym SQL działają osobno w `tools/db` |
 
 Przykład zgodnego importu po stronie Orders w fabryce serwisu
@@ -44,18 +44,18 @@ Dostęp do `createBilling` w kodzie produkcyjnym innego modułu narusza regułę
 | ARCH-005 / 006 | Przenieś I/O poza domenę i wstrzyknij funkcję do `execute.ts` |
 | ARCH-007 / 008 | Sprawdź dozwolone biblioteki i strukturę modułu. Dodaj nową zależność do polityki po przeglądzie |
 | ARCH-009 | Przywróć dokładną listę eksportów. Nie wystawiaj repozytorium |
-| ARCH-010 / 012 | Przenieś dostęp do bazy do adaptera, a odczyt środowiska do aplikacji |
+| ARCH-010 / 012 | Z bazą łączy się tylko `@app/documents`. Zapytanie zostaw w `postgres.ts`, a odczyt środowiska w aplikacji |
 | ARCH-011 | Użyj jawnego, statycznego ESM zamiast dynamicznego ładowania |
 | ARCH-013 | Zarejestruj trasę we właściwym katalogu. Wstrzyknij jedną metodę, zostaw fabryki w `app.ts`. Do serwisu przekaż wybrane dane, bez całego żądania ani serwera |
-| ARCH-014 | Moduł jest podłączony tylko częściowo. Komunikat podaje moduł i brakujący element: role i schemat, hasło w Compose, tabelę we własnym schemacie, trasę w kontrakcie, wywołanie fabryki i adres bazy w `apps/api` albo testy. Uzupełnij krok z [procedury dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module) |
+| ARCH-014 | Moduł jest podłączony tylko częściowo. Komunikat podaje moduł i brakujący element: role i schemat, prawo do zgłaszania dokumentów, hasło w Compose, tabelę we własnym schemacie, jej zgłoszenie, trasę w kontrakcie, wywołanie fabryki i adres bazy w `apps/api` albo testy. Uzupełnij krok z [procedury dodania modułu](../.agents/skills/create-module/SKILL.md#add-a-module) |
 | ROUTE-001 | Sprawdź katalog właściciela, nazwę funkcji, unikalność i dosłowną ścieżkę. Odtwórz plik przez `pnpm routes:generate` |
-| ROUTE-002 | Porównaj [kontrakt](../tools/routes/public.json), ślad `pnpm flow` i uruchomione Fastify. Przy `pure` usuń dodatkowe porty |
+| ROUTE-002 | Porównaj [kontrakt](../tools/routes/public.json), ślad `pnpm flow` i uruchomione Fastify. Przy `pure` usuń dodatkowe porty, przy zapisie dodaj `example` |
 | MAP | Sprawdź nazwę pliku scenariusza, metodę i ścieżkę oraz unikalne ID powiązane z tytułem testu |
 | HARNESS-001 | Przywróć ścisłą konfigurację i rozwiązywanie pakietów NodeNext |
 | TS-004 / 005 | Usuń wyciszenie diagnostyki lub podwójne rzutowanie. Sprawdź dane i zawęź typ |
 | QUALITY-003 / 004 | Propaguj błędy. Zweryfikuj kwotę przed użyciem, zamiast ukrywać błędne dane przez podstawienie zera |
 | DB-002 | Sprawdź numer, właściciela, transakcję migracji i rejestrację w Compose |
-| DB-003 | W fabryce ustaw `withSchema` z dosłowną nazwą własnego schematu. W `postgres.ts` podawaj lokalne nazwy tabel bez prefiksów. Nie wywołuj `pool.query` |
+| DB-003 | W `postgres.ts` podawaj lokalne nazwy tabel bez prefiksów. `saves` i `effects` należą do `@app/documents`, skutek zleca `later` |
 
 ## Rozbudowa projektu
 

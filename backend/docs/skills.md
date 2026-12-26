@@ -29,7 +29,7 @@ Gdy brakuje `CASES.md` w trybie high lub `BUILD.md` w trybie standardowym, `pnpm
 | `create-module` | Rejestracja nowego modułu i jego dozwolonych zależności |
 | `add-use-case` | [Dodanie operacji w istniejącym module](operations.md) |
 | `module-integration` | Połączenie modułów przez publiczne API i obsługa ponowień |
-| `database-access` | Zmiana zapytania SQL, repozytorium lub puli połączeń |
+| `database-access` | Zapytanie SQL i zapis dokumentu |
 | `add-migration` | Zmiana schematu i test uprawnień do nowych obiektów |
 | `refactor` | Przebudowa kodu bez zmiany zachowania publicznego API |
 | `anti-slop` | Wyszukanie martwego kodu, zbędnych domyślnych wartości i duplikatów |

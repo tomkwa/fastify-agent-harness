@@ -8,7 +8,7 @@
 | `pnpm test:hooks` | Lokalne reakcje na wybrane zdarzenia klientów i Git |
 | `pnpm check:routes` | Aktualność rejestru oraz zgodność adresów i wywołań z kontraktem HTTP |
 | `pnpm check:cards` | Obecność kart i powiązanie ID z tytułami testów |
-| `pnpm test:http` | Testy HTTP na tymczasowym PostgreSQL. Każde ID scenariusza z kart musi wykonać się i przejść dokładnie raz |
+| `pnpm test:http` | Testy HTTP na tymczasowym PostgreSQL. Każde ID scenariusza z kart musi przejść dokładnie raz. Osobno: `kill -9`, [aktualizacja starej bazy](database.md#aktualizacja-istniejącej-bazy) i wspólne wypadki każdej trasy zapisu |
 | `pnpm factory:demo` | [Dodanie obsługi rabatów](../examples/order-discounts/REPORT.md) w kopii. Osiem etapów, dziesięć symulowanych recenzji i dwie symulowane zgody. Rzeczywiste testy jednostkowe, HTTP i PostgreSQL dla przykładu |
 | `pnpm verify` | Pełna kontrola bieżącego startera, w tym testy narzędzi projektu, bazy, HTTP i mutacje. Poza zakresem są demo i integracja z natywnym Graphify |
 | `pnpm test:graph:live` | Osobne sprawdzenie ekstraktora, obserwacji zmian i MCP po `pnpm graph:setup` |
@@ -64,19 +64,6 @@ W `pnpm test:harness` mieszczą się 92 testy, w tym 6 testów kompilatora, 11 g
 
 Te próby potwierdzają działanie dla przykładowego endpointu. Nie są pomiarem skuteczności różnych modeli. Hooki Codex i Claude Code sprawdzono przez rzeczywiste komendy z plików konfiguracji i symulowane zdarzenia. W Cursor przygotowanie przed edycją wynika z reguły projektu.
 
-## Co zapisał PostgreSQL
-
-Podczas [testu HTTP](../tools/db/http.test.mjs) klient połączył się przez TCP na localhost z losowym portem. Testowe triggery rejestrowały `session_user`, tabelę, identyfikator i kwotę. Odczyty wykonano następnie oddzielnie na obu loginach. Dla HTTP 200 w logu znalazły się kolejno
-
-| Kolejność | Login | Tabela | ID | Kwota w centach |
-| ---: | --- | --- | --- | ---: |
-| 1 | orders_app | orders.orders | http-001 | 12990 |
-| 2 | billing_app | billing.invoices | http-001 | 12990 |
-
-Odebranie INSERT roli orders_app dało HTTP 500 i brak obu rekordów. Odebranie INSERT roli billing_app dało 500 i pozostawiło zamówienie bez faktury. Po przywróceniu grantu ponowienie dało 200, jeden rekord zamówienia i jedną fakturę. Testy obejmują równoczesne żądania, sprzeczną kwotę, niewłaściwy typ treści, zbyt duże ciało i błędy walidacji.
-
-[Dwa warianty negatywne](../tools/db/http-negative.test.mjs) zmieniają kod w pamięci osobnego procesu testowego. Pierwszy odwraca kolejność zapisów, drugi usuwa wywołanie billing. Oba zwracały 200 ze statusem `invoiced`. Wymagano, aby audyt wykrył dokładnie zamienioną kolejność lub brak faktury. Przypadkowe zakończenie procesu błędem nie zalicza testu. Triggery istnieją jedynie w testowej bazie.
-
 ## Odtworzenie grafu
 
 Przed instalacją narzędzi Pythona `pnpm flow POST /orders` zadziałało bez `dist` i odczytało graf startowy. Po `pnpm graph:setup` i kolejnym `pnpm graph:refresh` plik lokalny był identyczny bajt po bajcie z kopią w ZIP-ie na testowanej platformie. Graf zawierał 15 plików TS, 64 węzły i 112 relacji. Natywne polecenie `path` znalazło obie drogi do SQL. Przez stdio MCP przetestowano negocjację protokołu, listę narzędzi, `graph_stats`, `affected`, `shortest_path` do faktury oraz `query_graph` dla całej trasy. Start ze starym indeksem został odrzucony.
@@ -110,7 +97,6 @@ W niezależnej kopii podmieniono ścieżkę endpointu i nazwę tabeli. Kompilato
 
 ## Integracja i ograniczenia
 
-- Dwa równoległe uruchomienia przykładu i kolejne ponowienie pozostawiły po jednym rekordzie w obu tabelach. Sprzeczne kwoty spowodowały błędy po obu stronach. Nowa tabela i sekwencja odziedziczyły zaplanowane granty.
 - Testy Git wykorzystują prawdziwe lokalne repozytorium, Git, Lefthook i Oxlint. Adaptery agentów otrzymują przykładowy JSON na stdin. Wersja z briefem sprawdza komendy UserPromptSubmit z konfiguracji projektowej. W Cursor przygotowanie przed edycją jest regułą projektu.
 - Nie wykonano interaktywnej sesji w programach agentowych. Testy nie potwierdzają zaufania użytkownika, widoczności interfejsu ani tego, czy dany model zawsze sam naprawi błąd.
 - YAML dla GitHub Actions i Compose został odczytany przez parser. Testy uruchomiono lokalnie. Workflow nie został wysłany do GitHuba, a wariantu Docker Compose nie uruchamiano. Użyty w testach PostgreSQL to rzeczywisty serwer dostarczany przez pakiet embedded-postgres.
