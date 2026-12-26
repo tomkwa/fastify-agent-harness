@@ -109,7 +109,7 @@ END $$;
 CREATE FUNCTION documents.is_part(tab regclass, of_document regclass, via name, live boolean DEFAULT false) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
     EXECUTE format('CREATE TRIGGER touch AFTER INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION documents.touch(%L, %L, %L, %L)',
-        tab, of_document, via, CASE WHEN live THEN 'live_version' ELSE 'version' END, documents.key_of(of_document));
+        tab, (SELECT format('%I.%I', relnamespace::regnamespace, relname) FROM pg_class WHERE oid = of_document), via, CASE WHEN live THEN 'live_version' ELSE 'version' END, documents.key_of(of_document));
 END $$;
 
 -- One line for a table that no person edits: SELECT documents.is_no_document('shop.rates', 'Only the nightly import writes it');

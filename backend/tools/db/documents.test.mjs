@@ -32,7 +32,9 @@ const schema = `
     stock int NOT NULL DEFAULT 1000 CHECK (stock >= 0), synced_at timestamptz, label text GENERATED ALWAYS AS (upper(name)) STORED);
   CREATE TABLE shop.holds (id uuid PRIMARY KEY, good_id uuid NOT NULL);
   CREATE TABLE shop.sales (id uuid PRIMARY KEY, good_id uuid NOT NULL);
-  SELECT documents.is_document('shop.orders'), documents.is_part('shop.refunds', 'shop.orders', 'order_id');
+  SET search_path = shop;
+  SELECT documents.is_document('orders'), documents.is_part('refunds', 'orders', 'order_id');
+  RESET search_path;
   SELECT documents.is_document('shop.products'), documents.is_part('shop.reservations', 'shop.products', 'product_id');
   SELECT documents.is_document('shop.goods', live => '{stock,synced_at}'), documents.is_part('shop.holds', 'shop.goods', 'good_id', live => true);
   SELECT documents.is_document('shop.sales');
@@ -851,6 +853,29 @@ void test('effects start in the order they became due, 10 at once, and none afte
   calls.forEach(({ resolve }) => resolve());
   await closed;
   assert.equal(calls.length, 10);
+});
+
+void test('a failure while the server closes costs no attempt, because the module that performs it may be closed already', soon, async (t) => {
+  const { calls, pay } = hanging();
+  const lines = [];
+  const [id] = await leave(t, [{}], 7);
+  const documents = open(pay, 10, (line) => lines.push(line));
+  await until(() => calls.length === 1);
+  const closed = documents.close();
+  calls[0].reject(new Error('driver has already been destroyed'));
+  await closed;
+  const { status, attempts } = await effectOf(id);
+  assert.deepEqual([status, attempts, lines], ['waiting', 7, []]);
+  server(t, async () => {});
+  await until(async () => (await effectOf(id)).status === 'done');
+});
+
+void test('an older server leaves alone an effect that only a newer one knows', async (t) => {
+  const [id] = await leave(t, [{}]);
+  const older = openDocuments(url, 'shop', { email: async () => {} }, { retryEvery: 5, report: assert.fail });
+  await sleep(100);
+  await older.close();
+  assert.deepEqual([(await effectOf(id)).status, (await effectOf(id)).attempts], ['waiting', 0]);
 });
 
 void test('two servers on one effect: whoever writes the result first is right, and only a true problem is logged', async (t) => {

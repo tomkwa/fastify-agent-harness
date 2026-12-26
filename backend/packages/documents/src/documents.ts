@@ -91,6 +91,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     readonly input: Effects[keyof Effects & string];
     readonly attempts: number;
   }
+  let closing = false;
   async function attempt({ id, name, input, attempts }: Effect): Promise<void> {
     try {
       if (attempts > ATTEMPTS) {
@@ -101,6 +102,12 @@ export function openDocuments<DB, Effects = Record<never, never>>(
       }
       await sql`UPDATE ${effects} SET status = 'done' WHERE id = ${id} AND status = 'waiting'`.execute(db);
     } catch (error) {
+      if (closing) {
+        // The module that performs it may already be closed, so this says nothing about the effect. The next server tries again.
+        await sql`UPDATE ${effects} SET attempts = attempts - 1, due_at = now()
+          WHERE id = ${id} AND attempts = ${attempts} AND status = 'waiting'`.execute(db);
+        return;
+      }
       const status = attempts < ATTEMPTS ? 'waiting' : 'stuck';
       const { numAffectedRows } = await sql`
         UPDATE ${effects} SET status = ${status}, due_at = now() + interval '1 second' * 4 ^ ${attempts}::integer
@@ -113,12 +120,14 @@ export function openDocuments<DB, Effects = Record<never, never>>(
 
   const running = new Map<string, Promise<void>>();
   const unfinished = (error: unknown) => report(`Cannot finish ${schema}.effects now. ${String(error)}`);
-  // Starts one waiting effect. The new due_at keeps every other server away from it.
+  // Starts one waiting effect. The new due_at keeps every other server away from it. During a deployment a newer server may
+  // plan an effect that this one does not know yet.
   async function start(number?: string): Promise<boolean> {
     try {
       const { rows: [effect] } = await sql<Effect>`
         UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '45 seconds'
         WHERE id = (SELECT id FROM ${effects} WHERE status = 'waiting' AND due_at <= now() AND id <> ALL(${[...running.keys()]}::uuid[])
+                      AND name = ANY(${Object.keys(perform)})
                       ${number ? sql`AND id = ${number}` : sql``}
                     ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
         RETURNING id, name, input, attempts`.execute(db);
@@ -132,7 +141,6 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     }
   }
 
-  let closing = false;
   let retrying: Promise<void> | undefined;
   async function retry() {
     while (!closing && (await start())) {
