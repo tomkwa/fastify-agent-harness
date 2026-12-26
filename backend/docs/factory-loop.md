@@ -43,6 +43,8 @@ Pełne teksty następnych części leżą w sekcji `Later PRs` w `REFINE.md` i r
 
 ### Jedna decyzja: specyfikacja
 
+Jedno pytanie może paść od razu, zanim powstanie jakikolwiek dokument. Gdy prośba dotyczy jednej z kilku podobnych rzeczy, agent szuka zasady, która obejmie też pozostałe. Na „Kasa nr 1 ma drukować paragon po angielsku” zapyta np., czy pozostałe kasy też mają mieć wybór języka, i powie, co poleca. „Tylko kasa nr 1, reszty nie zmieniaj” zamyka sprawę i takiego pytania nie będzie.
+
 Po Twojej zgodzie nikt nie odpowiada już na pytania, więc agent szuka ich wcześniej. Szkicuje plan na próbę, ogląda zapisane dane i dotychczasowych klientów i sprawdza, co masz lub rozstrzygasz tylko Ty: klucze, stare dane, dostęp, kwoty, kroki na produkcji. Pyta o to naraz, z przykładem i propozycją. Mniejsze sprawy trafiają do sekcji `Open choices` w SPEC.
 
 Po pozytywnej recenzji agent pokazuje otwarte kwestie, najkosztowniejszą pomyłkę najpierw, a potem to, co dostaniesz, co się zmieni dla obecnych klientów i co musisz zrobić samodzielnie. Akceptacja wersji oznacza zgodę na jego propozycje. Możesz odpowiedzieć **Akceptuję** albo poprosić o zmianę. „Akceptuję, ale…” oznacza poprawioną wersję i ponowne pytanie. Gdy zapytasz „Co z ponowieniem zamówienia z rabatem 50%?”, agent odpowie i nadal będzie czekał na zgodę.

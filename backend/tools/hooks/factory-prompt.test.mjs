@@ -116,6 +116,8 @@ void test('project instructions route plain requests and keep the parent in the 
   const skill = read('.agents/skills/factory/SKILL.md');
   assert.match(skill.split('\n')[2], /Zrób mi taki feature/);
   assert.match(skill, /delegate_task/);
+  // The look for equal things comes before the feature exists, so its question comes before any document.
+  assert.match(skill, /\n- \*\*One of several\?\*\* Before the first document.*ask in your first message.*\n- \*\*New feature\.\*\*/);
   for (const path of ['AGENTS.md', 'CLAUDE.md', '.cursor/rules/feature.mdc']) {
     assert.match(read(path), /factory\/SKILL.md/);
   }
