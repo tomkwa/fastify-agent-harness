@@ -5,6 +5,7 @@ import { randomUUID as uuid } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openDocuments } from '../../packages/documents/dist/index.js';
+import { Client } from 'pg';
 import { temporaryDatabase } from './cluster.mjs';
 
 const schema = `
@@ -14,6 +15,7 @@ const schema = `
   GRANT USAGE ON SCHEMA shop TO shop_app;
   ALTER DEFAULT PRIVILEGES FOR ROLE shop_owner IN SCHEMA shop GRANT SELECT, INSERT ON TABLES TO shop_app;
   GRANT USAGE ON SCHEMA documents TO shop_owner;
+  CREATE ROLE importer LOGIN SUPERUSER PASSWORD 'importer';
   SET ROLE shop_owner;
   SELECT documents.is_module('shop');
   CREATE TABLE shop.orders (id text PRIMARY KEY, bought int NOT NULL DEFAULT 4, status text NOT NULL DEFAULT 'paid', deleted_at timestamptz);
@@ -22,8 +24,9 @@ const schema = `
   CREATE TABLE shop.products (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100, stock int NOT NULL DEFAULT 10);
   CREATE TABLE shop.reservations (id uuid PRIMARY KEY, product_id uuid NOT NULL, qty int NOT NULL);
   CREATE TABLE shop.skus (sku text PRIMARY KEY);
-  CREATE TABLE shop.prices (id uuid PRIMARY KEY, sku text NOT NULL);
-  SELECT documents.is_document('shop.skus'), documents.is_part('shop.prices', 'shop.skus', 'sku');
+  CREATE TABLE shop.brands (name text PRIMARY KEY);
+  CREATE TABLE shop.logos (id uuid PRIMARY KEY, brand text NOT NULL);
+  SELECT documents.is_document('shop.brands'), documents.is_part('shop.logos', 'shop.brands', 'brand');
   INSERT INTO shop.skus VALUES ('taken');
   CREATE TABLE shop.goods (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100,
     stock int NOT NULL DEFAULT 1000 CHECK (stock >= 0), synced_at timestamptz);
@@ -105,7 +108,7 @@ const status = (id, stamp, to, extra) => orders().save(id, stamp, 'status', { to
 const rename = (id, seen) => products().save(id, as(seen), 'rename', { name: 'Winter' }, async ({ tx }) => {
   await tx.updateTable('products').set({ name: 'Winter', price: seen.price, stock: seen.stock }).where('id', '=', id).execute();
 });
-const transfer = (a, seen, b) => products(1).save(a, as(seen), 'transfer', { to: b }, async ({ tx }) => {
+const transfer = (a, seen, b) => products(1).with({ to: products().at(b) }).save(a, as(seen), 'transfer', { to: b }, async ({ tx }) => {
   await tx.updateTable('products').set({ stock: 5 }).where('id', '=', a).execute();
   await tx.updateTable('products').set((e) => ({ stock: e('stock', '+', 5) })).where('id', '=', b).execute();
 });
@@ -115,7 +118,7 @@ const set = (id, seen, fields) => code(goods().save(id, as(seen), 'set', fields,
 const none = () => Object.assign(new Error('No stock'), { code: 'NO_STOCK' });
 function sell(goodId) {
   const id = uuid();
-  return code(sales().create(id, uuid(), 'sell', { goodId }, async ({ tx }) => {
+  return code(sales().with({ good: goods().at(goodId) }).create(id, uuid(), 'sell', { goodId }, async ({ tx }) => {
     await tx.insertInto('sales').values({ id, good_id: goodId }).execute();
     await tx.updateTable('goods').set((e) => ({ stock: e('stock', '-', 1) })).where('id', '=', goodId).execute();
   }));
@@ -188,22 +191,23 @@ void test('a transfer from A to B: an old screen of B never erases the stock, 15
   }
 });
 
-void test('a transfer and a reservation of the same pieces: the author checks B under its row lock, 40 times', async () => {
+// Takes pieces from B to A. The rule reads the state of B that the save gives, like any other author would.
+const take = (a, seen, b, units, i = 1) => products(i).with({ source: products().at(b) }).save(a, as(seen), 'take', { b, units }, async ({ tx, others }) => {
+  if (others.source.stock - others.source.reserved < units) {
+    throw none();
+  }
+  await sleep(3);
+  await tx.updateTable('products').set({ stock: others.source.stock - units }).where('id', '=', b).execute();
+  await tx.updateTable('products').set((e) => ({ stock: e('stock', '+', units) })).where('id', '=', a).execute();
+});
+
+void test('a transfer and a reservation of the same pieces: the second document is locked and shown as it is now, 40 times', async () => {
   for (let i = 0; i < 40; i++) {
     const [a, b] = [await product(), await product()];
     const [seenA, seenB] = [await products().open(a), await products().open(b)];
     const reservation = as(seenB);
     await Promise.all([
-      code(products(1).save(a, as(seenA), 'take', { from: b }, async ({ tx }) => {
-        const { stock } = await tx.selectFrom('products').select('stock').where('id', '=', b).forUpdate().executeTakeFirstOrThrow();
-        const taken = await tx.selectFrom('reservations').select('qty').where('product_id', '=', b).execute();
-        if (stock - taken.reduce((sum, { qty }) => sum + qty, 0) < 6) {
-          throw none();
-        }
-        await sleep(3);
-        await tx.updateTable('products').set({ stock: stock - 6 }).where('id', '=', b).execute();
-        await tx.updateTable('products').set((e) => ({ stock: e('stock', '+', 6) })).where('id', '=', a).execute();
-      })),
+      code(take(a, seenA, b, 6)),
       code(products(2).save(b, reservation, 'reserve', { qty: 6 }, async ({ tx, doc }) => {
         if (doc.stock - doc.reserved < 6) {
           throw none();
@@ -215,6 +219,71 @@ void test('a transfer and a reservation of the same pieces: the author checks B 
     const { stock, reserved } = await products().open(b);
     assert.ok(stock >= reserved, `stock ${stock}, reserved ${reserved}`);
   }
+});
+
+void test('manual SQL takes pieces of the second document at the same moment, 40 times', async () => {
+  for (let i = 0; i < 40; i++) {
+    const [a, b] = [await product(), await product()];
+    await Promise.all([
+      code(take(a, await products().open(a), b, 6)),
+      sleep(i / 10).then(() => q('UPDATE shop.products SET stock = stock - 4 WHERE id = $1', b)),
+    ]);
+    const sum = (await row('products', a)).stock + (await row('products', b)).stock;
+    assert.equal(sum, 16, 'Pieces came back or vanished');
+  }
+});
+
+void test('opposite transfers between two documents wait for each other instead of failing, 40 times', async () => {
+  for (let i = 0; i < 40; i++) {
+    const [a, b] = [await product(), await product()];
+    const [seenA, seenB] = [await products().open(a), await products().open(b)];
+    // Each moves the version of the other, so one of them may be an old screen.
+    const results = await Promise.all([code(take(a, seenA, b, 1)), code(take(b, seenB, a, 1, 2))]);
+    assert.deepEqual(count(results), { ok: 1, CHANGED: 1 });
+  }
+});
+
+void test('a circle with an import does not reach the person: the save starts again', async () => {
+  const [a, b] = [await product(), await product()].sort();
+  const other = new Client(url.replace('shop_app:shop', 'importer:importer'));
+  await other.connect();
+  try {
+    await other.query('BEGIN');
+    await other.query('SELECT FROM shop.products WHERE id = $1 FOR UPDATE', [b]);
+    // It holds A and waits for B.
+    const saved = code(take(a, await products().open(a), b, 6));
+    await until(async () => (await q("SELECT FROM pg_locks WHERE NOT granted")).length > 0);
+    await other.query('SELECT FROM shop.products WHERE id = $1 FOR UPDATE', [a]);
+    await other.query('COMMIT');
+    assert.equal(await saved, 'ok');
+    assert.deepEqual([(await row('products', a)).stock, (await row('products', b)).stock], [16, 4]);
+  } finally {
+    await other.end();
+  }
+});
+
+void test('a write to a document that the save did not name is refused with an explanation', async () => {
+  const [a, b, new_] = [await product(), await product(), uuid()];
+  const seen = await products().open(a);
+  for (const write of [
+    (tx) => tx.updateTable('products').set({ stock: 0 }).where('id', '=', b),
+    (tx) => tx.insertInto('reservations').values({ id: uuid(), product_id: b, qty: 1 }),
+    (tx) => tx.insertInto('products').values({ id: new_ }),
+    (tx) => tx.deleteFrom('orders').where('id', '=', b),
+  ]) {
+    await q('INSERT INTO shop.orders (id) VALUES ($1) ON CONFLICT DO NOTHING', b);
+    await assert.rejects(products().save(a, as(seen), 'both', {}, async ({ tx }) => {
+      await tx.updateTable('products').set({ stock: 1 }).where('id', '=', a).execute();
+      await write(tx).execute();
+    }), /This save writes to shop\.\w+\/\S+ without naming it/);
+  }
+  assert.deepEqual([(await row('products', a)).stock, (await row('products', b)).stock], [10, 10]);
+  // A named document may be new, and a uuid in capital letters is the same document.
+  assert.equal(await code(products().with({ copy: products().at(new_.toUpperCase()) }).save(a.toUpperCase(), as(seen), 'copy', {}, async ({ tx, others }) => {
+    assert.equal(others.copy, undefined);
+    await tx.updateTable('products').set({ stock: 5 }).where('id', '=', a).execute();
+    await tx.insertInto('products').values({ id: new_, stock: 5 }).execute();
+  })), 'ok');
 });
 
 void test('sent, taken back, then a click on the old screen: refused and sent once', async () => {
@@ -328,11 +397,11 @@ void test('every change of a part, whoever makes it, moves the version its docum
 });
 
 void test('a document is named by its primary key, whatever its name, and a table without one is refused', async () => {
-  await q("INSERT INTO shop.skus VALUES ('key')");
-  await q("INSERT INTO shop.prices VALUES ($1, 'key')", uuid());
-  assert.equal((await q("SELECT version FROM shop.skus WHERE sku = 'key'"))[0].version, 2);
+  await q("INSERT INTO shop.brands VALUES ('Zima')");
+  await q("INSERT INTO shop.logos VALUES ($1, 'Zima')", uuid());
+  assert.equal((await q("SELECT version FROM shop.brands WHERE name = 'Zima'"))[0].version, 2);
   await q('CREATE TABLE shop.pairs (a int, b int, PRIMARY KEY (a, b))');
-  await assert.rejects(q("SELECT documents.is_part('shop.prices', 'shop.pairs', 'sku')"), /shop\.pairs needs a primary key of exactly one column/);
+  await assert.rejects(q("SELECT documents.is_part('shop.logos', 'shop.pairs', 'brand')"), /shop\.pairs needs a primary key of exactly one column/);
   await q('DROP TABLE shop.pairs');
 });
 

@@ -40,6 +40,22 @@ EXCEPTION WHEN no_data_found OR too_many_rows THEN
     RAISE EXCEPTION '% needs a primary key of exactly one column to be a document', tab;
 END $$;
 
+-- A save names every document it writes, so the shared package locks each of them and shows it to the author.
+-- Imports and manual SQL name nothing and are free to write.
+CREATE FUNCTION documents.named() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    -- Lower case, because PostgreSQL returns a uuid so, whatever the client sent.
+    save jsonb := lower(nullif(current_setting('documents.save', true), ''));
+    document text := format('%s.%s/%s', TG_TABLE_SCHEMA, TG_TABLE_NAME,
+        CASE TG_OP WHEN 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END ->> TG_ARGV[0]);
+BEGIN
+    IF NOT save ? lower(document) THEN
+        RAISE EXCEPTION 'This save writes to % without naming it. Name it with other: x.with({ other: y.at(id) }).save(…)', document;
+    END IF;
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
+END $$;
+
 -- Adding 0 when nothing changed in the part still shows that this save wrote to the document.
 CREATE FUNCTION documents.touch() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
@@ -78,6 +94,7 @@ END $$;
 CREATE FUNCTION documents.is_document(tab regclass, live text[] DEFAULT '{}') RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
     EXECUTE format('ALTER TABLE %s ADD COLUMN version integer NOT NULL DEFAULT 1, ADD COLUMN live_version integer NOT NULL DEFAULT 0, ADD COLUMN live_written_by xid8', tab);
+    EXECUTE format('CREATE TRIGGER named BEFORE INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION documents.named(%L)', tab, documents.key_of(tab));
     EXECUTE format('CREATE TRIGGER live BEFORE UPDATE OF %s ON %s FOR EACH ROW EXECUTE FUNCTION documents.live_written()',
         (SELECT string_agg(quote_ident(c), ', ') FROM unnest(live || '{live_version}') AS c), tab);
     EXECUTE format('CREATE TRIGGER version BEFORE INSERT OR UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION documents.next_version(%L)', tab, live);

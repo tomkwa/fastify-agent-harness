@@ -19,8 +19,23 @@ export interface Options {
   // How often this server looks for effects that were left unfinished, in milliseconds.
   readonly retryEvery: number;
 }
-interface Change<DB, Effects> {
+interface State {
+  readonly version: string;
+  // Whether this transaction wrote to the document. A write that changes nothing keeps the version, so PostgreSQL tells it.
+  readonly written: boolean;
+  readonly liveWritten: boolean;
+}
+interface Place<DB, Doc> {
+  readonly name: string;
+  readonly lock: (tx: Transaction<DB>) => Promise<State | undefined>;
+  readonly look: (tx: Transaction<DB>) => Promise<Doc | undefined>;
+}
+type Places<DB, Others> = { readonly [Name in keyof Others]: Place<DB, Others[Name]> };
+type Shown<Others> = { [Name in keyof Others]?: Others[Name] | undefined };
+interface Change<DB, Effects, Others> {
   readonly tx: Transaction<DB>;
+  // The other documents of this save as they are now. Nobody changes them before it ends.
+  readonly others: Shown<Others>;
   // Plans one effect outside this document. It is saved with the document and performed after the commit.
   readonly later: <Name extends keyof Effects & string>(name: Name, input: Effects[Name]) => Promise<void>;
 }
@@ -94,6 +109,20 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     retrying ??= retry();
   }, retryEvery);
 
+  // PostgreSQL breaks a circle of transactions that wait for each other, such as an import and a save, by ending one of
+  // them. That one wrote nothing, so it starts again.
+  async function transaction(run: (tx: Transaction<DB>) => Promise<void>, again = 5): Promise<void> {
+    try {
+      await db.transaction().setIsolationLevel('read committed').execute(run);
+    } catch (error) {
+      const circle = typeof error === 'object' && error !== null && 'code' in error && error.code === '40P01';
+      if (!circle || !again) {
+        throw error;
+      }
+      await transaction(run, again - 1);
+    }
+  }
+
   // `table` holds the document. Its row is the queue: everybody who changes the document or its parts waits for it.
   function document<Doc extends object>(
     table: string,
@@ -101,12 +130,16 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     key = 'id',
   ) {
     const rows = sql.table(schema + '.' + table);
-    // Whether this transaction wrote to the document comes from PostgreSQL, because a write that changes nothing keeps the version.
     const stateNow = async (tx: Transaction<DB>, id: string, lock = sql``) =>
-      (await sql<{ version: string; written: boolean; liveWritten: boolean }>`
+      (await sql<State>`
         SELECT version || '.' || live_version AS version, xmin = pg_current_xact_id_if_assigned()::xid AS written,
           live_written_by IS NOT DISTINCT FROM pg_current_xact_id_if_assigned() AS "liveWritten"
         FROM ${rows} WHERE ${sql.ref(key)} = ${id} ${lock}`.execute(tx)).rows[0];
+    const at = (id: string): Place<DB, Doc> => ({
+      name: `${schema}.${table}/${id}`,
+      lock: (tx) => stateNow(tx, id, sql`FOR UPDATE`),
+      look: (tx) => look(tx, id),
+    });
 
     // One snapshot, so nobody ever sees old data under a new version.
     const open = (id: string): Promise<Versioned<Doc> | undefined> =>
@@ -119,10 +152,21 @@ export function openDocuments<DB, Effects = Record<never, never>>(
       });
 
     // Everything under one number happens once: the change, its effect and the number itself.
-    async function once(id: string, saveId: string, request: Array<unknown>, change: (change: Change<DB, Effects>, effect: { planned: boolean }) => Promise<void>) {
+    async function once<Others extends object>(
+      id: string,
+      saveId: string,
+      request: Array<unknown>,
+      others: Places<DB, Others>,
+      change: (change: Change<DB, Effects, Others>, before: State | undefined, effect: { planned: boolean }) => Promise<void>,
+    ) {
       const print = sql`sha256(convert_to(${JSON.stringify([table, id, ...request])}::jsonb::text, 'UTF8'))`;
       const effect = { planned: false };
-      await db.transaction().setIsolationLevel('read committed').execute(async (tx) => {
+      const mine = at(id);
+      // Every save locks its documents in the same order, so two saves never wait for each other.
+      const order = (place: Place<DB, unknown>) => place.name.toLowerCase();
+      const places = [mine, ...Object.values<Place<DB, unknown>>(others)].sort((a, b) => (order(a) < order(b) ? -1 : 1));
+      await transaction(async (tx) => {
+        effect.planned = false;
         // A copy of the same save waits here until the first one ends.
         const { rows: [first] } = await sql`
           INSERT INTO ${saves} (id, print) VALUES (${saveId}, ${print}) ON CONFLICT DO NOTHING RETURNING id`.execute(tx);
@@ -134,14 +178,29 @@ export function openDocuments<DB, Effects = Record<never, never>>(
           }
           return;
         }
+        // The names tell the trigger in db/01-documents.sql what this save may write. The advisory locks cover documents
+        // that do not exist yet, the row locks stop everybody who writes without this package.
+        const names = JSON.stringify(places.map(({ name }) => name));
+        await sql`SELECT set_config('documents.save', ${names}, true), pg_advisory_xact_lock(hashtextextended(lower(name), 0))
+          FROM jsonb_array_elements_text(${names}::jsonb) AS name`.execute(tx);
+        let before: State | undefined;
+        for (const place of places) {
+          const state = await place.lock(tx);
+          before = place === mine ? state : before;
+        }
+        const shown: Shown<Others> = {};
+        for (const name in others) {
+          shown[name] = await others[name].look(tx);
+        }
         await change({
           tx,
+          others: shown,
           later: async (name, input) => {
             await sql`INSERT INTO ${effects} (id, document, name, input)
               VALUES (${saveId}, ${table + '/' + id}, ${name}, ${JSON.stringify(input)})`.execute(tx);
             effect.planned = true;
           },
-        }, effect);
+        }, before, effect);
       });
       if (effect.planned) {
         await attempt(saveId);
@@ -152,9 +211,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     const forgotten = () =>
       new Error(`The save wrote nothing to ${table}. Is the table it wrote to declared with documents.is_part?`);
 
-    return {
-      open,
-
+    const writers = <Others extends object>(others: Places<DB, Others>) => ({
       // `operation` tells apart two actions with the same input. A taken id is refused, unless `accept` finds there
       // the same document sent earlier under another number. It throws when it is a different one.
       create: (
@@ -162,16 +219,14 @@ export function openDocuments<DB, Effects = Record<never, never>>(
         saveId: string,
         operation: string,
         input: unknown,
-        write: (change: Change<DB, Effects>) => Promise<void>,
+        write: (change: Change<DB, Effects, Others>) => Promise<void>,
         accept: (existing: Doc) => void = () => {
           throw refuse('CHANGED');
         },
       ) =>
-        once(id, saveId, [operation, input], async (change) => {
+        once(id, saveId, [operation, input], others, async (change, before) => {
           const { tx } = change;
-          // There is no row to wait for yet.
-          await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schema + '.' + table + '/' + id}, 0))`.execute(tx);
-          if (await stateNow(tx, id, sql`FOR UPDATE`)) {
+          if (before) {
             const existing = await look(tx, id);
             if (!existing) {
               throw refuse('CHANGED');
@@ -190,11 +245,10 @@ export function openDocuments<DB, Effects = Record<never, never>>(
         { saveId, version }: Save,
         operation: string,
         input: unknown,
-        write: (change: Change<DB, Effects> & { readonly doc: Doc }) => Promise<void>,
+        write: (change: Change<DB, Effects, Others> & { readonly doc: Doc }) => Promise<void>,
       ) =>
-        once(id, saveId, [operation, input, version], async (change, effect) => {
+        once(id, saveId, [operation, input, version], others, async (change, before, effect) => {
           const { tx } = change;
-          const before = await stateNow(tx, id, sql`FOR UPDATE`);
           const doc = await look(tx, id);
           if (!before || !doc) {
             throw refuse('NOT_FOUND');
@@ -218,7 +272,9 @@ export function openDocuments<DB, Effects = Record<never, never>>(
             await sql`UPDATE ${rows} SET version = version + 1 WHERE ${sql.ref(key)} = ${id}`.execute(tx);
           }
         }),
-    };
+    });
+    // A save that writes to more documents names them: orders.with({ product: products.at(id) }).save(…)
+    return { open, at, with: writers, ...writers<Record<never, never>>({}) };
   }
 
   return {
