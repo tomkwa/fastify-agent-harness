@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { assertIntegerTokens } from '../src/integer-json.js';
+import { assertIntegerTokens, exactIntegers } from '../src/integer-json.js';
 
 // Raw spellings from pilot/raw-numbers.mjs; JSON.stringify would round several of them.
 const whole = ['0', '-0', '45', '1.00', '4.50e1', '100e-2', '100E-2', '1.5e1', '1.5E+1', '0e500', '1E500', '2147483647'];
@@ -32,4 +32,21 @@ it('rejects numbers when the runtime does not expose their original spelling', (
   expect(() => assertIntegerTokens('{"a":45}')).toThrow(
     expect.objectContaining({ cause: new RangeError('Expected integer values') }),
   );
+});
+
+it.each([
+  [{ amountCents: { type: 'integer' }, number: { type: 'string' } }, true],
+  [{ lines: { type: 'array', items: { properties: { units: { type: ['null', 'integer'] } } } } }, true],
+  [{ units: { type: 'integer' }, weight: { type: 'number' } }, undefined],
+  [{ note: { type: 'string' } }, undefined],
+])('a body with whole numbers only is checked without asking %#', (properties, expected) => {
+  const route = { method: 'POST', url: '/', handler: () => {}, schema: { body: { type: 'object', properties } }, config: { writesNothing: 'x' } };
+  exactIntegers(route);
+  expect(route.config).toEqual({ writesNothing: 'x', ...(expected && { exactIntegers: true }) });
+});
+
+it('a route without a schema starts as it is', () => {
+  const route = { method: 'GET', url: '/', handler: () => {} };
+  exactIntegers(route);
+  expect(route).not.toHaveProperty('config');
 });

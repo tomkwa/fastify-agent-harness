@@ -21,7 +21,7 @@ const schema = {
     },
   },
 };
-const config = { exactIntegers: true, writesNothing: 'Only calculates the price' };
+const config = { writesNothing: 'Only calculates the price' };
 const errorHandler = httpErrors('INVALID_QUOTE');
 
 export function registerOrdersQuote(api: FastifyInstance, orders: Pick<Orders, 'quote'>) {

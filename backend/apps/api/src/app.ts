@@ -2,7 +2,7 @@ import { createBilling } from '@app/billing';
 import { createOrders } from '@app/orders';
 import { errorCodes, fastify } from 'fastify';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { assertIntegerTokens } from './integer-json.js';
+import { assertIntegerTokens, exactIntegers } from './integer-json.js';
 import { registerRoutes } from './routes.generated.js';
 import { requireSave } from './saving.js';
 
@@ -25,6 +25,7 @@ export function buildApi(urls: { orders: string; billing: string }, retryEvery =
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },
   });
   api.addHook('onRoute', requireSave);
+  api.addHook('onRoute', exactIntegers);
   api.removeContentTypeParser('text/plain');
   const parse = api.getDefaultJsonParser('error', 'error');
   api.addContentTypeParser<Buffer>('application/json', { parseAs: 'buffer' }, async (request: FastifyRequest, bytes: Buffer) => {

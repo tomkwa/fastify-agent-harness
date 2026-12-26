@@ -19,11 +19,10 @@ const schema = {
   response: orderReply,
 };
 
-const config = { exactIntegers: true };
 const errorHandler = httpErrors('INVALID_ORDER', { ORDER_AMOUNT_CONFLICT: 'ORDER_CONFLICT' });
 
 export function registerOrdersPlace(api: FastifyInstance, orders: Pick<Orders, 'place'>) {
-  api.post<{ Headers: CreateHeaders; Body: OrderBody }>('/orders', { schema, errorHandler, config }, async (request, reply) => {
+  api.post<{ Headers: CreateHeaders; Body: OrderBody }>('/orders', { schema, errorHandler }, async (request, reply) => {
     const result = await orders.place({ ...request.body, saveId: request.headers['idempotency-key'] });
     return reply.code(200).send(result);
   });
