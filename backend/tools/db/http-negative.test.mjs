@@ -10,24 +10,24 @@ import { fileURLToPath } from 'node:url';
 const variant = new URL(import.meta.url).searchParams.get('fault');
 if (variant) {
   assert.ok(['omit', 'reverse'].includes(variant));
-  const target = new URL('../../packages/orders/dist/operations/place/execute.js', import.meta.url).href;
+  const target = new URL('../../packages/orders/dist/infrastructure/createOrders.js', import.meta.url).href;
   registerHooks({
     load(url, context, next) {
       if (url !== target) {
         return next(url, context);
       }
       const source = `
-        import { placeOrder as real } from ${JSON.stringify(target + '?actual')};
-        export async function placeOrder(input, save, issue) {
-          if (input.orderId !== 'http-001') return real(input, save, issue);
+        import { createOrders as real } from ${JSON.stringify(target + '?actual')};
+        const faulty = ({ orderId }) => orderId === 'http-001';
+        export function createOrders(url, billing, options) {
           if (${variant === 'omit'}) {
-            return real(input, save, async () => {});
+            return real(url, { issue: async (invoice) => faulty(invoice) || billing.issue(invoice) }, options);
           }
-          let pending;
-          return real(input, async order => { pending = order; }, async invoice => {
-            await issue(invoice);
-            await save(pending);
-          });
+          const orders = real(url, billing, options);
+          return { ...orders, place: async (input) => {
+            if (faulty(input)) await billing.issue({ ...input, saveId: crypto.randomUUID() });
+            return orders.place(input);
+          } };
         }
       `;
       return { format: 'module', source, shortCircuit: true };
@@ -41,7 +41,7 @@ if (variant) {
     ['reverse', 'reversed writes', [invoice, order]],
     ['omit', 'a missing invoice', [order]],
   ]) {
-    void test('HTTP audit detects ' + title + ' despite an invoiced response', () => {
+    void test('HTTP audit detects ' + title + ' despite an issued response', () => {
       const env = { ...process.env };
       delete env.NODE_TEST_CONTEXT;
       const result = spawnSync(

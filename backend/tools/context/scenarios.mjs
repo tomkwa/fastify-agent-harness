@@ -3,8 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { analyze } from '../flow/analyze.ts';
-import { operationCard, unprovenScenarios } from './operation.mjs';
+import { allScenarioIds, unprovenScenarios } from './operation.mjs';
 
 const files = process.argv.slice(2);
 const gates = '--test-reporter=' + new URL('../delivery/gates.mjs?node', import.meta.url).href;
@@ -36,7 +35,7 @@ try {
   if (run.status !== 0) {
     process.exitCode = run.status ?? 1;
   } else {
-    const ids = analyze().flatMap((flow) => operationCard(flow).ids);
+    const ids = allScenarioIds();
     const { cases } = JSON.parse(raw);
     const missing = unprovenScenarios(ids, cases);
     const skipped = cases.filter((c) => c.skipped).map((c) => c.file + ':' + c.line + ' ' + c.name);

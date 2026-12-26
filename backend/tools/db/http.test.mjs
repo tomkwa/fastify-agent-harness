@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID as uuid } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg, { Client } from 'pg';
@@ -81,29 +82,61 @@ async function writes(admin, { orderId, amountCents }, invoiced = true) {
   return rows;
 }
 
+// The answer of every order route.
+const shown = ({ orderId, amountCents }, more) => ({ orderId, amountCents, note: '', invoice: 'issued', version: '1.0', ...more });
+const at = (orderId) => '/orders/' + encodeURIComponent(orderId);
+const never = 3_600_000;
+
 void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) => {
   await temporaryDatabase(async ({ admin, urls }) => {
     await admin.query(audit);
-    const api = buildApi(urls);
+    // Unfinished effects stay so until a test starts a server that looks for them.
+    const api = buildApi(urls, never);
     try {
       const base = await api.listen({ host: '127.0.0.1', port: 0 });
-      const post = async (data, status, expected, contentType = 'application/json') => {
-        const response = await fetch(base + '/orders', {
-          method: 'POST',
-          headers: { 'content-type': contentType },
-          body: typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data),
+      // Without an expected status or body the caller checks the result.
+      const send = async (method, path, headers, data, status, expected) => {
+        const response = await fetch(base + path, {
+          method,
+          headers: data === undefined ? headers : { 'content-type': 'application/json', ...headers },
+          body: data === undefined || typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data),
           signal: AbortSignal.timeout(5000),
         });
-        assert.equal(
-          response.status,
-          status,
-          'Unexpected HTTP status for ' + JSON.stringify(data).slice(0, 100),
-        );
+        if (status) {
+          assert.equal(response.status, status, 'Unexpected HTTP status for ' + String(JSON.stringify(data)).slice(0, 100));
+        }
         assert.match(response.headers.get('content-type'), /^application\/json/);
-        assert.deepEqual(await response.json(), expected);
+        const body = await response.json();
+        if (expected) {
+          assert.deepEqual(body, expected);
+        }
+        return body;
       };
-      const submit = (data, amountCents = data.amountCents) =>
-        post(data, 200, { orderId: data.orderId, amountCents, status: 'invoiced' });
+      const post = (data, status, expected, headers) =>
+        send('POST', '/orders', { 'idempotency-key': uuid(), ...headers }, data, status, expected);
+      const submit = (data, amountCents = data.amountCents, more = {}) =>
+        post(data, 200, shown({ orderId: data.orderId, amountCents }, more));
+      const view = (order, more) => send('GET', at(order.orderId), {}, undefined, 200, shown(order, more));
+      const note = (orderId, text, { version, saveId = uuid() }, status, expected) =>
+        send('PUT', at(orderId) + '/note', { 'idempotency-key': saveId, 'if-match': `"${version}"` }, { note: text }, status, expected);
+      // Another server finishes what is due. No client repeats anything.
+      const background = async (orderId, status) => {
+        const effect = ['orders/' + orderId];
+        const worker = buildApi(urls, 20);
+        try {
+          await admin.query('UPDATE orders.effects SET due_at = now() WHERE document = $1', effect);
+          for (let i = 0; i < 500; i++) {
+            const { rows } = await admin.query('SELECT status FROM orders.effects WHERE document = $1', effect);
+            if (rows[0].status === status) {
+              return;
+            }
+            await delay(20);
+          }
+          assert.fail('The background did not reach ' + status);
+        } finally {
+          await worker.close();
+        }
+      };
       const checkWrites = async (expected, invoiced = true) => {
         await persisted(urls, expected, invoiced);
         await writes(admin, expected, invoiced);
@@ -140,14 +173,20 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         for (const data of invalid) {
           await post(data, 400, { error: 'INVALID_ORDER' });
         }
-        await post(sample, 415, { error: 'UNSUPPORTED_MEDIA_TYPE' }, 'application/xml');
+        await post(sample, 415, { error: 'UNSUPPORTED_MEDIA_TYPE' }, { 'content-type': 'application/xml' });
         await post({ ...sample, orderId: 'x'.repeat(17 * 1024) }, 413, { error: 'PAYLOAD_TOO_LARGE' });
+        for (const number of ['', '1', 'urn:uuid:' + uuid(), uuid() + ', ' + uuid()]) {
+          await post(sample, 400, { error: 'INVALID_ORDER' }, { 'idempotency-key': number });
+        }
+        await send('POST', '/orders', {}, sample, 400, { error: 'INVALID_ORDER' });
         assert.equal((await admin.query('SELECT count(*)::int AS n FROM probe.writes')).rows[0].n, 0);
       });
 
       await t.test('backfills legacy orders and accepts a replay at zero discount', async () => {
         await persisted(urls, legacy);
-        await submit(legacy);
+        // The migration cannot see the invoices of Billing, so it plans each of them again and Billing accepts its own.
+        await submit(legacy, legacy.amountCents, { invoice: 'waiting' });
+        await background(legacy.orderId, 'done');
         await persisted(urls, legacy);
         await submit({ ...legacy, discountPct: 0 });
         await persisted(urls, legacy);
@@ -158,13 +197,10 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
 
       await t.test('accepts the exact-integer spellings that the quote accepts', async () => {
         const order = { orderId: 'spelled', amountCents: 32, originalAmountCents: 45, discountPct: 30 };
-        await post('{"orderId":"spelled","amountCents":4.50e1,"discountPct":30.00}', 200,
-          { orderId: 'spelled', amountCents: 32, status: 'invoiced' });
-        await post('{"orderId":"spelled","amountCents":45,"discountPct":3e1}', 200,
-          { orderId: 'spelled', amountCents: 32, status: 'invoiced' });
+        await post('{"orderId":"spelled","amountCents":4.50e1,"discountPct":30.00}', 200, shown(order));
+        await post('{"orderId":"spelled","amountCents":45,"discountPct":3e1}', 200, shown(order));
         // Fastify's JSON parser drops a leading byte-order mark; the raw-number check must too.
-        await post('\uFEFF{"orderId":"spelled","amountCents":45,"discountPct":3E1}', 200,
-          { orderId: 'spelled', amountCents: 32, status: 'invoiced' });
+        await post('\uFEFF{"orderId":"spelled","amountCents":45,"discountPct":3E1}', 200, shown(order));
         await checkWrites(order);
       });
 
@@ -195,8 +231,14 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
       await t.test('ORD-01 rejects different inputs even when they round to the same total', async () => {
         const input = { orderId: 'round-race', amountCents: 101, discountPct: 50 };
         const expected = { ...input, originalAmountCents: 101, amountCents: 51 };
-        await Promise.all([submit(input, 51), submit(input, 51)]);
+        const number = { 'idempotency-key': uuid() };
+        const twice = await Promise.all([post(input, 200, undefined, number), post(input, 200, undefined, number)]);
+        // The second copy may answer while the first one is still issuing the invoice.
+        assert.ok(twice.some(({ invoice }) => invoice === 'issued'));
+        assert.deepEqual(twice.map(({ amountCents }) => amountCents), [51, 51]);
         await checkWrites(expected);
+        await post(input, 200, shown(expected), number);
+        await post({ ...input, amountCents: 102 }, 409, { error: 'SAVE_ID_REUSED' }, number);
         await post({ ...input, amountCents: 102 }, 409, { error: 'ORDER_CONFLICT' });
         await checkWrites(expected);
         const small = { orderId: 'round-discount', amountCents: 1, discountPct: 50 };
@@ -206,7 +248,7 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         await checkWrites(small);
       });
 
-      await t.test('ORD-02 discount retries require the original inputs after a failed invoice', async () => {
+      await t.test('ORD-02 a failed invoice does not lose the order and is finished without the client', async () => {
         const input = { orderId: 'discount-retry', amountCents: 100, discountPct: 10 };
         const expected = { ...input, originalAmountCents: 100, amountCents: 90 };
         await admin.query('REVOKE INSERT ON orders.orders FROM orders_app');
@@ -224,15 +266,17 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         }
         await admin.query('REVOKE INSERT ON billing.invoices FROM billing_app');
         try {
-          await post(input, 500, { error: 'INTERNAL_ERROR' });
+          await submit(input, 90, { invoice: 'waiting' });
           await checkWrites(expected, false);
         } finally {
           await admin.query('GRANT INSERT ON billing.invoices TO billing_app');
         }
         await post({ ...input, amountCents: 90, discountPct: 0 }, 409, { error: 'ORDER_CONFLICT' });
+        await submit(input, 90, { invoice: 'waiting' });
         await checkWrites(expected, false);
-        await submit(input, 90);
+        await background(input.orderId, 'done');
         await checkWrites(expected);
+        await view(expected);
       });
 
       await t.test('inserts the order before its invoice under separate logins', async (s) => {
@@ -246,7 +290,7 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         'concurrent submissions and a repeat produce exactly one order and one invoice',
         async () => {
           const input = { orderId: 'http-race', amountCents: 1 };
-          await Promise.all([submit(input), submit(input)]);
+          await Promise.all([post(input, 200), post(input, 200)]);
           await submit(input);
           await writes(admin, input);
           await persisted(urls, input);
@@ -261,22 +305,27 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         await writes(admin, input);
       });
 
-      await t.test('ORD-03 rejects inconsistent billing data on retry', async () => {
+      await t.test('ORD-03 never overwrites a different invoice and asks for a human', async (s) => {
         const input = { orderId: 'http-conflict', amountCents: 99 };
-        await submit(input);
-        await admin.query('UPDATE billing.invoices SET amount_cents = 1 WHERE order_id = $1', [
-          input.orderId,
-        ]);
-        await post(input, 409, { error: 'ORDER_CONFLICT' });
-        await writes(admin, input);
-        assert.deepEqual(
-          await readOwn(
-            urls.billing,
-            'SELECT amount_cents FROM billing.invoices WHERE order_id = $1',
-            input.orderId,
-          ),
-          [{ amount_cents: 1 }],
-        );
+        const effect = ['orders/' + input.orderId];
+        const invoice = () => readOwn(urls.billing, 'SELECT amount_cents FROM billing.invoices WHERE order_id = $1', input.orderId);
+        await admin.query('INSERT INTO billing.invoices VALUES ($1, 1)', [input.orderId]);
+        await submit(input, 99, { invoice: 'waiting' });
+        await admin.query('UPDATE orders.effects SET attempts = 7 WHERE document = $1', effect);
+        const log = s.mock.method(process.stderr, 'write', () => true);
+        await background(input.orderId, 'stuck');
+        log.mock.restore();
+        const lines = log.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.startsWith('ERROR'));
+        assert.equal(lines.length, 1);
+        assert.match(lines[0], /^ERROR orders\.effects \S{36} issueInvoice is stuck and needs a human\. .*different total\n$/);
+        await view(input, { invoice: 'stuck' });
+        assert.deepEqual(await invoice(), [{ amount_cents: 1 }]);
+
+        await admin.query('UPDATE billing.invoices SET amount_cents = 99 WHERE order_id = $1', [input.orderId]);
+        await admin.query("UPDATE orders.effects SET status = 'waiting', attempts = 0 WHERE document = $1", effect);
+        await background(input.orderId, 'done');
+        await view(input);
+        assert.deepEqual(await invoice(), [{ amount_cents: 99 }]);
       });
 
       await t.test('a denied order INSERT prevents both writes', async () => {
@@ -294,27 +343,31 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
       });
 
       await t.test(
-        'a denied billing INSERT yields a safe 500 and a retry fills only the missing invoice',
+        'a denied billing INSERT keeps the order and the background fills only the missing invoice',
         async () => {
           const input = { orderId: 'http-retry', amountCents: 2_147_483_647 };
           await admin.query('REVOKE INSERT ON billing.invoices FROM billing_app');
           try {
-            await post(input, 500, { error: 'INTERNAL_ERROR' });
+            await submit(input, input.amountCents, { invoice: 'waiting' });
             await writes(admin, input, false);
             await persisted(urls, input, false);
           } finally {
             await admin.query('GRANT INSERT ON billing.invoices TO billing_app');
           }
-          await submit(input);
+          await background(input.orderId, 'done');
           await writes(admin, input);
           await persisted(urls, input);
         },
       );
 
-      await t.test('a connection lost in use fails its own request and the API keeps working', async (s) => {
+      await t.test('a connection lost in use fails only its own work and the API keeps working', async (s) => {
         const input = { orderId: 'http-lost', amountCents: 20 };
         const { connect } = pg.Pool.prototype;
-        for (const login of ['orders_app', 'billing_app']) {
+        const number = { 'idempotency-key': uuid() };
+        for (const [login, status, expected] of [
+          ['orders_app', 500, { error: 'INTERNAL_ERROR' }],
+          ['billing_app', 200, shown(input, { invoice: 'waiting' })],
+        ]) {
           const cut = s.mock.method(pg.Pool.prototype, 'connect', async function cutOnce() {
             const client = await connect.call(this);
             if (client.user === login) {
@@ -328,10 +381,82 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
             }
             return client;
           });
-          await post(input, 500, { error: 'INTERNAL_ERROR' });
+          await post(input, status, expected, number);
         }
-        await submit(input);
+        await background(input.orderId, 'done');
+        await post(input, 200, shown(input), number);
         await checkWrites(input);
+      });
+
+      await t.test('OPN-01 shows the order that was placed, whatever characters its id has', async () => {
+        for (const orderId of ['a/b c?d#e%20', '..%2F', '\u{1F600}'.repeat(128), 'ZAM-ó']) {
+          await submit({ orderId, amountCents: 101, discountPct: 50 }, 51);
+          await view({ orderId, amountCents: 51 });
+        }
+      });
+
+      await t.test('OPN-02 refuses an order that does not exist and an id that cannot exist', async () => {
+        await send('GET', at('nobody'), {}, undefined, 404, { error: 'NOT_FOUND' });
+        for (const path of ['/orders/%00', '/orders/%20', at('x'.repeat(129))]) {
+          await send('GET', path, {}, undefined, 400, { error: 'INVALID_ORDER' });
+        }
+      });
+
+      await t.test('NTE-01 saves a note, clears it and moves the version each time', async () => {
+        const order = { orderId: 'note', amountCents: 10 };
+        await submit(order);
+        const text = 'Dzwonić po 16 \u{1F600}';
+        const first = await note(order.orderId, text, { version: '1.0' }, 200, shown(order, { note: text, version: '2.0' }));
+        await view(order, { note: text, version: '2.0' });
+        await note(order.orderId, '', first, 200, shown(order, { version: '3.0' }));
+        await persisted(urls, order);
+        await writes(admin, order);
+      });
+
+      await t.test('NTE-02 refuses a note from an old screen and keeps the newer one', async () => {
+        const order = { orderId: 'note-old', amountCents: 10 };
+        const seen = await submit(order);
+        const both = await Promise.all(['Ala', 'Bob'].map((text) => note(order.orderId, text, seen)));
+        const [saved, refused] = both[0].error ? both.reverse() : both;
+        assert.deepEqual(refused, { error: 'CHANGED' });
+        await view(order, { note: saved.note, version: '2.0' });
+        await note(order.orderId, 'Later', seen, 412, { error: 'CHANGED' });
+        await admin.query("UPDATE orders.orders SET note = 'Import' WHERE id = $1", [order.orderId]);
+        await note(order.orderId, 'Over the import', saved, 412, { error: 'CHANGED' });
+        await view(order, { note: 'Import', version: '3.0' });
+      });
+
+      await t.test('NTE-03 a repeated note is written once and its number fits nothing else', async () => {
+        const order = { orderId: 'note-twice', amountCents: 10 };
+        const one = { ...(await submit(order)), saveId: uuid() };
+        const saved = shown(order, { note: 'Once', version: '2.0' });
+        await Promise.all(Array.from({ length: 10 }, () => note(order.orderId, 'Once', one, 200, saved)));
+        await note(order.orderId, 'Other', one, 409, { error: 'SAVE_ID_REUSED' });
+        await note(order.orderId, 'Once', { ...one, version: '2.0' }, 409, { error: 'SAVE_ID_REUSED' });
+        const newer = shown(order, { note: 'Newer', version: '3.0' });
+        await note(order.orderId, 'Newer', saved, 200, newer);
+        await note(order.orderId, 'Once', one, 200, newer);
+      });
+
+      await t.test('NTE-04 refuses a malformed note, a missing header and an order that does not exist', async () => {
+        const order = { orderId: 'note-bad', amountCents: 10 };
+        const invalid = { error: 'INVALID_NOTE' };
+        await submit(order);
+        for (const text of [undefined, null, 1, 'bad\0note', 'x'.repeat(501)]) {
+          await note(order.orderId, text, { version: '1.0' }, 400, invalid);
+        }
+        const path = at(order.orderId) + '/note';
+        const headers = { 'idempotency-key': uuid(), 'if-match': '"1.0"' };
+        await send('PUT', path, headers, { note: 'x', extra: true }, 400, invalid);
+        await send('PUT', path, { 'idempotency-key': uuid() }, { note: 'x' }, 400, invalid);
+        await send('PUT', path, { 'if-match': '"1.0"' }, { note: 'x' }, 400, invalid);
+        for (const version of ['1.0', '"1"', 'W/"1.0"', '*', '"1.0", "2.0"', '"x.y"']) {
+          await send('PUT', path, { ...headers, 'if-match': version }, { note: 'x' }, 400, invalid);
+        }
+        await note('nobody', 'x', { version: '1.0' }, 404, { error: 'NOT_FOUND' });
+        await view(order);
+        const longest = '\u{1F600}'.repeat(500);
+        await note(order.orderId, longest, { version: '1.0' }, 200, shown(order, { note: longest, version: '2.0' }));
       });
 
       // Observe all rows, including writes under a newly generated ID. The test
@@ -340,6 +465,7 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         orders: (await admin.query('SELECT * FROM orders.orders ORDER BY id')).rows,
         invoices: (await admin.query('SELECT * FROM billing.invoices ORDER BY order_id')).rows,
         events: (await admin.query('SELECT * FROM probe.writes ORDER BY seq')).rows,
+        saves: (await admin.query('SELECT id FROM orders.saves ORDER BY id')).rows,
       });
       const preview = async (input, status, expected, type = 'application/json') => {
         const response = await fetch(base + '/orders/quote', {

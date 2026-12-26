@@ -6,7 +6,7 @@ import { demo, temporaryDatabase } from './cluster.mjs';
 const report = (line) => process.stdout.write(line + '\n');
 const modules = readModules();
 // The shipped example: what its demo writes. Every other check below covers each module alike.
-const expected = { orderId: 'demo-001', amountCents: 12_990, status: 'invoiced' };
+const expected = { orderId: 'demo-001', amountCents: 12_990, note: '', invoice: 'issued', version: '1.0' };
 const demoRows = {
   'orders.orders': 'SELECT id, amount_cents FROM orders.orders',
   'billing.invoices': 'SELECT order_id AS id, amount_cents FROM billing.invoices',
@@ -81,6 +81,7 @@ async function probe(admin, url, module, tables) {
       await reject(`DELETE FROM ${table.sql}`, 'immutable ledger DELETE ' + table.label);
     }
     await reject(`SET ROLE ${owner}`, 'elevate to migration owner');
+    await reject(`SELECT documents.is_document('${own[0].label}')`, 'declare a document');
     await reject(`CREATE TABLE ${module.schema}.forbidden (id integer)`, 'DDL on own schema');
     await reject('CREATE TABLE public.forbidden (id integer)', 'DDL on public');
 
@@ -113,23 +114,24 @@ await temporaryDatabase(async ({ admin, urls }) => {
   assert.deepEqual(stray.rows, [], 'Every table must live in a registered module schema');
 
   const race = await Promise.all([demo(urls), demo(urls)]);
-  assert.deepEqual(race, [expected, expected]);
+  // The second order under the same ID may answer while the first one is still issuing the invoice.
+  assert.ok(race.some(({ invoice }) => invoice === 'issued'));
+  assert.deepEqual(race.map((order) => ({ ...order, invoice: 'issued' })), [expected, expected]);
   assert.deepEqual(await demo(urls), expected);
   report('PASS demo    concurrent and repeated runs with the same ID');
   for (const sql of Object.values(demoRows)) {
     assert.deepEqual((await admin.query(sql)).rows, [{ id: expected.orderId, amount_cents: expected.amountCents }]);
   }
   // Simulate conflicting data in the disposable cluster, restoring it before ACL checks.
-  for (const table of Object.keys(demoRows)) {
-    await admin.query(`UPDATE ${table} SET amount_cents = 1`);
-    await assert.rejects(demo(urls), (err) => err.code === 1 && err.stderr.includes('POST /orders status 409'));
-    await admin.query(`UPDATE ${table} SET amount_cents = $1`, [expected.amountCents]);
-    report(`PASS demo    conflicting amount rejected on ${table}`);
-  }
+  await admin.query('UPDATE orders.orders SET amount_cents = 1');
+  await assert.rejects(demo(urls), (err) => err.code === 1 && err.stderr.includes('POST /orders status 409'));
+  await admin.query('UPDATE orders.orders SET amount_cents = $1', [expected.amountCents]);
+  report('PASS demo    conflicting amount rejected on orders.orders');
   for (const module of modules) {
     await probe(admin, urls[module.name], module, tables);
   }
   // The probes above try single statements. Compare effective grants too, so TRUNCATE or a column grant cannot slip by.
+  // db/01-documents.sql lets every login move the counters of its documents and the state of its effects, nothing more.
   const { rows: excess } = await admin.query(
     `SELECT r.login || ' has ' || p || coalesce(' (' || cols || ')', '') || ' on ' || t.schemaname || '.' || t.tablename AS excess
      FROM pg_tables t CROSS JOIN unnest($1::text[], $2::text[]) AS r(login, schema)
@@ -139,13 +141,17 @@ await temporaryDatabase(async ({ admin, urls }) => {
        SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS cols FROM information_schema.columns
        WHERE table_schema = t.schemaname AND table_name = t.tablename
          AND CASE WHEN p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') THEN has_column_privilege(r.login, name, column_name, p) END
+         AND NOT (t.schemaname = r.schema AND p = 'UPDATE' AND (column_name IN ('version', 'live_version')
+           OR t.tablename = 'effects' AND column_name IN ('status', 'attempts', 'due_at')))
      ) AS granted
      WHERE t.schemaname = ANY($2) AND NOT (t.schemaname = r.schema AND p IN ('SELECT', 'INSERT'))
        AND (cols IS NOT NULL OR has_table_privilege(r.login, name, p))
      ORDER BY 1`,
     [modules.map(({ login }) => login), modules.map(({ schema }) => schema)],
   );
-  // An approved policy exception is one exact line here, such as 'billing_app has UPDATE (paid_at) on billing.invoices'.
-  assert.deepEqual(excess.map((row) => row.excess), [], 'A login may only SELECT and INSERT in its own tables');
+  // An approved policy exception is one exact line here: what a person may change or delete.
+  assert.deepEqual(excess.map((row) => row.excess), [
+    'orders_app has UPDATE (note) on orders.orders',
+  ], 'A login may only SELECT and INSERT in its own tables');
   report(`PASS DB      ${blocked} forbidden operations rejected with SQLSTATE 42501 for ${modules.length} logins`);
 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { temporaryDatabase } from './cluster.mjs';
@@ -46,6 +47,7 @@ void test('the order, invoice and HTTP response use the price returned by Orders
       const reply = await api.inject({
         method: 'POST',
         url: '/orders',
+        headers: { 'idempotency-key': randomUUID() },
         payload: { orderId, amountCents: 101, discountPct: 40 },
       });
       assert.equal(reply.statusCode, 200);
