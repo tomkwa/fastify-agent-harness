@@ -254,6 +254,18 @@ void test('opposite transfers between two documents wait for each other instead 
   }
 });
 
+void test('every save locks its documents in the same order, whichever of them is on the screen', async () => {
+  const [a, b] = [await product(), await product()].sort();
+  const [seenA, seenB] = [await products().open(a), await products().open(b)];
+  const locks = async (granted) => (await q("SELECT FROM pg_locks WHERE locktype = 'advisory' AND granted = $1", granted)).length;
+  await q('SELECT pg_advisory_lock(hashtextextended($1, 0))', 'shop.products/' + a);
+  const saves = [code(take(a, seenA, b, 1)), code(take(b, seenB, a, 1, 2))];
+  await until(async () => (await locks(false)) === 2);
+  assert.equal(await locks(true), 1, 'A save that waits for the first document does not hold the second one yet');
+  await q('SELECT pg_advisory_unlock(hashtextextended($1, 0))', 'shop.products/' + a);
+  assert.deepEqual(count(await Promise.all(saves)), { ok: 1, CHANGED: 1 });
+});
+
 void test('a circle with an import does not reach the person: the save starts again', async () => {
   const [a, b] = [await product(), await product()].sort();
   const other = new Client(url.replace('shop_app:shop', 'importer:importer'));
