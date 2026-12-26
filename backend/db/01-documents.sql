@@ -26,11 +26,19 @@ BEGIN
     RETURN NEW;
 END $$;
 
+CREATE FUNCTION documents.key_of(tab regclass, OUT key name) LANGUAGE plpgsql AS $$
+BEGIN
+    SELECT attname INTO STRICT key FROM pg_index JOIN pg_attribute ON attrelid = indrelid AND attnum = ANY (indkey)
+    WHERE indrelid = tab AND indisprimary;
+EXCEPTION WHEN no_data_found OR too_many_rows THEN
+    RAISE EXCEPTION '% needs a primary key of exactly one column to be a document', tab;
+END $$;
+
 -- Adding 0 when nothing changed in the part still shows that this save wrote to the document.
 CREATE FUNCTION documents.touch() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     via text := TG_ARGV[1];
-    touch text := format('UPDATE %1$s SET %2$I = %2$I + $2 WHERE id = ($1).%3$I', TG_ARGV[0], TG_ARGV[2], via);
+    touch text := format('UPDATE %1$s SET %2$I = %2$I + $2 WHERE %3$I = ($1).%4$I', TG_ARGV[0], TG_ARGV[2], TG_ARGV[3], via);
     changed integer := (NEW IS DISTINCT FROM OLD)::integer;
 BEGIN
     IF TG_OP = 'DELETE' OR TG_OP = 'UPDATE' AND to_jsonb(NEW) -> via IS DISTINCT FROM to_jsonb(OLD) -> via THEN
@@ -74,7 +82,7 @@ END $$;
 -- One line in a migration: SELECT documents.is_part('shop.reviews', 'shop.products', 'product_id');
 CREATE FUNCTION documents.is_part(tab regclass, of_document regclass, via name, live boolean DEFAULT false) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-    EXECUTE format('CREATE TRIGGER touch AFTER INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION documents.touch(%L, %L, %L)',
-        tab, of_document, via, CASE WHEN live THEN 'live_version' ELSE 'version' END);
+    EXECUTE format('CREATE TRIGGER touch AFTER INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION documents.touch(%L, %L, %L, %L)',
+        tab, of_document, via, CASE WHEN live THEN 'live_version' ELSE 'version' END, documents.key_of(of_document));
 END $$;
 COMMIT;

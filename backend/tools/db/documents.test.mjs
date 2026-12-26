@@ -22,6 +22,8 @@ const schema = `
   CREATE TABLE shop.products (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100, stock int NOT NULL DEFAULT 10);
   CREATE TABLE shop.reservations (id uuid PRIMARY KEY, product_id uuid NOT NULL, qty int NOT NULL);
   CREATE TABLE shop.skus (sku text PRIMARY KEY);
+  CREATE TABLE shop.prices (id uuid PRIMARY KEY, sku text NOT NULL);
+  SELECT documents.is_document('shop.skus'), documents.is_part('shop.prices', 'shop.skus', 'sku');
   INSERT INTO shop.skus VALUES ('taken');
   CREATE TABLE shop.goods (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100,
     stock int NOT NULL DEFAULT 1000 CHECK (stock >= 0), synced_at timestamptz);
@@ -323,6 +325,15 @@ void test('every change of a part, whoever makes it, moves the version its docum
   assert.deepEqual(await versions(), ['4.0', '2.0'], 'The place it leaves and the place it goes to');
   await q('DELETE FROM shop.refunds WHERE id = $1', part);
   assert.deepEqual(await versions(), ['4.0', '3.0']);
+});
+
+void test('a document is named by its primary key, whatever its name, and a table without one is refused', async () => {
+  await q("INSERT INTO shop.skus VALUES ('key')");
+  await q("INSERT INTO shop.prices VALUES ($1, 'key')", uuid());
+  assert.equal((await q("SELECT version FROM shop.skus WHERE sku = 'key'"))[0].version, 2);
+  await q('CREATE TABLE shop.pairs (a int, b int, PRIMARY KEY (a, b))');
+  await assert.rejects(q("SELECT documents.is_part('shop.prices', 'shop.pairs', 'sku')"), /shop\.pairs needs a primary key of exactly one column/);
+  await q('DROP TABLE shop.pairs');
 });
 
 void test('a write that changes nothing raises no version, and a person who saves the same text again succeeds', async () => {
