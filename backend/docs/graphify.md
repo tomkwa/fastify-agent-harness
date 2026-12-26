@@ -53,7 +53,7 @@ Graf nie rekonstruuje całego przepływu wykonania. W tym przykładzie rozpoznaj
 
 ## Gdy zapytanie kończy się przed zapisem faktury
 
-W Graphify 0.9.131 zapytanie `pnpm graph:query "POST /orders"` przeszukuje do sześciu krawędzi. W tym starterze od trasy do zapisu zamówienia jest pięć, a do zapisu faktury osiem. Brak końca ścieżki w wyniku zapytania może zatem wynikać z limitu. Sprawdź `pnpm graph:status`, potem `pnpm flow POST /orders`. W aktywnym środowisku Graphify `pnpm test:graph:live` sprawdza obie pełne ścieżki skierowane komendą `path`. Wykonanie zapisów w PostgreSQL potwierdza `pnpm test:http`.
+W Graphify 0.9.131 zapytanie `pnpm graph:query "POST /orders"` przeszukuje do sześciu krawędzi. W tym starterze od trasy do zapisu zamówienia jest sześć, a do zapisu faktury jedenaście. Brak końca ścieżki w wyniku zapytania może zatem wynikać z limitu. Sprawdź `pnpm graph:status`, potem `pnpm flow POST /orders`. W aktywnym środowisku Graphify `pnpm test:graph:live` sprawdza obie pełne ścieżki skierowane komendą `path`. Wykonanie zapisów w PostgreSQL potwierdza `pnpm test:http`.
 
 ## Zakres indeksowania i awarie
 

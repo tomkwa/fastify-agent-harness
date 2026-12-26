@@ -778,6 +778,8 @@ function hanging() {
   });
   return { calls, pay };
 }
+// Without its limit the server would wait for ever, and so would the test.
+const soon = { timeout: 30_000 };
 // Moves only the clock of the server. Waiting for something real needs the real clock again.
 function later(t, ms) {
   t.mock.timers.tick(ms);
@@ -789,7 +791,7 @@ async function called(calls) {
   }
 }
 
-void test('a person gets the answer after 3 seconds even when the effect is slow', async (t) => {
+void test('a person gets the answer after 3 seconds even when the effect is slow', soon, async (t) => {
   const { calls, pay } = hanging();
   const kind = paying(server(t, pay));
   const id = await order();
@@ -803,7 +805,7 @@ void test('a person gets the answer after 3 seconds even when the effect is slow
   await until(async () => (await effectOf(one.saveId)).status === 'done');
 });
 
-void test('an attempt without an answer gives up before another server may start it', async (t) => {
+void test('an attempt without an answer gives up before another server may start it', soon, async (t) => {
   const { calls, pay } = hanging();
   const lines = [];
   const [id] = await leave(t, [{}], 7);
@@ -817,7 +819,7 @@ void test('an attempt without an answer gives up before another server may start
   assert.equal((await effectOf(id)).status, 'stuck');
 });
 
-void test('a slow effect holds up neither the others nor closing, and its late success still counts', async (t) => {
+void test('a slow effect holds up neither the others nor closing, and its late success still counts', soon, async (t) => {
   const { calls, pay } = hanging();
   const [slow, ...fast] = await leave(t, [{ slow: true }, {}, {}]);
   const documents = open((input, saveId) => (input.slow ? pay(input, saveId) : Promise.resolve()), 10);
@@ -834,7 +836,7 @@ void test('a slow effect holds up neither the others nor closing, and its late s
   await until(async () => (await effectOf(slow)).status === 'done');
 });
 
-void test('effects start in the order they became due, 10 at once, and none after closing', async (t) => {
+void test('effects start in the order they became due, 10 at once, and none after closing', soon, async (t) => {
   const { calls, pay } = hanging();
   const ids = await leave(t, Array.from({ length: 25 }, () => ({})));
   const documents = open(pay, 10);

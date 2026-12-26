@@ -293,29 +293,30 @@ function inspect(
     }
     const { opened } = kind;
     const index = steps.push({ kind: 'document', label: action.name.text + ' ' + kind.table, at: at(node), parent }) - 1;
-    const follow = (expr: ts.Expression | undefined, step: 'call' | 'callback', label?: string) => {
+    const follow = (expr: ts.Expression | undefined) => {
       const fn = expr && functionOf(checker, env, expr);
       if (!expr || !fn?.body) {
         fail(node, 'Unresolved function of ' + kind.table);
         return;
       }
-      const name = label ?? (ts.isFunctionDeclaration(fn) ? fn.name?.text : undefined) ?? 'look';
-      const child = steps.push({ kind: step, label: name, at: at(expr), target: at(fn), parent: index }) - 1;
+      const name = ts.isFunctionDeclaration(fn) && fn.name?.text;
+      const child = name ? steps.push({ kind: 'call', label: name, at: at(expr), target: at(fn), parent: index }) - 1 : index;
       followed.add(fn);
       visit(fn.body, withTransaction(checker, env, fn, opened), child, depth + 1);
     };
-    follow(kind.look, 'call');
+    follow(kind.look);
     if (action.name.text === 'open') {
       return;
     }
     for (const other of kind.others) {
-      follow(other.look, 'call');
+      follow(other.look);
     }
     const outer = planned;
     planned = [];
-    follow(node.arguments[4], 'callback', 'write');
+    // write, then accept when create has one.
+    follow(node.arguments[4]);
     if (node.arguments[5]) {
-      follow(node.arguments[5], 'callback', 'accept');
+      follow(node.arguments[5]);
     }
     const effects = planned;
     planned = outer;

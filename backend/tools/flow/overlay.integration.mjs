@@ -6,10 +6,11 @@ import { currentGraph, root } from '../graph/snapshot.ts';
 
 const executable = join(root, 'node_modules/.cache/graphify-venv/bin/graphify');
 const route = 'POST /orders';
-const start = [route, 'TS Orders.place', 'TS placeOrder'];
+const start = [route, 'TS Orders.place', 'TS placeOrder', 'TS create', 'TS create orders.orders'];
 for (const path of [
-  [...start, 'TS save', 'TS saveOrder', 'INSERT orders.orders'],
-  [...start, 'TS issue', 'TS Billing.issue', 'TS issueInvoice', 'TS record', 'TS recordInvoice', 'INSERT billing.invoices'],
+  [...start, 'TS insertOrder', 'INSERT orders.orders'],
+  [...start, 'TS later issueInvoice', 'TS Billing.issue', 'TS issueInvoice', 'TS record', 'TS create billing.invoices',
+    'TS insertInvoice', 'INSERT billing.invoices'],
 ]) {
   const sql = path.at(-1);
   void test('native Graphify follows the typed route to ' + sql, () => {
