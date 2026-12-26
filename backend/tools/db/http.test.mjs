@@ -328,6 +328,28 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         assert.deepEqual(await invoice(), [{ amount_cents: 99 }]);
       });
 
+      await t.test('closing the server lets it finish the invoice it has started', async () => {
+        const input = { orderId: 'http-closing', amountCents: 5 };
+        await admin.query('REVOKE INSERT ON billing.invoices FROM billing_app');
+        await submit(input, 5, { invoice: 'waiting' });
+        await admin.query('GRANT INSERT ON billing.invoices TO billing_app');
+        // The last attempt, so a failure caused by closing would call a human.
+        await admin.query("UPDATE orders.effects SET attempts = 7, due_at = now() WHERE document = 'orders/http-closing'");
+        const effect = async () =>
+          (await admin.query("SELECT status, attempts FROM orders.effects WHERE document = 'orders/http-closing'")).rows[0];
+        await admin.query('BEGIN; LOCK TABLE billing.invoices IN EXCLUSIVE MODE');
+        const closing = buildApi(urls, 20);
+        while ((await effect()).attempts < 8) {
+          await delay(10);
+        }
+        const closed = closing.close();
+        await delay(50);
+        await admin.query('COMMIT');
+        await closed;
+        assert.deepEqual(await effect(), { status: 'done', attempts: 8 });
+        await checkWrites(input);
+      });
+
       await t.test('a denied order INSERT prevents both writes', async () => {
         const input = { orderId: 'http-denied', amountCents: 15 };
         await admin.query('REVOKE INSERT ON orders.orders FROM orders_app');

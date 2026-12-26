@@ -136,7 +136,7 @@ before(() => {
   edit('apps/api/src/app.ts', (s) => "import { createNotes } from '@app/notes';\n" + s
     .replace(/urls: \{ ([^}]*) \}/, 'urls: { $1; notes: string }')
     .replace("api.addHook('onClose'", "const notes = createNotes(urls.notes, options);\n  api.addHook('onClose'")
-    .replace('Promise.all([', 'Promise.all([notes.close(), '));
+    .replace('await billing.close();', 'await billing.close();\n    await notes.close();'));
   for (const file of ['apps/api/src/server.ts', 'apps/api/src/demo.ts']) {
     edit(file, (s) => s.replace('const { ', 'const { NOTES_DATABASE_URL, ')
       .replace('if (!', 'if (!NOTES_DATABASE_URL || !')

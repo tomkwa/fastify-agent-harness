@@ -54,7 +54,9 @@ export function buildApi(urls: { orders: string; billing: string }, retryEvery =
   const billing = createBilling(urls.billing, options);
   const orders = createOrders(urls.orders, billing, options);
   api.addHook('onClose', async () => {
-    await Promise.all([orders.close(), billing.close()]);
+    // Orders may still be issuing an invoice, so Billing closes after it.
+    await orders.close();
+    await billing.close();
   });
 
   registerRoutes(api, orders);
