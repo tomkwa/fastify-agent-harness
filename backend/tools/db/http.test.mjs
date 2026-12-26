@@ -459,6 +459,15 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         await note(order.orderId, longest, { version: '1.0' }, 200, shown(order, { note: longest, version: '2.0' }));
       });
 
+      await t.test('the API does not start with a route that forgot how to save', async () => {
+        const broken = buildApi(urls, never);
+        try {
+          assert.throws(() => broken.post('/refunds', async () => ({})), /POST \/refunds writes without createHeaders/);
+        } finally {
+          await broken.close();
+        }
+      });
+
       // Observe all rows, including writes under a newly generated ID. The test
       // administrator uses a dedicated Client, independent from the two app pools.
       const state = async () => ({

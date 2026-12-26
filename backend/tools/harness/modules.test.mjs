@@ -83,14 +83,14 @@ before(() => {
     type: 'module',
     version: '0.0.1',
     exports: { '.': { 'harness-source': './src/index.ts', types: './dist/index.d.ts', import: './dist/index.js' } },
-    dependencies: { pg: '8.23.1' },
-    devDependencies: { '@types/node': '24.19.5', '@types/pg': '8.23.1' },
+    dependencies: { '@app/documents': 'workspace:*' },
+    devDependencies: { '@types/node': '24.19.5' },
   }, null, 2) + '\n');
   put('packages/notes/tsconfig.json', JSON.stringify({
     extends: '../../tsconfig.base.json',
     compilerOptions: { rootDir: './src', outDir: './dist', tsBuildInfoFile: './dist/.tsbuildinfo' },
     include: ['src/**/*.ts'],
-    references: [],
+    references: [{ path: '../documents' }],
   }, null, 2) + '\n');
   put('packages/notes/src/index.ts',
     "export type { Notes } from './contracts/Notes.js';\nexport { createNotes } from './infrastructure/createNotes.js';\n");
@@ -99,14 +99,14 @@ before(() => {
   put('packages/notes/src/operations/count/execute.ts',
     "export function countWords(text: string): number {\n  return text.split(' ').filter(Boolean).length;\n}\n");
   put('packages/notes/src/infrastructure/createNotes.ts', [
-    "import pg from 'pg';",
+    "import { openDocuments } from '@app/documents';",
+    "import type { Options } from '@app/documents';",
     "import type { Notes } from '../contracts/Notes.js';",
     "import { countWords } from '../operations/count/execute.js';",
     '',
-    'export function createNotes(connectionString: string, onIdleError: () => void): Notes {',
-    '  const pool = new pg.Pool({ connectionString, max: 1 });',
-    "  pool.on('error', onIdleError);",
-    '  return { count: (text) => countWords(text), close: () => pool.end() };',
+    'export function createNotes(connectionString: string, options: Options): Notes {',
+    "  const documents = openDocuments(connectionString, 'notes', {}, options);",
+    '  return { count: (text) => countWords(text), close: () => documents.close() };',
     '}',
     '',
   ].join('\n'));
@@ -135,7 +135,7 @@ before(() => {
   edit('apps/api/tsconfig.json', (s) => s.replace('"references": [', '"references": [\n    { "path": "../../packages/notes" },'));
   edit('apps/api/src/app.ts', (s) => "import { createNotes } from '@app/notes';\n" + s
     .replace(/urls: \{ ([^}]*) \}/, 'urls: { $1; notes: string }')
-    .replace("api.addHook('onClose'", "const notes = createNotes(urls.notes, disconnected);\n  api.addHook('onClose'")
+    .replace("api.addHook('onClose'", "const notes = createNotes(urls.notes, options);\n  api.addHook('onClose'")
     .replace('Promise.all([', 'Promise.all([notes.close(), '));
   for (const file of ['apps/api/src/server.ts', 'apps/api/src/demo.ts']) {
     edit(file, (s) => s.replace('const { ', 'const { NOTES_DATABASE_URL, ')
@@ -191,12 +191,12 @@ void test('the database test provisions the synthetic login and probes every pai
       assert.match(output, new RegExp(`PASS 42501  ${login}_app · switch module ${peer}\\n`));
     }
   }
-  // Each login: 7 denials per foreign table, 1 per foreign module, 2 per own table and 3 for its own role and DDL.
+  // Each login: 7 denials per foreign table, 1 per foreign module, 2 per own table and 4 for its own role, documents and DDL.
   // PostgreSQL reports the tables, however a migration spells them. Both known ones show that none is skipped.
   const tables = names.map((name) => output.match(new RegExp(`^PASS read    ${name}_app → `, 'gm')).length);
   assert.match(output, /PASS read {4}notes_app → notes\.notes\nPASS read {4}notes_app → notes\.tags\n/);
   const total = tables.reduce((sum, count) => sum + count, 0);
-  const expected = tables.reduce((sum, own) => sum + 7 * (total - own) + (names.length - 1) + 2 * own + 3, 0);
+  const expected = tables.reduce((sum, own) => sum + 7 * (total - own) + (names.length - 1) + 2 * own + 4, 0);
   assert.match(output, new RegExp(`PASS DB      ${expected} forbidden operations rejected .* for ${names.length} logins`));
 });
 
@@ -258,7 +258,7 @@ broken('a table the permission test would not probe', without('db/migrations/not
 broken('no table at all', without('db/migrations/notes/001-notes.sql', (s) => s.replaceAll(/CREATE TABLE[^;]*;/gi, '')),
   /Module notes is not fully connected: no CREATE TABLE notes\.<table>, so pnpm test:db has nothing to probe/);
 broken('not wired by the application', without('apps/api/src/app.ts', (s) =>
-  s.replace('const notes = createNotes(urls.notes, disconnected);', '// const notes = createNotes(urls.notes, disconnected);')),
+  s.replace('const notes = createNotes(urls.notes, options);', '// const notes = createNotes(urls.notes, options);')),
   /\[ARCH-014\] apps\/api\/src\/app\.ts — Module notes is not fully connected: apps\/api does not call its create<Name> factory/);
 broken('no database URL for the server', without('apps/api/src/server.ts', (s) => s.replaceAll('NOTES_DATABASE_URL', 'NOTES_URL')),
   /\[ARCH-014\] apps\/api\/src\/server\.ts — Module notes is not fully connected: it does not read NOTES_DATABASE_URL/);

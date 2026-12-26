@@ -1,14 +1,14 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
+import { fastify } from 'fastify';
 import type { FastifyInstance } from 'fastify';
-import { buildApi } from '../src/app.js';
-import { changeHeaders, createHeaders } from '../src/saving.js';
+import { changeHeaders, createHeaders, requireSave } from '../src/saving.js';
 
 const handler = async () => ({});
 let api: FastifyInstance;
 beforeEach(() => {
-  api = buildApi({ orders: 'postgresql://127.0.0.1:1/orders', billing: 'postgresql://127.0.0.1:1/billing' });
+  api = fastify();
+  api.addHook('onRoute', requireSave);
 });
-afterEach(() => api.close());
 const saving = (url: string, headers: object) => () => api.post(url, { schema: { headers } }, handler);
 const excused = (url: string, writesNothing: unknown) => () => api.post(url, { config: { writesNothing } }, handler);
 

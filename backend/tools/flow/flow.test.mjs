@@ -100,7 +100,7 @@ function copy(t) {
     });
   }
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  for (const pkg of ['apps/api', ...readModules(dir).map((module) => module.package)]) {
+  for (const pkg of ['apps/api', 'packages/documents', ...readModules(dir).map((module) => module.package)]) {
     const manifest = JSON.parse(readFileSync(join(dir, pkg, 'package.json'), 'utf8'));
     for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
       const target = name.startsWith('@app/')

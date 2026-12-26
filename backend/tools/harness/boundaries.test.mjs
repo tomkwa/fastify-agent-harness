@@ -75,7 +75,7 @@ before(() => {
     });
   }
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  for (const workspace of [...readModules(dir).map((module) => module.package), 'apps/api']) {
+  for (const workspace of [...readModules(dir).map((module) => module.package), 'packages/documents', 'apps/api']) {
     const deps = JSON.parse(raw(workspace + '/package.json'));
     for (const name of Object.keys({ ...deps.dependencies, ...deps.devDependencies })) {
       const target = name.startsWith('@app/')
@@ -212,6 +212,11 @@ policy(
   'ARCH-006',
 );
 policy('SQL creating a second pool', A + 'postgres.ts', "import pg from 'pg';", 'ARCH-010');
+policy('factory opening its own connection', O + 'infrastructure/createOrders.ts', (s) => s + "import pg from 'pg';", 'ARCH-010');
+policy('factory building its own client', O + 'infrastructure/createOrders.ts', (s) => s + "import { Kysely } from 'kysely';", 'ARCH-010');
+policy('operation opening documents by itself', src, "import { openDocuments } from '@app/documents';", 'ARCH-002');
+policy('SQL opening documents by itself', A + 'postgres.ts', "import { openDocuments } from '@app/documents';", 'ARCH-002');
+policy('route opening documents', 'apps/api/src/routes/orders/probe.route.ts', "import { openDocuments } from '@app/documents';", 'ARCH-001');
 policy('raw SQL constructor', A + 'postgres.ts', "import {sql} from 'kysely';", 'ARCH-010');
 policy('SQL in a factory', O + 'infrastructure/createOrders.ts', "db.selectFrom('orders');", 'DB-003');
 policy(
@@ -580,7 +585,7 @@ void test('TRUNCATE and column grants on the own ledger are rejected', () => {
   const original = raw(sql);
   for (const [grant, reported] of [
     ['TRUNCATE', /orders_app has TRUNCATE on orders\.orders/],
-    ['UPDATE (amount_cents)', /orders_app has UPDATE \(amount_cents\) on orders\.orders/],
+    ['UPDATE (amount_cents)', /orders_app has UPDATE \(amount_cents, note\) on orders\.orders/],
   ]) {
     try {
       put(sql, original + '\nGRANT ' + grant + ' ON orders.orders TO orders_app;\n');
