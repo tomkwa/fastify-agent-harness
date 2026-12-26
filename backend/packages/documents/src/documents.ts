@@ -316,8 +316,8 @@ export function openDocuments<DB, Effects = Record<never, never>>(
           if (seenLive !== nowLive && after?.liveWritten !== false) {
             throw refuse('CHANGED');
           }
-          // An effect counts as a change, so nobody plans the same one again from the same screen.
-          if (planned.length && after?.version === before.version) {
+          // An effect or another document counts as a change, so nobody does the same again from the same screen.
+          if ((planned.length || Object.keys(others).length) && after?.version === before.version) {
             await sql`UPDATE ${rows} SET version = version + 1 WHERE ${sql.ref(key)} = ${id}`.execute(tx);
           }
         }),

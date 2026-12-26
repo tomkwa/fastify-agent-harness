@@ -221,6 +221,17 @@ void test('a transfer and a reservation of the same pieces: the second document 
   }
 });
 
+void test('two people take pieces for a document that stays the same: only one screen works', async () => {
+  const [a, b] = [await product(), await product()];
+  const seen = await products().open(a);
+  const reserve = (i) => code(products(i).with({ from: products().at(b) }).save(a, as(seen), 'reserve', {}, async ({ tx }) => {
+    await tx.updateTable('products').set({ name: seen.name }).where('id', '=', a).execute();
+    await tx.updateTable('products').set((e) => ({ stock: e('stock', '-', 1) })).where('id', '=', b).execute();
+  }));
+  assert.deepEqual(count(await Promise.all([reserve(1), reserve(2)])), { ok: 1, CHANGED: 1 });
+  assert.equal((await row('products', b)).stock, 9);
+});
+
 void test('manual SQL takes pieces of the second document at the same moment, 40 times', async () => {
   for (let i = 0; i < 40; i++) {
     const [a, b] = [await product(), await product()];
