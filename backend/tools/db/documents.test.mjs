@@ -238,6 +238,21 @@ void test('one number works for one save: another screen, action, input or docum
   assert.deepEqual([await units(id), await units(other)], [2, 0]);
 });
 
+void test('reading cannot write and never shows old data under a new version', async () => {
+  const id = await order();
+  const writing = servers[0].document('orders', async (tx) => {
+    await tx.updateTable('orders').set({ status: 'read' }).where('id', '=', id).execute();
+  });
+  assert.equal(await code(writing.open(id)), '25006');
+  const slow = servers[0].document('orders', async (tx) => {
+    const doc = await readOrder(tx, id);
+    await q("UPDATE shop.orders SET status = 'sent' WHERE id = $1", id);
+    return doc;
+  });
+  const { status: seen, version } = await slow.open(id);
+  assert.deepEqual([seen, version], ['paid', '1.0']);
+});
+
 void test('a refused save leaves its number free, so the person can try again after a correction', async () => {
   const id = await order();
   const one = as(await orders().open(id));
