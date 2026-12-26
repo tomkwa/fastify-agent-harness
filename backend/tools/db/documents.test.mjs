@@ -422,6 +422,8 @@ void test('a document is named by its primary key, whatever its name, and a tabl
   assert.equal((await q("SELECT version FROM shop.brands WHERE name = 'Zima'"))[0].version, 2);
   await q('CREATE TABLE shop.pairs (a int, b int, PRIMARY KEY (a, b))');
   await assert.rejects(q("SELECT documents.is_part('shop.logos', 'shop.pairs', 'brand')"), /shop\.pairs needs a primary key of exactly one column/);
+  await assert.rejects(q("SELECT documents.is_no_document('shop.pairs', ' ')"), /Say why shop\.pairs is no document/);
+  await q("SELECT documents.is_no_document('shop.pairs', 'Only a test')");
   await q('DROP TABLE shop.pairs');
 });
 

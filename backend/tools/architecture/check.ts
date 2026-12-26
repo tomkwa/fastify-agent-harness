@@ -109,6 +109,7 @@ for (const name of only(names, directoryNames(migrations))) {
 }
 const bootstrap = readFileSync('db/compose-init.sql', 'utf8');
 const tables = new Map(names.map((name) => [name, new Array<string>()]));
+const declared = new Set<string>();
 for (const name of names) {
   const folder = modulePaths(name).migrations;
   if (!existsSync(folder)) {
@@ -130,6 +131,9 @@ for (const name of names) {
       .replaceAll(/\s+/g, ' ');
     for (const [, table] of ddl.matchAll(/\bCREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?([\w".]+)/gi)) {
       tables.get(name)?.push(table ?? '');
+    }
+    for (const [, table] of ddl.matchAll(/\bdocuments\.is_(?:document|part|no_document)\( ?'([\w".]+)'/gi)) {
+      declared.add(table ?? '');
     }
     if (
       !ddl.startsWith('BEGIN; SET LOCAL ROLE ' + modulePaths(name).owner + ';') ||
@@ -219,6 +223,10 @@ for (const name of valid) {
   const own = tables.get(name) ?? [];
   for (const table of own.filter((t) => t.replaceAll('"', '').split('.')[0] !== name || !t.includes('.'))) {
     missing(paths.migrations, 'table ' + table + ' is outside schema ' + name + ', so pnpm test:db would not probe it');
+  }
+  for (const table of own.filter((t) => !declared.has(t))) {
+    missing(paths.migrations, 'table ' + table + ' is not declared, so a save could change it unseen. Add documents.is_document, ' +
+      'documents.is_part or, with a reason, documents.is_no_document');
   }
   if (existsSync(paths.migrations) && !own.length) {
     missing(paths.migrations, 'no CREATE TABLE ' + name + '.<table>, so pnpm test:db has nothing to probe');

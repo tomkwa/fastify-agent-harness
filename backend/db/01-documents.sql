@@ -109,4 +109,11 @@ BEGIN
     EXECUTE format('CREATE TRIGGER touch AFTER INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION documents.touch(%L, %L, %L, %L)',
         tab, of_document, via, CASE WHEN live THEN 'live_version' ELSE 'version' END, documents.key_of(of_document));
 END $$;
+
+-- One line for a table that no person edits: SELECT documents.is_no_document('shop.rates', 'Only the nightly import writes it');
+CREATE FUNCTION documents.is_no_document(tab regclass, reason text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+    IF trim(reason) = '' THEN RAISE EXCEPTION 'Say why % is no document', tab; END IF;
+    EXECUTE format('COMMENT ON TABLE %s IS %L', tab, 'No document: ' || reason);
+END $$;
 COMMIT;

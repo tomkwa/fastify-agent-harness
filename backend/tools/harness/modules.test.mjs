@@ -60,7 +60,8 @@ const notes = {
     'ALTER DEFAULT PRIVILEGES FOR ROLE notes_owner IN SCHEMA notes GRANT USAGE, SELECT ON SEQUENCES TO notes_app;',
     'ALTER DEFAULT PRIVILEGES FOR ROLE notes_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;',
   ].join('\n'),
-  migration: 'BEGIN;\nSET LOCAL ROLE notes_owner;\nCREATE TABLE notes.notes (id text PRIMARY KEY);\n  create table notes.tags (id text PRIMARY KEY);\nCOMMIT;\n',
+  migration: 'BEGIN;\nSET LOCAL ROLE notes_owner;\nCREATE TABLE notes.notes (id text PRIMARY KEY);\n  create table notes.tags (id text PRIMARY KEY);\n' +
+    "SELECT documents.is_module('notes');\nSELECT documents.is_document('notes.notes');\nSELECT documents.is_no_document('notes.tags', 'Filled by hand');\nCOMMIT;\n",
 };
 
 // Each block is one step of .agents/skills/create-module/SKILL.md, in that order.
@@ -195,7 +196,7 @@ void test('the database test provisions the synthetic login and probes every pai
   // Each login: 7 denials per foreign table, 1 per foreign module, 2 per own table and 3 for its own role and DDL.
   // PostgreSQL reports the tables, however a migration spells them. Both known ones show that none is skipped.
   const tables = names.map((name) => output.match(new RegExp(`^PASS read    ${name}_app → `, 'gm')).length);
-  assert.match(output, /PASS read {4}notes_app → notes\.notes\nPASS read {4}notes_app → notes\.tags\n/);
+  assert.match(output, /PASS read {4}notes_app → notes\.notes\n[^]*PASS read {4}notes_app → notes\.tags\n/);
   const total = tables.reduce((sum, count) => sum + count, 0);
   const expected = tables.reduce((sum, own) => sum + 7 * (total - own) + (names.length - 1) + 2 * own + 3, 0);
   assert.match(output, new RegExp(`PASS DB      ${expected} forbidden operations rejected .* for ${names.length} logins`));
@@ -258,6 +259,11 @@ broken('a route outside the contract', () => {
 broken('a table the permission test would not probe', without('db/migrations/notes/001-notes.sql', (s) =>
   s.replace('CREATE TABLE notes.notes', 'CREATE TABLE public.notes')),
   /Module notes is not fully connected: table public\.notes is outside schema notes, so pnpm test:db would not probe it/);
+for (const kind of ['document', 'no_document']) {
+  broken('a table that is neither a document, nor a part, nor a named exception: is_' + kind, without('db/migrations/notes/001-notes.sql', (s) =>
+    s.replace(new RegExp(`SELECT documents\\.is_${kind}\\(.*\n`), '')),
+    /Module notes is not fully connected: table notes\.\w+ is not declared, so a save could change it unseen/);
+}
 broken('no table at all', without('db/migrations/notes/001-notes.sql', (s) => s.replaceAll(/CREATE TABLE[^;]*;/gi, '')),
   /Module notes is not fully connected: no CREATE TABLE notes\.<table>, so pnpm test:db has nothing to probe/);
 broken('not wired by the application', without('apps/api/src/app.ts', (s) =>
