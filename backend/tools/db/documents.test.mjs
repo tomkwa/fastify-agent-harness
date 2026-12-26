@@ -29,7 +29,7 @@ const schema = `
   SELECT documents.is_document('shop.brands'), documents.is_part('shop.logos', 'shop.brands', 'brand');
   INSERT INTO shop.skus VALUES ('taken');
   CREATE TABLE shop.goods (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100,
-    stock int NOT NULL DEFAULT 1000 CHECK (stock >= 0), synced_at timestamptz);
+    stock int NOT NULL DEFAULT 1000 CHECK (stock >= 0), synced_at timestamptz, label text GENERATED ALWAYS AS (upper(name)) STORED);
   CREATE TABLE shop.holds (id uuid PRIMARY KEY, good_id uuid NOT NULL);
   CREATE TABLE shop.sales (id uuid PRIMARY KEY, good_id uuid NOT NULL);
   SELECT documents.is_document('shop.orders'), documents.is_part('shop.refunds', 'shop.orders', 'order_id');
@@ -267,19 +267,23 @@ void test('every save locks its documents in the same order, whichever of them i
 });
 
 void test('a circle with an import does not reach the person: the save starts again', async () => {
-  const [a, b] = [await product(), await product()].sort();
   const other = new Client(url.replace('shop_app:shop', 'importer:importer'));
   await other.connect();
   try {
-    await other.query('BEGIN');
-    await other.query('SELECT FROM shop.products WHERE id = $1 FOR UPDATE', [b]);
-    // It holds A and waits for B.
-    const saved = code(take(a, await products().open(a), b, 6));
-    await until(async () => (await q("SELECT FROM pg_locks WHERE NOT granted")).length > 0);
-    await other.query('SELECT FROM shop.products WHERE id = $1 FOR UPDATE', [a]);
-    await other.query('COMMIT');
-    assert.equal(await saved, 'ok');
-    assert.deepEqual([(await row('products', a)).stock, (await row('products', b)).stock], [16, 4]);
+    // PostgreSQL chooses whom it ends. On a busy machine it may be the import, and then the test tries again.
+    for (let ended; ended !== 'save';) {
+      const [a, b] = [await product(), await product()].sort();
+      const seen = await products().open(a);
+      await other.query('BEGIN');
+      await other.query('SELECT FROM shop.products WHERE id = $1 FOR UPDATE', [b]);
+      // It holds A and waits for B.
+      const saved = code(take(a, seen, b, 6));
+      await until(async () => (await q('SELECT FROM pg_locks WHERE NOT granted')).length > 0);
+      ended = await code(other.query('SELECT FROM shop.products WHERE id = $1 FOR UPDATE', [a])) === 'ok' ? 'save' : 'import';
+      await other.query('COMMIT');
+      assert.equal(await saved, 'ok');
+      assert.deepEqual([(await row('products', a)).stock, (await row('products', b)).stock], [16, 4]);
+    }
   } finally {
     await other.end();
   }

@@ -12,7 +12,9 @@ GRANT USAGE ON SCHEMA documents TO billing_owner;
 CREATE FUNCTION documents.next_version() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     live text[] := TG_ARGV[0];
-    counters text[] := '{version,live_version,live_written_by}';
+    -- PostgreSQL fills a generated column after this trigger, and it changes only together with the others.
+    counters text[] := '{version,live_version,live_written_by}'
+        || ARRAY(SELECT attname::text FROM pg_attribute WHERE attrelid = TG_RELID AND attgenerated <> '');
 BEGIN
     IF TG_OP = 'INSERT' THEN
         NEW.version := 1;
