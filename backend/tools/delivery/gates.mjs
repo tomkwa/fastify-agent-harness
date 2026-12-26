@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { relative } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { digest, ensure } from './protocol.mjs';
 
@@ -27,10 +27,12 @@ if (import.meta.url.endsWith('?node') && process.env.NODE_OPTIONS === reporter) 
 const byFile = (a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
 
 // Report actual test events only. An empty file gets an implicit pass in
-// node:test, even when the name filter matched no tests.
+// node:test under its own path, even when the name filter matched no tests.
+// Older releases of Node 24 send neither the entry file nor the parent of a test, but a parent always comes right
+// after its last subtest.
 async function* nodeReport(events) {
   const cases = [];
-  const parents = new Set();
+  let depth = 0;
   for await (const { type, data } of events) {
     if (type === 'test:summary' && !data.file) {
       yield JSON.stringify({ cases: cases.sort(byFile), success: data.success, cancelled: data.counts.cancelled });
@@ -38,15 +40,16 @@ async function* nodeReport(events) {
     if (!['test:pass', 'test:fail'].includes(type)) {
       continue;
     }
-    if (!data.entryFile && type === 'test:pass') {
+    const isParent = depth > data.nesting;
+    depth = data.nesting;
+    if (type === 'test:pass' && resolve(data.name) === data.file) {
       continue;
     }
-    parents.add(data.entryFile + ':' + data.parentId);
     const error = data.details.error;
     if (error?.failureType === 'subtestsFailed') {
       continue;
     }
-    if (!error && (data.details.type === 'suite' || parents.has(data.entryFile + ':' + data.testId))) {
+    if (!error && (data.details.type === 'suite' || isParent)) {
       continue;
     }
     cases.push({

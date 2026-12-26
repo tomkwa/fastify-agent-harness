@@ -68,6 +68,20 @@ function denied(result) {
   return result.hookSpecificOutput.permissionDecisionReason;
 }
 
+void test('a root reached through a link has the same rules, and a link from outside does not avoid them', (t) => {
+  const { edit, cwd, git } = fixture(t);
+  const alias = cwd + ' alias';
+  symlinkSync(cwd, alias);
+  t.after(() => rmSync(alias, { force: true }));
+  git('switch', '-qc', 'feature/links');
+  for (const from of [cwd, alias]) {
+    assert.deepEqual(edit('claude', { cwd: from, ...write(join(from, '.features/links/PLAN.md')) }), {});
+    assert.deepEqual(edit('claude', { cwd: from, ...write('.features/links/PLAN.md') }), {});
+    denied(edit('claude', { cwd: from, ...write(join(from, 'packages/orders/src/price.ts')) }));
+    denied(edit('claude', { cwd: from, ...write(join(from, '../secret.ts')) }));
+  }
+});
+
 void test('on main each configured client blocks product edits and directs the parent to factory', (t) => {
   const { edit, cwd } = fixture(t);
   for (const [client, event] of [

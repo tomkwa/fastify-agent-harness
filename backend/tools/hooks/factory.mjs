@@ -34,7 +34,8 @@ function product(path) {
   );
 }
 
-// Check both names, including new files created through a linked parent directory.
+// Check both names, including new files created through a linked parent directory. A name that is outside only because
+// the root itself was reached through a link, such as /var on macOS, says nothing.
 function targets(cwd, path) {
   const file = resolve(cwd, path);
   let existing = file;
@@ -42,7 +43,8 @@ function targets(cwd, path) {
     existing = dirname(existing);
   }
   const actual = resolve(realpathSync(existing), relative(existing, file));
-  return [file, actual].map((p) => relative(root, p).replaceAll('\\', '/'));
+  const [named, real] = [file, actual].map((p) => relative(root, p).replaceAll('\\', '/'));
+  return named.startsWith('../') && !real.startsWith('../') ? [real] : [named, real];
 }
 
 function guard() {
