@@ -16,7 +16,7 @@ export type Versioned<Doc> = Doc & { readonly version: string; readonly effects:
 export interface Options {
   // A line for the log. It never contains the connection.
   readonly report: (problem: string) => void;
-  // How often this server looks for effects that were left unfinished, in milliseconds.
+  // How often this server looks for effects that were left unfinished, in milliseconds. The first time is at the start.
   readonly retryEvery: number;
 }
 interface State {
@@ -142,9 +142,13 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     }
     retrying = undefined;
   }
-  const timer = setInterval(() => {
-    retrying ??= retry();
-  }, retryEvery);
+  let timer: NodeJS.Timeout | undefined;
+  if (Object.keys(perform).length) {
+    retrying = retry();
+    timer = setInterval(() => {
+      retrying ??= retry();
+    }, retryEvery);
+  }
 
   // PostgreSQL breaks a circle of transactions that wait for each other, such as an import and a save, by ending one of
   // them. That one wrote nothing, so it starts again.

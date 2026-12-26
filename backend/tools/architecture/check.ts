@@ -213,6 +213,7 @@ for (const name of valid) {
     'GRANT USAGE ON SCHEMA ' + name + ' TO ' + paths.login,
     'ALTER DEFAULT PRIVILEGES FOR ROLE ' + paths.owner + ' IN SCHEMA ' + name,
   ]);
+  lacking('db/01-documents.sql', ['GRANT USAGE ON SCHEMA documents TO ' + paths.owner]);
   lacking('db/compose-init.sql', ['ALTER ROLE ' + paths.login + ' PASSWORD']);
   lacking('compose.yaml', [paths.password]);
   const own = tables.get(name) ?? [];

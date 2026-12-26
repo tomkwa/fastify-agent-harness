@@ -44,7 +44,7 @@ const schema = `
 
 const never = 3_600_000;
 let q, url, servers, stop, closed;
-// One server. Without `retryEvery` it never looks for unfinished effects by itself.
+// One server. Without `retryEvery` it looks for unfinished effects only when it starts.
 const open = (pay, retryEvery = never, report = () => {}) => openDocuments(url, 'shop', { pay }, { retryEvery, report });
 // A server that lives as long as its test, so it never touches the effects of the next one.
 function server(t, ...options) {
@@ -839,6 +839,30 @@ void test('two servers on one effect: whoever writes the result first is right, 
   second.calls[0].reject(new Error('Too late'));
   await sleep(50);
   assert.deepEqual([(await effectOf(paid)).status, lines.length], ['done', 1]);
+});
+
+void test('a server finishes what was left behind as soon as it starts, and a module without effects never asks', async (t) => {
+  const [left] = await leave(t, [{}]);
+  server(t, async () => {});
+  await until(async () => (await effectOf(left)).status === 'done');
+  const lines = [];
+  // Billing has no effects of its own, so it may not even have the table.
+  const quiet = openDocuments(url, 'nowhere', {}, { retryEvery: 5, report: (line) => lines.push(line) });
+  await sleep(100);
+  await quiet.close();
+  assert.deepEqual(lines, []);
+});
+
+void test('an idle connection that PostgreSQL ends is reported and the server works on', async (t) => {
+  const lines = [];
+  const mine = server(t, async () => {}, never, (line) => lines.push(line)).document('orders', async (tx) =>
+    tx.selectNoFrom((e) => e.fn('pg_backend_pid').as('pid')).executeTakeFirst());
+  const id = await order();
+  const { pid } = await mine.open(id);
+  await q('SELECT pg_terminate_backend($1)', pid);
+  await until(() => lines.length > 0);
+  assert.deepEqual(lines, ['Idle PostgreSQL connection lost.']);
+  assert.notEqual((await mine.open(id)).pid, pid);
 });
 
 void test('a server lost in the middle of a save does not hold the document for long', async () => {

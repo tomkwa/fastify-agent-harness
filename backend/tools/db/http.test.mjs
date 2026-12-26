@@ -90,7 +90,7 @@ const never = 3_600_000;
 void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) => {
   await temporaryDatabase(async ({ admin, urls }) => {
     await admin.query(audit);
-    // Unfinished effects stay so until a test starts a server that looks for them.
+    // After its start this server finishes no effect that a test leaves behind.
     const api = buildApi(urls, never);
     try {
       const base = await api.listen({ host: '127.0.0.1', port: 0 });
@@ -184,9 +184,12 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
 
       await t.test('backfills legacy orders and accepts a replay at zero discount', async () => {
         await persisted(urls, legacy);
-        // The migration cannot see the invoices of Billing, so it plans each of them again and Billing accepts its own.
-        await submit(legacy, legacy.amountCents, { invoice: 'waiting' });
-        await background(legacy.orderId, 'done');
+        // The migration cannot see the invoices of Billing, so it plans each of them again. The server finishes them as
+        // soon as it starts, and Billing accepts its own.
+        for (let i = 0; i < 500 && (await send('GET', at(legacy.orderId), {})).invoice !== 'issued'; i++) {
+          await delay(10);
+        }
+        await submit(legacy);
         await persisted(urls, legacy);
         await submit({ ...legacy, discountPct: 0 });
         await persisted(urls, legacy);
@@ -570,12 +573,18 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
       });
 
       await t.test('QTE-04 previews even when neither database is reachable', async (s) => {
-        const connect = s.mock.method(pg.Pool.prototype, 'connect');
+        const log = s.mock.method(process.stderr, 'write', () => true);
         const isolated = buildApi({
           orders: 'postgresql://127.0.0.1:1/orders',
           billing: 'postgresql://127.0.0.1:1/billing',
         });
         try {
+          // At the start the server looks for unfinished invoices, in vain.
+          while (!log.mock.callCount()) {
+            await delay(5);
+          }
+          log.mock.restore();
+          const connect = s.mock.method(pg.Pool.prototype, 'connect');
           const reply = await isolated.inject({ method: 'POST', url: '/orders/quote', payload: tie });
           assert.equal(reply.statusCode, 200);
           assert.deepEqual(reply.json(), { amountCents: 51 });

@@ -123,6 +123,7 @@ before(() => {
   edit('tsconfig.json', (s) => s.replace('"references": [', '"references": [\n    { "path": "./packages/notes" },'));
   // 3. Database roles, schema and grants, also for the Docker Compose bootstrap.
   edit('db/00-roles.sql', (s) => s.replace(/\nCOMMIT;\s*$/, '\n' + notes.roles + '\nCOMMIT;\n'));
+  edit('db/01-documents.sql', (s) => s.replace('GRANT USAGE', 'GRANT USAGE ON SCHEMA documents TO notes_owner;\nGRANT USAGE'));
   edit('db/compose-init.sql', (s) =>
     s.replace(/\n\\i /, "\n\\getenv notes_password NOTES_PASSWORD\nALTER ROLE notes_app PASSWORD :'notes_password';\n\\i ") +
     '\\i /opt/starter-db/migrations/notes/001-notes.sql\n');
@@ -223,6 +224,8 @@ const moved = (path) => () => {
 const roleLines = (s) => s.split('\n').filter((line) => !/\bnotes_|SCHEMA notes\b/.test(line)).join('\n');
 broken('no database role', without('db/00-roles.sql', roleLines),
   /\[ARCH-014\] db\/00-roles\.sql — Module notes is not fully connected: missing CREATE ROLE notes_owner NOLOGIN; CREATE ROLE notes_app LOGIN/);
+broken('no right to declare documents', without('db/01-documents.sql', (s) => s.replace(/GRANT USAGE [^;]* notes_owner;\n/, '')),
+  /\[ARCH-014\] db\/01-documents\.sql — Module notes is not fully connected: missing GRANT USAGE ON SCHEMA documents TO notes_owner/);
 broken('no package for a registered module', moved('packages/notes'),
   /\[ARCH-008\] tools\/architecture\/modules\.json — Module notes is registered but has no package in packages\/notes\./);
 broken('no root project reference', without('tsconfig.json', (s) => s.replace('\n    { "path": "./packages/notes" },', '')),

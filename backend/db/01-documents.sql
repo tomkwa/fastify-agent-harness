@@ -2,8 +2,9 @@
 -- Bootstrap, once, as cluster admin, after 00-roles.sql and before any migration.
 BEGIN;
 CREATE SCHEMA documents;
--- Only migration owners declare documents. The application logins need nothing here.
-GRANT USAGE ON SCHEMA documents TO orders_owner, billing_owner;
+-- Only migration owners declare documents, one line per module. The application logins need nothing here.
+GRANT USAGE ON SCHEMA documents TO orders_owner;
+GRANT USAGE ON SCHEMA documents TO billing_owner;
 
 -- Two counters. Live columns, such as stock, change by themselves and raise only live_version. A write that changes
 -- nothing raises neither, unless it asks for one more by writing a different number into the counter. A new row always

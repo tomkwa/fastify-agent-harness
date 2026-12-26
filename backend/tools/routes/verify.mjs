@@ -26,7 +26,7 @@ export async function observed(buildApi) {
   init.subscribe(attach);
   let api;
   try {
-    // One unreachable URL per registered module. Building the app opens no connection.
+    // One unreachable URL per registered module. The app only reports that it cannot look for unfinished effects.
     api = buildApi(Object.fromEntries(readModules().map(({ name }) => [name, 'postgresql://127.0.0.1:1/' + name])));
   } finally {
     init.unsubscribe(attach);
