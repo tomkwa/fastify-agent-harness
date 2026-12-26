@@ -86,6 +86,7 @@ void test('kill -9 in the middle of saving: every confirmed save is there once a
       }));
     } finally {
       clients.working = false;
+      await killing;
     }
     const kills = await killing;
     t.diagnostic(`${kills} kills, ${repeated} requests repeated`);

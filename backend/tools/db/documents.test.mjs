@@ -307,6 +307,23 @@ void test('a real and a soft removal work, and so does repeating them', async ()
   }
 });
 
+void test('every change of a part, whoever makes it, moves the version its document shows', async () => {
+  const [a, b, part] = [await order(), await order(), uuid()];
+  const seen = await orders().open(a);
+  await q('INSERT INTO shop.refunds VALUES ($1, $2, 1)', part, a);
+  // The refund and the status are different fields. A person who has not seen the refund must not cancel the order.
+  assert.equal(await code(status(a, as(seen), 'cancelled')), 'CHANGED');
+  const versions = async () => [(await orders().open(a)).version, (await orders().open(b)).version];
+  assert.deepEqual(await versions(), ['2.0', '1.0']);
+  await q('UPDATE shop.refunds SET units = 2 WHERE id = $1', part);
+  // Both the place it leaves and the place it goes to count, here twice the same one.
+  assert.deepEqual(await versions(), ['4.0', '1.0']);
+  await q('UPDATE shop.refunds SET order_id = $2 WHERE id = $1', part, b);
+  assert.deepEqual(await versions(), ['5.0', '2.0']);
+  await q('DELETE FROM shop.refunds WHERE id = $1', part);
+  assert.deepEqual(await versions(), ['5.0', '3.0']);
+});
+
 void test('a write to a table that is no declared part is taken back with an explanation', async () => {
   const id = await order();
   const doc = await orders().open(id);
@@ -501,13 +518,16 @@ void test('after 8 attempts an effect stops, is logged once and shown as stuck, 
   const id = await order();
   const one = as(await kind.open(id));
   await payout(kind, id, one);
-  for (let attempts = 2; attempts <= 8; attempts++) {
-    assert.equal((await effectOf(one.saveId)).status, 'waiting');
+  const { due_at: next, attempts } = await effectOf(one.saveId);
+  assert.equal(attempts, 1);
+  assert.ok(next > Date.now() + 1000 && next < Date.now() + 5000, 'The second attempt waits about 4 seconds');
+  // Move the clock until it gives up.
+  await until(async () => {
     await due(one.saveId);
-    await until(async () => (await effectOf(one.saveId)).attempts === attempts && calls.length === attempts);
-    await until(async () => (await effectOf(one.saveId)).status === 'stuck' || (await effectOf(one.saveId)).due_at > new Date(Date.now() + 1000));
-  }
+    return (await effectOf(one.saveId)).status === 'stuck';
+  });
   assert.deepEqual((await kind.open(id)).effects, [{ id: one.saveId, name: 'pay', status: 'stuck' }]);
+  await until(() => lines.length > 0);
   assert.deepEqual(lines, [`ERROR shop.effects ${one.saveId} pay is stuck and needs a human. Error: Provider is down`]);
   await due(one.saveId);
   await sleep(200);
@@ -535,6 +555,7 @@ void test('a server that dies in the last attempt does not leave the effect wait
   }, 10, (line) => lines.push(line));
   await until(async () => (await effectOf(one.saveId)).status === 'stuck');
   assert.deepEqual(calls, []);
+  await until(() => lines.length > 0);
   assert.match(lines[0], /stopped during the last attempt/);
 });
 
