@@ -45,6 +45,8 @@ async function probe(admin, url, module, tables) {
   try {
     const { rows } = await client.query('SELECT current_user AS role, session_user AS login');
     assert.deepEqual(rows, [{ role, login: role }]);
+    const declare = await client.query("SELECT has_schema_privilege('documents', 'USAGE') AS allowed");
+    assert.equal(declare.rows[0].allowed, false, 'Only migration owners declare documents');
     for (const table of own) {
       // The login reads exactly what the migration owner stored in its own tables.
       const sql = `SELECT * FROM ${table.sql} ORDER BY 1`;
@@ -81,7 +83,6 @@ async function probe(admin, url, module, tables) {
       await reject(`DELETE FROM ${table.sql}`, 'immutable ledger DELETE ' + table.label);
     }
     await reject(`SET ROLE ${owner}`, 'elevate to migration owner');
-    await reject(`SELECT documents.is_document('${own[0].label}')`, 'declare a document');
     await reject(`CREATE TABLE ${module.schema}.forbidden (id integer)`, 'DDL on own schema');
     await reject('CREATE TABLE public.forbidden (id integer)', 'DDL on public');
 

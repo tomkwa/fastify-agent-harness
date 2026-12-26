@@ -191,12 +191,12 @@ void test('the database test provisions the synthetic login and probes every pai
       assert.match(output, new RegExp(`PASS 42501  ${login}_app · switch module ${peer}\\n`));
     }
   }
-  // Each login: 7 denials per foreign table, 1 per foreign module, 2 per own table and 4 for its own role, documents and DDL.
+  // Each login: 7 denials per foreign table, 1 per foreign module, 2 per own table and 3 for its own role and DDL.
   // PostgreSQL reports the tables, however a migration spells them. Both known ones show that none is skipped.
   const tables = names.map((name) => output.match(new RegExp(`^PASS read    ${name}_app → `, 'gm')).length);
   assert.match(output, /PASS read {4}notes_app → notes\.notes\nPASS read {4}notes_app → notes\.tags\n/);
   const total = tables.reduce((sum, count) => sum + count, 0);
-  const expected = tables.reduce((sum, own) => sum + 7 * (total - own) + (names.length - 1) + 2 * own + 4, 0);
+  const expected = tables.reduce((sum, own) => sum + 7 * (total - own) + (names.length - 1) + 2 * own + 3, 0);
   assert.match(output, new RegExp(`PASS DB      ${expected} forbidden operations rejected .* for ${names.length} logins`));
 });
 

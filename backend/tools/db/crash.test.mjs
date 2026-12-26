@@ -44,10 +44,11 @@ void test('kill -9 in the middle of saving: every confirmed save is there once a
   await temporaryDatabase(async ({ admin, urls }) => {
     let server = await start(t, urls);
     let repeated = 0;
+    const clients = { working: true };
     // Everything a client may do: send, and when nobody answers send the very same thing again.
     async function save(method, path, version, body) {
       const headers = { 'content-type': 'application/json', 'idempotency-key': uuid(), ...(version && { 'if-match': `"${version}"` }) };
-      for (;;) {
+      while (clients.working) {
         const response = await fetch(server.base + path, { method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) })
           .then(async (reply) => ({ status: reply.status, body: await reply.json() }), () => undefined);
         if (response && response.status !== 500) {
@@ -57,11 +58,11 @@ void test('kill -9 in the middle of saving: every confirmed save is there once a
         repeated++;
         await sleep(20);
       }
+      throw new Error('Another client failed');
     }
     const people = 10;
     const orders = 6;
     const notes = 12;
-    const clients = { working: true };
     const killing = (async () => {
       let kills = 0;
       while (clients.working) {
