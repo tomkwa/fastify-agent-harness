@@ -26,11 +26,12 @@ async function availablePort() {
 
 const execute = promisify(execFile);
 const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
+const late = (file) => /\bdocuments\./.test(file.text);
 
 async function provision(admin, port, beforeMigration) {
   await admin.query(await sql('00-roles.sql'));
-  await admin.query(await sql('01-documents.sql'));
   const urls = {};
+  const files = [];
   // Every registered module, dependencies first. Only their login roles are provisioned here.
   for (const { name, login, migrations } of readModules(fileURLToPath(root))) {
     const password = secret();
@@ -38,11 +39,15 @@ async function provision(admin, port, beforeMigration) {
     await admin.query(`ALTER ROLE ${login} PASSWORD '${password}'`);
     urls[name] = `postgresql://${login}:${password}@${host}:${port}/postgres`;
     const path = migrations.slice('db/'.length) + '/';
-    const files = await readdir(new URL('db/' + path, root));
-    for (const file of files.filter((f) => f.endsWith('.sql')).sort()) {
-      await beforeMigration?.(admin, path + file);
-      await admin.query(await sql(path + file));
+    for (const file of (await readdir(new URL('db/' + path, root))).filter((f) => f.endsWith('.sql')).sort()) {
+      files.push({ name: path + file, text: await sql(path + file) });
     }
+  }
+  // The order in which a database from before documents gets them. A new one may get 01-documents.sql first, as in Compose.
+  const documents = { name: '01-documents.sql', text: await sql('01-documents.sql') };
+  for (const { name, text } of [...files.filter((file) => !late(file)), documents, ...files.filter(late)]) {
+    await beforeMigration?.(admin, name);
+    await admin.query(text);
   }
   return urls;
 }
