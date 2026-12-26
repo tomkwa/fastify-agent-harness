@@ -100,22 +100,26 @@ export function openDocuments<DB, Effects = Record<never, never>>(
     look: (tx: Transaction<DB>, id: string) => Promise<Doc | undefined>,
     key = 'id',
   ) {
-    const versionNow = async (tx: Transaction<DB>, id: string, lock = sql``) =>
-      (await sql<{ version: string }>`SELECT version || '.' || live_version AS version
-        FROM ${sql.table(schema + '.' + table)} WHERE ${sql.ref(key)} = ${id} ${lock}`.execute(tx)).rows[0]?.version;
+    const rows = sql.table(schema + '.' + table);
+    // Whether this transaction wrote to the document comes from PostgreSQL, because a write that changes nothing keeps the version.
+    const stateNow = async (tx: Transaction<DB>, id: string, lock = sql``) =>
+      (await sql<{ version: string; written: boolean; liveWritten: boolean }>`
+        SELECT version || '.' || live_version AS version, xmin = pg_current_xact_id_if_assigned()::xid AS written,
+          live_written_by IS NOT DISTINCT FROM pg_current_xact_id_if_assigned() AS "liveWritten"
+        FROM ${rows} WHERE ${sql.ref(key)} = ${id} ${lock}`.execute(tx)).rows[0];
 
     // One snapshot, so nobody ever sees old data under a new version.
     const open = (id: string): Promise<Versioned<Doc> | undefined> =>
       db.transaction().setIsolationLevel('repeatable read').setAccessMode('read only').execute(async (tx) => {
         const doc = await look(tx, id);
-        const version = await versionNow(tx, id);
-        const { rows } = await sql<Effect>`
+        const state = await stateNow(tx, id);
+        const { rows: planned } = await sql<Effect>`
           SELECT id, name, status FROM ${effects} WHERE document = ${table + '/' + id} ORDER BY id`.execute(tx);
-        return doc && version ? { ...doc, version, effects: rows } : undefined;
+        return doc && state ? { ...doc, version: state.version, effects: planned } : undefined;
       });
 
     // Everything under one number happens once: the change, its effect and the number itself.
-    async function once(id: string, saveId: string, request: Array<unknown>, change: (change: Change<DB, Effects>) => Promise<void>) {
+    async function once(id: string, saveId: string, request: Array<unknown>, change: (change: Change<DB, Effects>, effect: { planned: boolean }) => Promise<void>) {
       const print = sql`sha256(convert_to(${JSON.stringify([table, id, ...request])}::jsonb::text, 'UTF8'))`;
       const effect = { planned: false };
       await db.transaction().setIsolationLevel('read committed').execute(async (tx) => {
@@ -137,7 +141,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
               VALUES (${saveId}, ${table + '/' + id}, ${name}, ${JSON.stringify(input)})`.execute(tx);
             effect.planned = true;
           },
-        });
+        }, effect);
       });
       if (effect.planned) {
         await attempt(saveId);
@@ -145,13 +149,8 @@ export function openDocuments<DB, Effects = Record<never, never>>(
       return open(id);
     }
 
-    async function changed(tx: Transaction<DB>, id: string, before?: string) {
-      const after = await versionNow(tx, id);
-      if (after === before) {
-        throw new Error(`The save did not change ${table}. Is the table it wrote to declared with documents.is_part?`);
-      }
-      return after;
-    }
+    const forgotten = () =>
+      new Error(`The save wrote nothing to ${table}. Is the table it wrote to declared with documents.is_part?`);
 
     return {
       open,
@@ -172,7 +171,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
           const { tx } = change;
           // There is no row to wait for yet.
           await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schema + '.' + table + '/' + id}, 0))`.execute(tx);
-          if (await versionNow(tx, id, sql`FOR UPDATE`)) {
+          if (await stateNow(tx, id, sql`FOR UPDATE`)) {
             const existing = await look(tx, id);
             if (!existing) {
               throw refuse('CHANGED');
@@ -181,7 +180,9 @@ export function openDocuments<DB, Effects = Record<never, never>>(
             return;
           }
           await write(change);
-          await changed(tx, id);
+          if (!(await stateNow(tx, id))?.written) {
+            throw forgotten();
+          }
         }),
 
       save: (
@@ -191,23 +192,30 @@ export function openDocuments<DB, Effects = Record<never, never>>(
         input: unknown,
         write: (change: Change<DB, Effects> & { readonly doc: Doc }) => Promise<void>,
       ) =>
-        once(id, saveId, [operation, input, version], async (change) => {
+        once(id, saveId, [operation, input, version], async (change, effect) => {
           const { tx } = change;
-          const before = await versionNow(tx, id, sql`FOR UPDATE`);
+          const before = await stateNow(tx, id, sql`FOR UPDATE`);
           const doc = await look(tx, id);
           if (!before || !doc) {
             throw refuse('NOT_FOUND');
           }
           const [seen, seenLive] = version.split('.');
-          const [now, nowLive] = before.split('.');
+          const [now, nowLive] = before.version.split('.');
           if (seen !== now) {
             throw refuse('CHANGED');
           }
           await write({ ...change, doc });
-          const after = await changed(tx, id, before);
-          // Live columns may move while a person edits the rest. Only a save that changes them itself has to know their latest value.
-          if (seenLive !== nowLive && after?.split('.')[1] !== nowLive) {
+          const after = await stateNow(tx, id);
+          if (after && !after.written) {
+            throw forgotten();
+          }
+          // Live columns may move while a person edits the rest. Only a save that writes them itself has to know their latest value.
+          if (seenLive !== nowLive && after?.liveWritten !== false) {
             throw refuse('CHANGED');
+          }
+          // An effect counts as a change, so nobody plans the same one again from the same screen.
+          if (effect.planned && after?.version === before.version) {
+            await sql`UPDATE ${rows} SET version = version + 1 WHERE ${sql.ref(key)} = ${id}`.execute(tx);
           }
         }),
     };

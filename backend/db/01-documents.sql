@@ -5,26 +5,38 @@ CREATE SCHEMA documents;
 -- Only migration owners declare documents. The application logins need nothing here.
 GRANT USAGE ON SCHEMA documents TO orders_owner, billing_owner;
 
--- Two counters. Live columns, such as stock, change by themselves and raise only live_version.
+-- Two counters. Live columns, such as stock, change by themselves and raise only live_version. A write that changes
+-- nothing raises neither, unless it asks for one more by writing a different number into the counter.
 CREATE FUNCTION documents.next_version() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     live text[] := TG_ARGV[0];
-    counters text[] := '{version,live_version}';
-    others_changed boolean := to_jsonb(NEW) - live - counters IS DISTINCT FROM to_jsonb(OLD) - live - counters;
-    live_changed boolean := NEW.live_version <> OLD.live_version
-        OR EXISTS (SELECT FROM unnest(live) AS c WHERE to_jsonb(NEW) -> c IS DISTINCT FROM to_jsonb(OLD) -> c);
+    counters text[] := '{version,live_version,live_written_by}';
 BEGIN
-    NEW.version := OLD.version + (others_changed OR NOT live_changed)::integer;
-    NEW.live_version := OLD.live_version + live_changed::integer;
+    NEW.version := OLD.version + (NEW.version <> OLD.version
+        OR to_jsonb(NEW) - live - counters IS DISTINCT FROM to_jsonb(OLD) - live - counters)::integer;
+    NEW.live_version := OLD.live_version + (NEW.live_version <> OLD.live_version
+        OR EXISTS (SELECT FROM unnest(live) AS c WHERE to_jsonb(NEW) -> c IS DISTINCT FROM to_jsonb(OLD) -> c))::integer;
     RETURN NEW;
 END $$;
 
+-- A save that writes a live column has to know its latest value, also when it writes the value that is already there.
+CREATE FUNCTION documents.live_written() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.live_written_by := pg_current_xact_id();
+    RETURN NEW;
+END $$;
+
+-- Adding 0 when nothing changed in the part still shows that this save wrote to the document.
 CREATE FUNCTION documents.touch() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-    touch text := format('UPDATE %s SET %s WHERE id = ($1).%I', TG_ARGV[0], TG_ARGV[2], TG_ARGV[1]);
+    via text := TG_ARGV[1];
+    touch text := format('UPDATE %1$s SET %2$I = %2$I + $2 WHERE id = ($1).%3$I', TG_ARGV[0], TG_ARGV[2], via);
+    changed integer := (NEW IS DISTINCT FROM OLD)::integer;
 BEGIN
-    IF TG_OP <> 'INSERT' THEN EXECUTE touch USING OLD; END IF;
-    IF TG_OP <> 'DELETE' THEN EXECUTE touch USING NEW; END IF;
+    IF TG_OP = 'DELETE' OR TG_OP = 'UPDATE' AND to_jsonb(NEW) -> via IS DISTINCT FROM to_jsonb(OLD) -> via THEN
+        EXECUTE touch USING OLD, changed;
+    END IF;
+    IF TG_OP <> 'DELETE' THEN EXECUTE touch USING NEW, changed; END IF;
     RETURN NULL;
 END $$;
 
@@ -51,7 +63,9 @@ END $$;
 -- Grant every other column it changes by name: GRANT UPDATE (price) ON shop.products TO shop_app;
 CREATE FUNCTION documents.is_document(tab regclass, live text[] DEFAULT '{}') RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-    EXECUTE format('ALTER TABLE %s ADD COLUMN version integer NOT NULL DEFAULT 1, ADD COLUMN live_version integer NOT NULL DEFAULT 0', tab);
+    EXECUTE format('ALTER TABLE %s ADD COLUMN version integer NOT NULL DEFAULT 1, ADD COLUMN live_version integer NOT NULL DEFAULT 0, ADD COLUMN live_written_by xid8', tab);
+    EXECUTE format('CREATE TRIGGER live BEFORE UPDATE OF %s ON %s FOR EACH ROW EXECUTE FUNCTION documents.live_written()',
+        (SELECT string_agg(quote_ident(c), ', ') FROM unnest(live || '{live_version}') AS c), tab);
     EXECUTE format('CREATE TRIGGER version BEFORE UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION documents.next_version(%L)', tab, live);
     EXECUTE format('GRANT UPDATE (version, live_version) ON %s TO %I', tab,
         (SELECT relnamespace::regnamespace || '_app' FROM pg_class WHERE oid = tab));
@@ -61,6 +75,6 @@ END $$;
 CREATE FUNCTION documents.is_part(tab regclass, of_document regclass, via name, live boolean DEFAULT false) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
     EXECUTE format('CREATE TRIGGER touch AFTER INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION documents.touch(%L, %L, %L)',
-        tab, of_document, via, CASE WHEN live THEN 'live_version = live_version + 1' ELSE 'version = version' END);
+        tab, of_document, via, CASE WHEN live THEN 'live_version' ELSE 'version' END);
 END $$;
 COMMIT;

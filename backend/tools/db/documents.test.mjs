@@ -33,6 +33,8 @@ const schema = `
   SELECT documents.is_document('shop.sales');
   GRANT UPDATE (status, deleted_at), DELETE ON shop.orders TO shop_app;
   GRANT UPDATE (name, price, stock) ON shop.products, shop.goods TO shop_app;
+  GRANT UPDATE (units) ON shop.refunds TO shop_app;
+  GRANT DELETE ON shop.goods TO shop_app;
   RESET ROLE;`;
 
 const never = 3_600_000;
@@ -316,12 +318,28 @@ void test('every change of a part, whoever makes it, moves the version its docum
   const versions = async () => [(await orders().open(a)).version, (await orders().open(b)).version];
   assert.deepEqual(await versions(), ['2.0', '1.0']);
   await q('UPDATE shop.refunds SET units = 2 WHERE id = $1', part);
-  // Both the place it leaves and the place it goes to count, here twice the same one.
-  assert.deepEqual(await versions(), ['4.0', '1.0']);
+  assert.deepEqual(await versions(), ['3.0', '1.0']);
   await q('UPDATE shop.refunds SET order_id = $2 WHERE id = $1', part, b);
-  assert.deepEqual(await versions(), ['5.0', '2.0']);
+  assert.deepEqual(await versions(), ['4.0', '2.0'], 'The place it leaves and the place it goes to');
   await q('DELETE FROM shop.refunds WHERE id = $1', part);
-  assert.deepEqual(await versions(), ['5.0', '3.0']);
+  assert.deepEqual(await versions(), ['4.0', '3.0']);
+});
+
+void test('a write that changes nothing raises no version, and a person who saves the same text again succeeds', async () => {
+  const [id, goodId, part] = [await order(), await good(), uuid()];
+  await q('INSERT INTO shop.refunds VALUES ($1, $2, 1)', part, id);
+  await q('INSERT INTO shop.holds VALUES ($1, $2)', part, goodId);
+  const versions = async () => [(await orders().open(id)).version, (await goods().open(goodId)).version];
+  const before = await versions();
+  await q('UPDATE shop.orders SET status = status, version = version WHERE id = $1', id);
+  await q('UPDATE shop.refunds SET units = units WHERE id = $1', part);
+  await q('UPDATE shop.goods SET stock = stock, price = price WHERE id = $1', goodId);
+  await q('UPDATE shop.holds SET good_id = good_id WHERE id = $1', part);
+  assert.equal(await code(status(id, as(await orders().open(id)), 'paid')), 'ok');
+  assert.equal(await code(orders().save(id, as(await orders().open(id)), 'units', {}, async ({ tx }) => {
+    await tx.updateTable('refunds').set({ units: 1 }).where('id', '=', part).execute();
+  })), 'ok', 'Also when only a part is written');
+  assert.deepEqual(await versions(), before);
 });
 
 void test('a write to a table that is no declared part is taken back with an explanation', async () => {
@@ -417,6 +435,22 @@ void test('live: a sync in the background and other holds do not disturb an edit
   assert.equal(await set(id, seen, { name: 'Winter' }), 'ok');
 });
 
+void test('live: an old screen is refused also when the stock came back to the value it shows', async () => {
+  const id = await good();
+  const seen = await goods().open(id);
+  await q('UPDATE shop.goods SET stock = 999 WHERE id = $1', id);
+  await q('UPDATE shop.goods SET stock = 1000 WHERE id = $1', id);
+  assert.equal(await set(id, seen, { stock: 1000 }), 'CHANGED');
+  assert.equal(await code(goods().save(id, as(seen), 'hold', {}, async ({ tx }) => {
+    await tx.insertInto('holds').values({ id: uuid(), good_id: id }).execute();
+  })), 'CHANGED', 'A live part counts too');
+  assert.equal(await code(goods().save(id, as(seen), 'remove', {}, async ({ tx }) => {
+    await tx.deleteFrom('goods').where('id', '=', id).execute();
+  })), 'CHANGED', 'So does removing it with the stock');
+  assert.equal(await set(id, seen, { name: 'Winter' }), 'ok');
+  assert.equal(await set(id, await goods().open(id), { stock: 1000 }), 'ok');
+});
+
 // Effects. The provider is outside the database, so it is only an array of the numbers it received.
 const paying = (documents) => documents.document('orders', readOrder);
 const payout = (kind, id, stamp) => kind.save(id, stamp, 'refund', {}, async ({ tx, later }) => {
@@ -448,6 +482,21 @@ void test('an effect is performed at once, under the number of its save, once fo
   assert.deepEqual(calls, [{ input: { cents: 200 }, saveId: one.saveId }]);
   assert.equal(first.refunds.length, 1);
   assert.deepEqual((await kind.open(id)).effects, [{ id: one.saveId, name: 'pay', status: 'done' }]);
+});
+
+void test('an effect is a change even when the document stays the same: two people cannot plan it from one screen', async (t) => {
+  const calls = [];
+  const kind = paying(server(t, async (_input, saveId) => {
+    calls.push(saveId);
+  }));
+  const id = await order();
+  const seen = await kind.open(id);
+  const pay = () => code(kind.save(id, as(seen), 'pay', {}, async ({ tx, later }) => {
+    await tx.updateTable('orders').set({ status: 'paid' }).where('id', '=', id).execute();
+    await later('pay', {});
+  }));
+  assert.deepEqual(count(await Promise.all([pay(), pay()])), { ok: 1, CHANGED: 1 });
+  assert.equal(calls.length, 1);
 });
 
 void test('a refused save plans nothing', async (t) => {
@@ -518,8 +567,8 @@ void test('after 8 attempts an effect stops, is logged once and shown as stuck, 
   const id = await order();
   const one = as(await kind.open(id));
   await payout(kind, id, one);
-  const { due_at: next, attempts } = await effectOf(one.saveId);
-  assert.equal(attempts, 1);
+  await until(async () => (await effectOf(one.saveId)).attempts === 1);
+  const { due_at: next } = await effectOf(one.saveId);
   assert.ok(next > Date.now() + 1000 && next < Date.now() + 5000, 'The second attempt waits about 4 seconds');
   // Move the clock until it gives up.
   await until(async () => {

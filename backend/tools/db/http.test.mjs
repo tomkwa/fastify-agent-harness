@@ -430,6 +430,7 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         const text = 'Dzwonić po 16 \u{1F600}';
         const first = await note(order.orderId, text, { version: '1.0' }, 200, shown(order, { note: text, version: '2.0' }));
         await view(order, { note: text, version: '2.0' });
+        await note(order.orderId, text, first, 200, first);
         await note(order.orderId, '', first, 200, shown(order, { version: '3.0' }));
         await persisted(urls, order);
         await writes(admin, order);
