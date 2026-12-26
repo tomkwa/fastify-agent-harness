@@ -98,7 +98,7 @@ void test('kill -9 in the middle of saving: every confirmed save is there once a
     const { rows } = await admin.query('SELECT version, note, count(*)::int AS orders FROM orders.orders GROUP BY 1, 2');
     assert.deepEqual(rows, [{ version: 1 + notes, note: 'Note ' + notes, orders: people * orders }]);
 
-    // An attempt cut in half is due again after a minute. Move the clock instead of waiting.
+    // An attempt cut in half is due again after 45 seconds. Move the clock instead of waiting.
     await admin.query("UPDATE orders.effects SET due_at = now() WHERE status = 'waiting'");
     await until(async () => (await admin.query("SELECT FROM orders.effects WHERE status <> 'done'")).rows.length === 0, 30);
     const invoices = await admin.query('SELECT count(*)::int AS n FROM billing.invoices WHERE amount_cents = 100');

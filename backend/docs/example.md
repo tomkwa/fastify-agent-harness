@@ -56,6 +56,6 @@ Orders importuje z `@app/billing` wyłącznie typ `Billing` i używa jednej meto
 | Baza faktur wraca, klient nic nie robi | — | Bez zmian | 1 na 90 centów |
 | Klient ponawia 100 centów i 10% | 200, `issued` | Bez zmian | Bez zmian |
 
-Serwer próbuje 8 razy przez około 6 godzin, zawsze pod tym samym numerem. Każda próba ma 45 sekund. Potem zamówienie pokazuje `stuck`, a w logu jest wiersz `ERROR`. [Jak wznowić](database.md#numery-zapisów-i-skutki). Pominięcie rabatu i jawne zero są równoważne. Zobacz [testy HTTP](../tools/db/http.test.mjs).
+Serwer próbuje 8 razy przez około 6 godzin, zawsze pod tym samym numerem. Każda próba ma 30 sekund. Potem zamówienie pokazuje `stuck`, a w logu jest wiersz `ERROR`. [Jak wznowić](database.md#numery-zapisów-i-skutki). Pominięcie rabatu i jawne zero są równoważne. Zobacz [testy HTTP](../tools/db/http.test.mjs).
 
 [Gdzie wprowadzać zmiany](../ARCHITECTURE.md#zanim-zmienisz-kod)

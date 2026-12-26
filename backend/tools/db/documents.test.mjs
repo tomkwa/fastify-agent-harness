@@ -705,7 +705,9 @@ void test('after 8 attempts an effect stops, is logged once and shown as stuck, 
   const id = await order();
   const one = as(await kind.open(id));
   await payout(kind, id, one);
-  await until(async () => (await effectOf(one.saveId)).attempts === 1);
+  // Until its end the attempt keeps the effect for 45 seconds.
+  await until(async () => (await q(
+    "SELECT FROM shop.effects WHERE id = $1 AND attempts = 1 AND due_at < now() + interval '20 seconds'", one.saveId)).length === 1);
   const { due_at: next } = await effectOf(one.saveId);
   assert.ok(next > Date.now() + 1000 && next < Date.now() + 5000, 'The second attempt waits about 4 seconds');
   // Move the clock until it gives up.
@@ -796,10 +798,10 @@ void test('an attempt without an answer gives up before another server may start
   t.mock.timers.enable({ apis: ['setTimeout'] });
   server(t, pay, 10, (line) => lines.push(line));
   await called(calls);
-  assert.ok((await effectOf(id)).due_at > Date.now() + 50_000, 'Nobody else starts it for a minute');
-  later(t, 45_000);
+  assert.ok((await effectOf(id)).due_at > Date.now() + 35_000, 'Nobody else starts it before this one gives up');
+  later(t, 30_000);
   await until(() => lines.length > 0);
-  assert.deepEqual(lines, [`ERROR shop.effects ${id} pay is stuck and needs a human. Error: No answer within 45 seconds`]);
+  assert.deepEqual(lines, [`ERROR shop.effects ${id} pay is stuck and needs a human. Error: No answer within 30 seconds`]);
   assert.equal((await effectOf(id)).status, 'stuck');
 });
 

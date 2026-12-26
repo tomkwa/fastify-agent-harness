@@ -42,8 +42,8 @@ interface Change<DB, Effects, Others> {
 
 // Attempts wait 4 s, 16 s, 64 s and so on, about 6 hours together. Payment providers may forget a number after 24 hours.
 const ATTEMPTS = 8;
-// An attempt has to end before its minute does. After a minute another server may start the same effect.
-const GIVE_UP = 45_000;
+// An attempt gives up well before its 45 seconds end. After them another server may start the same effect.
+const GIVE_UP = 30_000;
 // The answer to a person waits this long for an effect and then shows it as waiting.
 const ANSWER = 3000;
 // Closing waits this long for effects that have started. Another server repeats the ones that did not make it.
@@ -117,7 +117,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
   async function start(number?: string): Promise<boolean> {
     try {
       const { rows: [effect] } = await sql<Effect>`
-        UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '1 minute'
+        UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '45 seconds'
         WHERE id = (SELECT id FROM ${effects} WHERE status = 'waiting' AND due_at <= now() AND id <> ALL(${[...running.keys()]}::uuid[])
                       ${number ? sql`AND id = ${number}` : sql``}
                     ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
