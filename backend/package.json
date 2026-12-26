@@ -36,7 +36,7 @@
     "check:duplicates": "jscpd -c .jscpd.json packages/*/src apps/api/src --fail-on-empty --exit-code=1",
     "check:skills": "node tools/skills/sync.mjs --check",
     "skills:sync": "node tools/skills/sync.mjs",
-    "hooks:install": "lefthook install",
+    "hooks:install": "node tools/delivery/cli.mjs root && lefthook install",
     "test": "vitest run",
     "test:db": "tsc -b && node tools/db/test.mjs && node --test tools/db/documents.test.mjs",
     "test:hooks": "node --test tools/hooks/*.test.mjs",

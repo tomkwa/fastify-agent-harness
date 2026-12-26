@@ -46,6 +46,8 @@ function cmd(command, args, stdin = '', success = true) {
   return result.stdout + (success ? '' : result.stderr);
 }
 
+const from = (cwd, command, args, input) => spawnSync(command, args, { cwd, env, input, encoding: 'utf8', timeout: 20_000 });
+
 function event(agent, phase) {
   const cursor = agent === 'cursor';
   const file = agent === 'claude' ? '.claude/settings.json' : '.' + agent + '/hooks.json';
@@ -164,6 +166,30 @@ void test('A clean working tree does not trigger a retry, even when a check woul
   assert.equal(cmd('git', ['status', '--porcelain']), '');
   assert.deepEqual(invoke('codex', 'stop', { stop_hook_active: false }), {});
   rmSync(join(dir, '.git/fail'));
+});
+
+void test('agent hooks work in a template below the root of the repository, factory and Git hooks refuse in one sentence', () => {
+  const nested = join(dir, 'services/back end');
+  mkdirSync(join(nested, 'tools/hooks'), { recursive: true });
+  mkdirSync(join(nested, 'packages/orders/src'), { recursive: true });
+  for (const name of ['run.mjs', 'files.mjs']) {
+    copyFileSync(join(root, 'tools/hooks', name), join(nested, 'tools/hooks', name));
+  }
+  mkdirSync(join(nested, 'node_modules/.bin'), { recursive: true });
+  symlinkSync(join(root, 'node_modules/.bin/oxlint'), join(nested, 'node_modules/.bin/oxlint'));
+  const file = join(nested, 'packages/orders/src/a.ts');
+  writeFileSync(file, lintError);
+  const edited = JSON.stringify({ cwd: nested, tool_input: { command: '*** Begin Patch\n*** Update File: ' + file + '\n*** End Patch' } });
+  const { stdout } = from(join(nested, 'packages/orders'), 'sh', ['-c', event('codex', 'edit').command], edited);
+  assert.match(stdout, /no-debugger/);
+
+  const cli = [join(root, 'tools/delivery/cli.mjs'), 'root'];
+  const refused = from(nested, process.execPath, cli);
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stderr, '[FACTORY] Factory and the Git hooks work only when the template is the root of its own Git repository, see README.md.\n');
+  assert.equal(from(dir, process.execPath, cli).status, 0);
+  assert.match(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts['hooks:install'], /^node tools\/delivery\/cli\.mjs root && /);
+  rmSync(join(dir, 'services'), { recursive: true });
 });
 
 void test('Git pre-commit rejects lint and pre-push propagates the project result', () => {

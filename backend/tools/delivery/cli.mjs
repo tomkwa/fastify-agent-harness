@@ -246,10 +246,20 @@ function proseOnly(base) {
   };
 }
 
+// Without Git the commands report their own missing file.
+function nested() {
+  const { status: code, stdout } = spawnSync('git', ['rev-parse', '--show-prefix'], { encoding: 'utf8' });
+  return code === 0 && stdout.trim() !== '';
+}
+
 async function main() {
+  ensure(!nested(), 'Factory and the Git hooks work only when the template is the root of its own Git repository, see README.md.');
   switch (cmd) {
     case 'help':
       process.stdout.write(usage + '\n');
+      return;
+    // Only the check above, for pnpm hooks:install.
+    case 'root':
       return;
     case 'new':
       start();
