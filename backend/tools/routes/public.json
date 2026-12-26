@@ -4,7 +4,10 @@
     "path": "/orders",
     "ports": ["Orders.place", "Billing.issue"],
     "writes": ["INSERT orders.orders", "INSERT billing.invoices"],
-    "access": "write"
+    "access": "write",
+    "example": {
+      "bodies": [{ "orderId": "$new", "amountCents": 101 }, { "orderId": "$new", "amountCents": 102 }]
+    }
   },
   "orders.open": {
     "method": "GET",
@@ -18,7 +21,11 @@
     "path": "/orders/:orderId/note",
     "ports": ["Orders.note"],
     "writes": ["UPDATE orders.orders"],
-    "access": "write"
+    "access": "write",
+    "example": {
+      "document": "INSERT INTO orders.orders (id, amount_cents, original_amount_cents, discount_pct) VALUES ('$new', 100, 100, 0)",
+      "bodies": [{ "note": "Ala" }, { "note": "Ola" }]
+    }
   },
   "orders.quote": {
     "method": "POST",

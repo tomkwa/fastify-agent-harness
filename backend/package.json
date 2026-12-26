@@ -65,7 +65,7 @@
     "dev": "tsc -b && node tools/db/serve.mjs",
     "start": "node apps/api/dist/server.js",
     "flow": "node tools/flow/cli.mjs",
-    "test:http": "tsc -b && node tools/context/scenarios.mjs tools/db/http.test.mjs tools/db/http-negative.test.mjs tools/db/price-owner.test.mjs tools/db/crash.test.mjs",
+    "test:http": "tsc -b && node tools/context/scenarios.mjs tools/db/http.test.mjs tools/db/http-negative.test.mjs tools/db/price-owner.test.mjs tools/db/crash.test.mjs tools/db/accidents.test.mjs",
     "test:flow": "node --test tools/flow/*.test.mjs",
     "check:flow": "node tools/flow/check.mjs",
     "factory": "node tools/delivery/cli.mjs",

@@ -68,6 +68,24 @@ for (const [name, add] of [
     assert.throws(() => compare(routes,approved,flows,actual), /Fastify registered/);
   });
 }
+void test('a route that saves needs an example for the common accidents', () => {
+  const run = (change, key = 'POST /orders') => {
+    const [method, path] = key.split(' ');
+    const rule = { ...approved['orders.place'], method, path, ...change };
+    compare([{ ...routes[0], key }], { 'orders.place': rule }, [{ ...flows[0], method, path }], [key]);
+  };
+  const { bodies } = approved['orders.place'].example;
+  const document = "INSERT INTO orders.orders (id) VALUES ('$new')";
+  run({});
+  run({ example: { bodies, document } }, 'PUT /orders/:orderId');
+  for (const [example, key] of [
+    [undefined], [{}], [{ bodies: [bodies[0]] }], [{ bodies: [bodies[0], bodies[0]] }], [{ bodies, document }],
+    [{ bodies }, 'POST /orders/:orderId/notes'], [{ bodies }, 'PUT /settings'], [{ bodies, document }, 'GET /orders/:orderId'],
+  ]) {
+    assert.throws(() => run({ example }, key), /common accidents/);
+  }
+});
+
 void test('detects an absent route, incomplete TS or matching drift on both sides', () => {
   compare(routes,approved,flows,['POST /orders']);
   assert.throws(() => compare(routes,approved,flows,[]), /Fastify registered/);

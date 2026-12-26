@@ -79,6 +79,13 @@ export function compare(routes, policy, flows, actual, read = (file) => readFile
       && isDeepStrictEqual(writes, rule.writes), id + ' differs from the approved path, ports or writes. Inspect pnpm flow ' + key + '.');
     requireRule(['pure', 'read', 'write'].includes(rule.access) &&
       (rule.access === 'write' || !writes.length), id + ' violates its declared access.');
+    if (rule.access === 'write') {
+      const { bodies, document } = rule.example ?? {};
+      const names = rule.method !== 'POST' || rule.path.includes(':');
+      requireRule(rule.method !== 'GET' && bodies?.length === 2 && !isDeepStrictEqual(...bodies) && names === (typeof document === 'string'),
+        id + ' saves, so the common accidents have to run on it. Give it in tools/routes/public.json an example with two different' +
+        ' valid bodies' + (names ? ' and with document: the SQL that inserts one sample, with $new as its id.' : '.'));
+    }
     if (rule.access === 'pure') {
       const first = flow.steps.find((s) => s.kind === 'port');
       const calls = flow.steps.filter((s) => s.kind === 'call');
