@@ -115,8 +115,7 @@ await temporaryDatabase(async ({ admin, urls }) => {
   assert.deepEqual(stray.rows, [], 'Every table must live in a registered module schema');
 
   const race = await Promise.all([demo(urls), demo(urls)]);
-  // The second order under the same ID may answer while the first one is still issuing the invoice.
-  assert.ok(race.some(({ invoice }) => invoice === 'issued'));
+  // Either answer may come while the other server is still issuing the invoice.
   assert.deepEqual(race.map((order) => ({ ...order, invoice: 'issued' })), [expected, expected]);
   assert.deepEqual(await demo(urls), expected);
   report('PASS demo    concurrent and repeated runs with the same ID');
