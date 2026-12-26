@@ -7,7 +7,7 @@ import { modulePaths, registry as manifest, registrySchema, validName } from './
 
 const read = <T>(file: string, schema: z.ZodType<T>): T =>
   schema.parse(JSON.parse(readFileSync(file, 'utf8')));
-const { modules } = read(manifest, registrySchema);
+const { modules, libraries } = read(manifest, registrySchema);
 function getPolicy(name: string) {
   const value = modules[name];
   if (!value) {
@@ -78,7 +78,7 @@ const only = (left: Array<string>, right: Array<string>) => left.filter((name) =
 if (!names.length) {
   fail('ARCH-008', manifest, 'Register each package exactly once and remove unregistered modules.');
 }
-for (const name of only(directoryNames('packages'), names)) {
+for (const name of only(directoryNames('packages'), [...names, ...libraries])) {
   fail('ARCH-008', 'packages/' + name, 'Module ' + name + ' has a package but no entry in ' + manifest + '.');
 }
 for (const name of only(names, directoryNames('packages'))) {
@@ -444,7 +444,7 @@ function inspect(file: string, owner: string, base: string) {
         fail('ARCH-001', loc, 'Relative path escapes this module. Use @app/<module> instead of ' + spec);
       }
       const local = target.slice((base + '/src/').length);
-      if (http && !['errors.js', 'pricing.js'].includes(local)) {
+      if (http && !['errors.js', 'order.js', 'pricing.js', 'saving.js'].includes(local)) {
         fail('ARCH-013', loc, 'Use only HTTP helpers. Receive the owner operation from routes.generated.ts.');
       }
       if (!api && !test && !facade && !internalEdge(relative, local, operation, typeOnly)) {
@@ -473,6 +473,12 @@ function inspect(file: string, owner: string, base: string) {
     }
     if (spec.startsWith('@app/')) {
       const target = spec.slice(5);
+      if (!api && libraries.includes(target)) {
+        if (!typeOnly && layer !== 'infrastructure') {
+          fail('ARCH-002', loc, 'Only the module factory opens documents. Elsewhere import the type.');
+        }
+        return;
+      }
       if (!allowed.has(target) || target === owner) {
         fail(
           'ARCH-001',
@@ -521,11 +527,11 @@ function inspect(file: string, owner: string, base: string) {
     }
     if (['pg', 'kysely'].includes(spec)) {
       const typedSql = operation?.[2] === 'postgres' && spec === 'kysely' && typeOnly;
-      if (api || test || (layer !== 'infrastructure' && !typedSql)) {
+      if (!typedSql) {
         fail(
           'ARCH-010',
           loc,
-          'Only the module factory opens a pool. Use import type from kysely in postgres.ts.',
+          'Only @app/documents connects to the database. Use import type from kysely in postgres.ts.',
         );
       }
       return;
@@ -682,7 +688,8 @@ for (const [base, owner] of [...names.map((n) => [modulePaths(n).package, n] as 
     );
   }
   const expected = owner ? getPolicy(owner).dependsOn : names;
-  const refs = config.references.map((r: { path: string }) => posix.join(base, r.path));
+  const isModule = (path: string) => !libraries.some((name) => path === 'packages/' + name || path === '@app/' + name);
+  const refs = config.references.map((r: { path: string }) => posix.join(base, r.path)).filter(isModule);
   if (
     !sameSet(
       refs,
@@ -695,7 +702,7 @@ for (const [base, owner] of [...names.map((n) => [modulePaths(n).package, n] as 
       'Match project references to the registered dependency graph: ' + expected.map((n) => modulePaths(n).package).join(', ') + '.',
     );
   }
-  const deps = Object.keys(p.dependencies).filter((k) => k.startsWith('@app/'));
+  const deps = Object.keys(p.dependencies).filter((k) => k.startsWith('@app/') && isModule(k));
   if (
     !sameSet(
       deps,

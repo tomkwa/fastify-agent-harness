@@ -16,6 +16,15 @@ export function httpErrors(invalid: string, conflicts: Readonly<Record<string, s
       case 'FST_ERR_CTP_INVALID_MEDIA_TYPE':
         void reply.code(415).send({ error: 'UNSUPPORTED_MEDIA_TYPE' });
         return;
+      case 'NOT_FOUND':
+        void reply.code(404).send({ error: 'NOT_FOUND' });
+        return;
+      case 'CHANGED':
+        void reply.code(412).send({ error: 'CHANGED' });
+        return;
+      case 'SAVE_ID_REUSED':
+        void reply.code(409).send({ error: 'SAVE_ID_REUSED' });
+        return;
       default:
         if (Object.hasOwn(conflicts, error.code)) {
           void reply.code(409).send({ error: conflicts[error.code] });

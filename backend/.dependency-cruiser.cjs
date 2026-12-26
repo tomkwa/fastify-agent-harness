@@ -1,4 +1,4 @@
-const { modules } = require('./tools/architecture/modules.json');
+const { modules, libraries } = require('./tools/architecture/modules.json');
 
 function deny(name, from, to, comment) {
   return { name, severity: 'error', from: { path: from }, to, comment };
@@ -56,14 +56,14 @@ module.exports = {
     deny(
       'ARCH-013-http',
       '^apps/api/src/routes/',
-      { path: '^apps/api/src/', pathNot: String.raw`^apps/api/src/(?:errors|pricing)\.ts$` },
+      { path: '^apps/api/src/', pathNot: String.raw`^apps/api/src/(?:errors|order|pricing|saving)\.ts$` },
       'Receive a single API method. Do not import another route, the composition root or generated wiring.',
     ),
     ...Object.entries(modules).map(([name, value]) =>
       deny(
         'ARCH-002-allowed-' + name,
         '^packages/' + name + '/',
-        { path: '^packages/', pathNot: '^packages/(' + [name, ...value.dependsOn].join('|') + ')/' },
+        { path: '^packages/', pathNot: '^packages/(' + [name, ...value.dependsOn, ...libraries].join('|') + ')/' },
         'Use the existing application orchestrator or move coordination into the app.',
       ),
     ),

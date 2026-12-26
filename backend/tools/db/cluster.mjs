@@ -29,6 +29,7 @@ const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
 
 async function provision(admin, port, beforeMigration) {
   await admin.query(await sql('00-roles.sql'));
+  await admin.query(await sql('01-documents.sql'));
   const urls = {};
   // Every registered module, dependencies first. Only their login roles are provisioned here.
   for (const { name, login, migrations } of readModules(fileURLToPath(root))) {

@@ -6,6 +6,20 @@
     "writes": ["INSERT orders.orders", "INSERT billing.invoices"],
     "access": "write"
   },
+  "orders.open": {
+    "method": "GET",
+    "path": "/orders/:orderId",
+    "ports": ["Orders.open"],
+    "writes": [],
+    "access": "read"
+  },
+  "orders.note": {
+    "method": "PUT",
+    "path": "/orders/:orderId/note",
+    "ports": ["Orders.note"],
+    "writes": ["UPDATE orders.orders"],
+    "access": "write"
+  },
   "orders.quote": {
     "method": "POST",
     "path": "/orders/quote",

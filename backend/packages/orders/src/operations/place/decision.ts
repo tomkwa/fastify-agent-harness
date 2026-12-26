@@ -11,10 +11,7 @@ export interface PricedOrder extends StoredPrice {
   readonly payableCents: Payable;
 }
 
-export function verifyReplay(order: PricedOrder, existing: StoredPrice | undefined): void {
-  if (!existing) {
-    return;
-  }
+export function verifyReplay(order: PricedOrder, existing: StoredPrice): void {
   if (
     existing.originalAmountCents !== order.originalAmountCents ||
     existing.discountPct !== order.discountPct ||

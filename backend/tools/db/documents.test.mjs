@@ -1,0 +1,549 @@
+// The accidents every save has to survive, on real PostgreSQL and with the rights an application login really has.
+// Refunds, products and dispatches live only here. The product code of the template has none of them.
+import assert from 'node:assert/strict';
+import { randomUUID as uuid } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { openDocuments } from '../../packages/documents/dist/index.js';
+import { temporaryDatabase } from './cluster.mjs';
+
+const schema = `
+  CREATE ROLE shop_owner NOLOGIN;
+  CREATE ROLE shop_app LOGIN PASSWORD 'shop';
+  CREATE SCHEMA shop AUTHORIZATION shop_owner;
+  GRANT USAGE ON SCHEMA shop TO shop_app;
+  ALTER DEFAULT PRIVILEGES FOR ROLE shop_owner IN SCHEMA shop GRANT SELECT, INSERT ON TABLES TO shop_app;
+  GRANT USAGE ON SCHEMA documents TO shop_owner;
+  SET ROLE shop_owner;
+  SELECT documents.is_module('shop');
+  CREATE TABLE shop.orders (id text PRIMARY KEY, bought int NOT NULL DEFAULT 4, status text NOT NULL DEFAULT 'paid', deleted_at timestamptz);
+  CREATE TABLE shop.refunds (id uuid PRIMARY KEY, order_id text NOT NULL REFERENCES shop.orders ON DELETE CASCADE, units int NOT NULL);
+  CREATE TABLE shop.dispatches (id uuid PRIMARY KEY, order_id text NOT NULL);
+  CREATE TABLE shop.products (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100, stock int NOT NULL DEFAULT 10);
+  CREATE TABLE shop.reservations (id uuid PRIMARY KEY, product_id uuid NOT NULL, qty int NOT NULL);
+  CREATE TABLE shop.skus (sku text PRIMARY KEY);
+  INSERT INTO shop.skus VALUES ('taken');
+  CREATE TABLE shop.goods (id uuid PRIMARY KEY, name text NOT NULL DEFAULT 'Shoes', price int NOT NULL DEFAULT 100,
+    stock int NOT NULL DEFAULT 1000 CHECK (stock >= 0), synced_at timestamptz);
+  CREATE TABLE shop.holds (id uuid PRIMARY KEY, good_id uuid NOT NULL);
+  CREATE TABLE shop.sales (id uuid PRIMARY KEY, good_id uuid NOT NULL);
+  SELECT documents.is_document('shop.orders'), documents.is_part('shop.refunds', 'shop.orders', 'order_id');
+  SELECT documents.is_document('shop.products'), documents.is_part('shop.reservations', 'shop.products', 'product_id');
+  SELECT documents.is_document('shop.goods', live => '{stock,synced_at}'), documents.is_part('shop.holds', 'shop.goods', 'good_id', live => true);
+  SELECT documents.is_document('shop.sales');
+  GRANT UPDATE (status, deleted_at), DELETE ON shop.orders TO shop_app;
+  GRANT UPDATE (name, price, stock) ON shop.products, shop.goods TO shop_app;
+  RESET ROLE;`;
+
+const never = 3_600_000;
+let q, url, servers, stop, closed;
+// One server. Without `retryEvery` it never looks for unfinished effects by itself.
+const open = (pay, retryEvery = never, report = () => {}) => openDocuments(url, 'shop', { pay }, { retryEvery, report });
+// A server that lives as long as its test, so it never touches the effects of the next one.
+function server(t, ...options) {
+  const documents = open(...options);
+  t.after(() => documents.close());
+  return documents;
+}
+before(() => new Promise((ready, fail) => {
+  closed = temporaryDatabase(async ({ admin }) => {
+    await admin.query(schema);
+    url = `postgresql://shop_app:shop@${admin.host}:${admin.port}/postgres`;
+    q = async (text, ...values) => (await admin.query(text, values)).rows;
+    servers = Array.from({ length: 10 }, () => open(async () => {}));
+    ready();
+    await new Promise((done) => {
+      stop = done;
+    });
+    await Promise.all(servers.map((documents) => documents.close()));
+  });
+  closed.catch(fail);
+}));
+after(async () => {
+  stop();
+  await closed;
+});
+
+const refundsOf = (tx, id) => tx.selectFrom('refunds').select(['id', 'units']).where('order_id', '=', id).orderBy('id').execute();
+async function readOrder(tx, id) {
+  const row = await tx.selectFrom('orders').select(['id', 'bought', 'status']).where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
+  return row && { ...row, refunds: await refundsOf(tx, id) };
+}
+async function readProduct(tx, id) {
+  const row = await tx.selectFrom('products').select(['name', 'price', 'stock']).where('id', '=', id).executeTakeFirst();
+  const reserved = await tx.selectFrom('reservations').select('qty').where('product_id', '=', id).execute();
+  return row && { ...row, reserved: reserved.reduce((sum, { qty }) => sum + qty, 0) };
+}
+const orders = (i = 0) => servers[i % 10].document('orders', readOrder);
+const products = (i = 0) => servers[i % 10].document('products', readProduct);
+const goods = () => servers[0].document('goods', (tx, id) =>
+  tx.selectFrom('goods').select(['name', 'price', 'stock']).where('id', '=', id).executeTakeFirst());
+const sales = () => servers[1].document('sales', (tx, id) => tx.selectFrom('sales').select('good_id').where('id', '=', id).executeTakeFirst());
+
+const code = (promise) => promise.then(() => 'ok', (error) => error.code ?? error.message);
+const count = (list) => Object.fromEntries([...new Set(list)].map((x) => [x, list.filter((y) => y === x).length]));
+const row = async (table, id) => (await q(`SELECT * FROM shop.${table} WHERE id = $1`, id))[0];
+const add = (table) => async () => {
+  const id = uuid();
+  await q(`INSERT INTO shop.${table} (id) VALUES ($1)`, id);
+  return id;
+};
+const [order, product, good] = ['orders', 'products', 'goods'].map(add);
+const units = async (id) => Number((await q('SELECT coalesce(sum(units), 0) AS n FROM shop.refunds WHERE order_id = $1', id))[0].n);
+const as = ({ version }, saveId = uuid()) => ({ version, saveId });
+const refund = (kind, id, stamp, input = { units: 2 }) => kind.save(id, stamp, 'refund', input, async ({ tx }) => {
+  await tx.insertInto('refunds').values({ id: stamp.saveId, order_id: id, units: 2 }).execute();
+});
+const status = (id, stamp, to, extra) => orders().save(id, stamp, 'status', { to }, async ({ tx }) => {
+  await tx.updateTable('orders').set({ status: to }).where('id', '=', id).execute();
+  await extra?.(tx);
+});
+const rename = (id, seen) => products().save(id, as(seen), 'rename', { name: 'Winter' }, async ({ tx }) => {
+  await tx.updateTable('products').set({ name: 'Winter', price: seen.price, stock: seen.stock }).where('id', '=', id).execute();
+});
+const transfer = (a, seen, b) => products(1).save(a, as(seen), 'transfer', { to: b }, async ({ tx }) => {
+  await tx.updateTable('products').set({ stock: 5 }).where('id', '=', a).execute();
+  await tx.updateTable('products').set((e) => ({ stock: e('stock', '+', 5) })).where('id', '=', b).execute();
+});
+const set = (id, seen, fields) => code(goods().save(id, as(seen), 'set', fields, async ({ tx }) => {
+  await tx.updateTable('goods').set(fields).where('id', '=', id).execute();
+}));
+const none = () => Object.assign(new Error('No stock'), { code: 'NO_STOCK' });
+function sell(goodId) {
+  const id = uuid();
+  return code(sales().create(id, uuid(), 'sell', { goodId }, async ({ tx }) => {
+    await tx.insertInto('sales').values({ id, good_id: goodId }).execute();
+    await tx.updateTable('goods').set((e) => ({ stock: e('stock', '-', 1) })).where('id', '=', goodId).execute();
+  }));
+}
+
+void test('50 refunds at once from one screen write one', async () => {
+  const id = await order();
+  const doc = await orders().open(id);
+  const results = await Promise.all(Array.from({ length: 50 }, (_, i) => code(refund(orders(i), id, as(doc)))));
+  assert.deepEqual(count(results), { ok: 1, CHANGED: 49 });
+  assert.equal(await units(id), 2);
+});
+
+void test('40 copies of one save on 10 servers write once and all succeed', async () => {
+  const id = await order();
+  const one = as(await orders().open(id));
+  const results = await Promise.all(Array.from({ length: 40 }, (_, i) => code(refund(orders(i), id, one))));
+  assert.deepEqual(count(results), { ok: 40 });
+  assert.equal(await units(id), 2);
+});
+
+void test('a late repeat tells the truth after another refund and after the document is gone', async () => {
+  const id = await order();
+  const one = as(await orders().open(id));
+  await refund(orders(), id, one);
+  await refund(orders(), id, as(await orders().open(id)));
+  assert.equal(await code(refund(orders(), id, one)), 'ok');
+  assert.equal(await units(id), 4);
+  await q('DELETE FROM shop.orders WHERE id = $1', id);
+  assert.equal(await refund(orders(), id, one), undefined);
+});
+
+void test('the second person is refused even when the author forgot to show the refunds', async () => {
+  const narrow = servers[0].document('orders', (tx, id) => tx.selectFrom('orders').select('bought').where('id', '=', id).executeTakeFirst());
+  const id = await order();
+  const seen = await narrow.open(id);
+  assert.deepEqual([await code(refund(narrow, id, as(seen))), await code(refund(narrow, id, as(seen)))], ['ok', 'CHANGED']);
+  assert.equal(await units(id), 2);
+});
+
+void test('two functions that read differently hit one order at the same moment, 150 times', async () => {
+  const short = servers[1].document('orders', async (tx, id) => ({ refunds: await refundsOf(tx, id) }));
+  for (let i = 0; i < 150; i++) {
+    const id = await order();
+    const [x, y] = [await orders().open(id), await short.open(id)];
+    await Promise.all([code(refund(orders(), id, as(x))), code(refund(short, id, as(y)))]);
+    assert.equal(await units(id), 2);
+  }
+});
+
+void test('an import changes the price during an edit: the edit is refused and the import stays', async () => {
+  const id = await product();
+  const seen = await products().open(id);
+  await q('UPDATE shop.products SET price = 80 WHERE id = $1', id);
+  assert.equal(await code(rename(id, seen)), 'CHANGED');
+  assert.equal((await row('products', id)).price, 80);
+});
+
+void test('a transfer from A to B: an old screen of B never erases the stock, 150 times', async () => {
+  for (let i = 0; i < 150; i++) {
+    const [a, b] = [await product(), await product()];
+    const [seenA, seenB] = [await products().open(a), await products().open(b)];
+    if (i === 0) {
+      await transfer(a, seenA, b);
+      assert.equal(await code(rename(b, seenB)), 'CHANGED');
+    } else {
+      await Promise.all([transfer(a, seenA, b), code(rename(b, seenB))]);
+    }
+    assert.equal((await row('products', b)).stock, 15);
+  }
+});
+
+void test('a transfer and a reservation of the same pieces: the author checks B under its row lock, 40 times', async () => {
+  for (let i = 0; i < 40; i++) {
+    const [a, b] = [await product(), await product()];
+    const [seenA, seenB] = [await products().open(a), await products().open(b)];
+    const reservation = as(seenB);
+    await Promise.all([
+      code(products(1).save(a, as(seenA), 'take', { from: b }, async ({ tx }) => {
+        const { stock } = await tx.selectFrom('products').select('stock').where('id', '=', b).forUpdate().executeTakeFirstOrThrow();
+        const taken = await tx.selectFrom('reservations').select('qty').where('product_id', '=', b).execute();
+        if (stock - taken.reduce((sum, { qty }) => sum + qty, 0) < 6) {
+          throw none();
+        }
+        await sleep(3);
+        await tx.updateTable('products').set({ stock: stock - 6 }).where('id', '=', b).execute();
+        await tx.updateTable('products').set((e) => ({ stock: e('stock', '+', 6) })).where('id', '=', a).execute();
+      })),
+      code(products(2).save(b, reservation, 'reserve', { qty: 6 }, async ({ tx, doc }) => {
+        if (doc.stock - doc.reserved < 6) {
+          throw none();
+        }
+        await sleep(3);
+        await tx.insertInto('reservations').values({ id: reservation.saveId, product_id: b, qty: 6 }).execute();
+      })),
+    ]);
+    const { stock, reserved } = await products().open(b);
+    assert.ok(stock >= reserved, `stock ${stock}, reserved ${reserved}`);
+  }
+});
+
+void test('sent, taken back, then a click on the old screen: refused and sent once', async () => {
+  const id = await order();
+  const old = await orders().open(id);
+  const send = (tx) => tx.insertInto('dispatches').values({ id: uuid(), order_id: id }).execute();
+  await status(id, as(old), 'shipped', send);
+  await status(id, as(await orders().open(id)), 'paid');
+  assert.equal(await code(status(id, as(old), 'shipped', send)), 'CHANGED');
+  assert.equal((await q('SELECT FROM shop.dispatches WHERE order_id = $1', id)).length, 1);
+});
+
+void test('one number works for one save: another screen, action, input or document is refused', async () => {
+  const id = await order();
+  const one = as(await orders().open(id));
+  await refund(orders(), id, one, { units: 2, reason: 'defect' });
+  assert.equal(await code(refund(orders(), id, one, { reason: 'defect', units: 2 })), 'ok', 'The order of fields means nothing');
+  const input = { units: 2, reason: 'defect' };
+  const fresh = await orders().open(id);
+  assert.equal(await code(refund(orders(), id, { ...one, version: fresh.version }, input)), 'SAVE_ID_REUSED');
+  assert.equal(await code(orders().save(id, one, 'cancel', input, async () => {})), 'SAVE_ID_REUSED');
+  assert.equal(await code(refund(orders(), id, one, { units: 3 })), 'SAVE_ID_REUSED');
+  const other = await order();
+  assert.equal(await code(refund(orders(), other, { ...one, version: '1.0' }, input)), 'SAVE_ID_REUSED');
+  assert.deepEqual([await units(id), await units(other)], [2, 0]);
+});
+
+void test('a refused save leaves its number free, so the person can try again after a correction', async () => {
+  const id = await order();
+  const one = as(await orders().open(id));
+  await assert.rejects(orders().save(id, one, 'refund', {}, async () => {
+    throw new Error('Too many');
+  }), /Too many/);
+  assert.equal(await code(refund(orders(), id, one)), 'ok');
+});
+
+void test('a rule broken in the database is not tried again', async () => {
+  const id = await order();
+  const doc = await orders().open(id);
+  let calls = 0;
+  assert.equal(await code(orders().save(id, as(doc), 'sku', {}, async ({ tx }) => {
+    calls++;
+    await tx.insertInto('skus').values({ sku: 'taken' }).execute();
+  })), '23505');
+  assert.equal(calls, 1);
+});
+
+const buy = (i, id, saveId, accept) => orders(i).create(id, saveId, 'buy', { bought: 7 }, async ({ tx }) => {
+  await tx.insertInto('orders').values({ id, bought: 7 }).execute();
+}, accept);
+void test('20 copies of one creation make one document, a taken id is refused', async () => {
+  const [id, saveId] = [uuid(), uuid()];
+  assert.deepEqual(count(await Promise.all(Array.from({ length: 20 }, (_, i) => code(buy(i, id, saveId))))), { ok: 20 });
+  assert.equal((await orders().open(id)).bought, 7);
+  assert.equal(await code(buy(0, id, uuid())), 'CHANGED');
+});
+
+void test('20 people create the same id at the same moment: one wins, the rest are refused or accepted by the author', async () => {
+  const [strict, natural] = [uuid(), uuid()];
+  assert.deepEqual(count(await Promise.all(Array.from({ length: 20 }, (_, i) => code(buy(i, strict, uuid()))))), { ok: 1, CHANGED: 19 });
+  const seen = [];
+  const accept = (existing) => seen.push(existing.bought);
+  assert.deepEqual(count(await Promise.all(Array.from({ length: 20 }, (_, i) => code(buy(i, natural, uuid(), accept))))), { ok: 20 });
+  assert.deepEqual(seen, Array(19).fill(7));
+});
+
+void test('a real and a soft removal work, and so does repeating them', async () => {
+  for (const remove of [
+    (tx, id) => tx.deleteFrom('orders').where('id', '=', id),
+    (tx, id) => tx.updateTable('orders').set({ deleted_at: new Date() }).where('id', '=', id),
+  ]) {
+    const id = await order();
+    const one = as(await orders().open(id));
+    const run = () => orders().save(id, one, 'remove', {}, async ({ tx }) => {
+      await remove(tx, id).execute();
+    });
+    assert.deepEqual([await run(), await run(), await orders().open(id)], [undefined, undefined, undefined]);
+    assert.equal(await code(refund(orders(), id, as(one))), 'NOT_FOUND');
+  }
+});
+
+void test('a write to a table that is no declared part is taken back with an explanation', async () => {
+  const id = await order();
+  const doc = await orders().open(id);
+  const send = async ({ tx }) => {
+    await tx.insertInto('dispatches').values({ id: uuid(), order_id: id }).execute();
+  };
+  await assert.rejects(orders().save(id, as(doc), 'send', {}, send), /documents\.is_part/);
+  await assert.rejects(orders().create(id + '-new', uuid(), 'send', {}, send), /documents\.is_part/);
+  assert.deepEqual(await q('SELECT FROM shop.dispatches WHERE order_id = $1', id), []);
+});
+
+void test('manual SQL adds a refund at the same moment: when it is first, the screen is refused, 40 times', async () => {
+  for (let i = 0; i < 40; i++) {
+    const id = await order();
+    const mine = as(await orders().open(id));
+    const [result] = await Promise.all([
+      code(refund(orders(), id, mine)),
+      q('INSERT INTO shop.refunds VALUES ($1, $2, 2)', uuid(), id),
+    ]);
+    assert.equal(await units(id), result === 'CHANGED' ? 2 : 4);
+  }
+});
+
+void test('1500 different orders at once on 10 servers all succeed', async () => {
+  const ids = (await q('INSERT INTO shop.orders (id) SELECT gen_random_uuid() FROM generate_series(1, 1500) RETURNING id')).map(({ id }) => id);
+  const docs = await Promise.all(ids.map((id, i) => orders(i).open(id)));
+  assert.deepEqual(count(await Promise.all(ids.map((id, i) => code(refund(orders(i), id, as(docs[i])))))), { ok: 1500 });
+});
+
+void test('KNOWN COST: without live, a sale refuses an edit of the description', async () => {
+  const id = await product();
+  const seen = await products().open(id);
+  await q('UPDATE shop.products SET stock = stock - 1 WHERE id = $1', id);
+  assert.equal(await code(rename(id, seen)), 'CHANGED');
+});
+
+void test('live: a sale during an edit does not stop it and the stock stays true', async () => {
+  const id = await good();
+  const seen = await goods().open(id);
+  await sell(id);
+  assert.equal(await set(id, seen, { name: 'Winter' }), 'ok');
+  const { name, price, stock } = await row('goods', id);
+  assert.deepEqual({ name, price, stock }, { name: 'Winter', price: 100, stock: 999 });
+});
+
+void test('live: 300 sales and 30 edits at once, no refusal and the exact stock', async () => {
+  const id = await good();
+  const results = [];
+  const selling = Promise.all(Array.from({ length: 270 }, () => sell(id)));
+  for (let i = 0; i < 30; i++) {
+    const seen = await goods().open(id);
+    await sell(id);
+    results.push(await set(id, seen, { name: 'Text ' + i }));
+  }
+  assert.deepEqual(count(await selling), { ok: 270 });
+  assert.deepEqual(count(results), { ok: 30 });
+  const { name, stock } = await row('goods', id);
+  assert.deepEqual({ name, stock }, { name: 'Text 29', stock: 700 });
+});
+
+void test('live: a form that sends the old stock back is refused, the sale does not vanish', async () => {
+  const id = await good();
+  const seen = await goods().open(id);
+  await sell(id);
+  assert.equal(await set(id, seen, { name: 'Winter', stock: seen.stock }), 'CHANGED');
+  const { name, stock } = await row('goods', id);
+  assert.deepEqual({ name, stock }, { name: 'Shoes', stock: 999 });
+});
+
+void test('live: two people correct the stock from one screen, the second is refused', async () => {
+  const id = await good();
+  const seen = await goods().open(id);
+  assert.deepEqual([await set(id, seen, { stock: 1200 }), await set(id, seen, { stock: 1300 })], ['ok', 'CHANGED']);
+  assert.equal((await row('goods', id)).stock, 1200);
+});
+
+void test('live: the other fields stay protected, also when both change together', async () => {
+  const id = await good();
+  const seen = await goods().open(id);
+  await q('UPDATE shop.goods SET price = 80, stock = 5 WHERE id = $1', id);
+  assert.equal(await set(id, seen, { name: 'Winter' }), 'CHANGED');
+  assert.equal((await row('goods', id)).price, 80);
+});
+
+void test('live: a sync in the background and other holds do not disturb an edit', async () => {
+  const id = await good();
+  const seen = await goods().open(id);
+  await q('UPDATE shop.goods SET synced_at = now() WHERE id = $1', id);
+  await q('INSERT INTO shop.holds VALUES ($1, $2)', uuid(), id);
+  assert.notEqual((await goods().open(id)).version, seen.version);
+  assert.equal(await set(id, seen, { name: 'Winter' }), 'ok');
+});
+
+// Effects. The provider is outside the database, so it is only an array of the numbers it received.
+const paying = (documents) => documents.document('orders', readOrder);
+const payout = (kind, id, stamp) => kind.save(id, stamp, 'refund', {}, async ({ tx, later }) => {
+  await tx.insertInto('refunds').values({ id: stamp.saveId, order_id: id, units: 2 }).execute();
+  await later('pay', { cents: 200 });
+});
+const down = async () => {
+  throw new Error('Provider is down');
+};
+const effectOf = (saveId) => row('effects', saveId);
+const due = (saveId) => q('UPDATE shop.effects SET due_at = now() WHERE id = $1', saveId);
+async function until(check) {
+  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(10)) {
+    if (await check()) {
+      return;
+    }
+  }
+  assert.fail('Still not true after 20 s: ' + check);
+}
+
+void test('an effect is performed at once, under the number of its save, once for 20 copies', async (t) => {
+  const calls = [];
+  const kind = paying(server(t, async (input, saveId) => {
+    calls.push({ input, saveId });
+  }));
+  const id = await order();
+  const one = as(await kind.open(id));
+  const [first] = await Promise.all(Array.from({ length: 20 }, () => payout(kind, id, one)));
+  assert.deepEqual(calls, [{ input: { cents: 200 }, saveId: one.saveId }]);
+  assert.equal(first.refunds.length, 1);
+  assert.deepEqual((await kind.open(id)).effects, [{ id: one.saveId, name: 'pay', status: 'done' }]);
+});
+
+void test('a refused save plans nothing', async (t) => {
+  const calls = [];
+  const kind = paying(server(t, async (_input, saveId) => {
+    calls.push(saveId);
+  }));
+  const id = await order();
+  const doc = await kind.open(id);
+  await refund(kind, id, as(doc));
+  const late = as(doc);
+  assert.equal(await code(payout(kind, id, late)), 'CHANGED');
+  await assert.rejects(kind.save(id, as(await kind.open(id)), 'pay', {}, ({ later }) => later('pay', {})), /documents\.is_part/);
+  assert.deepEqual(calls, []);
+  assert.deepEqual((await kind.open(id)).effects, []);
+});
+
+void test('a failed effect does not fail the save, and another server finishes it under the same number', async (t) => {
+  const id = await order();
+  const one = as(await orders().open(id));
+  const doc = await payout(paying(server(t, down)), id, one);
+  assert.equal(doc.refunds.length, 1);
+  assert.deepEqual(doc.effects, [{ id: one.saveId, name: 'pay', status: 'waiting' }]);
+  const calls = [];
+  server(t, async (input, saveId) => {
+    calls.push({ input, saveId });
+  }, 20);
+  await sleep(200);
+  assert.deepEqual(calls, [], 'The next attempt waits a few seconds');
+  await due(one.saveId);
+  await until(async () => (await effectOf(one.saveId)).status === 'done');
+  assert.deepEqual(calls, [{ input: { cents: 200 }, saveId: one.saveId }]);
+});
+
+void test('two servers finish 60 effects together and never the same one twice', async (t) => {
+  const stamps = [];
+  const broken = paying(server(t, down));
+  for (let i = 0; i < 60; i++) {
+    const id = await order();
+    stamps.push(as(await broken.open(id)));
+    await payout(broken, id, stamps.at(-1));
+  }
+  const calls = [];
+  const [first, second] = ['first', 'second'].map((name) => async (_input, saveId) => {
+    calls.push({ name, saveId });
+    await sleep(15);
+  });
+  server(t, first, 5);
+  server(t, second, 5);
+  await q('UPDATE shop.effects SET due_at = now() WHERE id = ANY($1)', stamps.map(({ saveId }) => saveId));
+  await until(async () => (await q(`SELECT FROM shop.effects WHERE status = 'done' AND id = ANY($1)`, stamps.map(({ saveId }) => saveId))).length === 60);
+  assert.equal(calls.length, 60);
+  assert.deepEqual(new Set(calls.map(({ saveId }) => saveId)), new Set(stamps.map(({ saveId }) => saveId)));
+  assert.equal(new Set(calls.map(({ name }) => name)).size, 2, 'Both servers worked');
+});
+
+void test('after 8 attempts an effect stops, is logged once and shown as stuck, and can be resumed', async (t) => {
+  const calls = [];
+  const lines = [];
+  let works = false;
+  const documents = server(t, async (_input, saveId) => {
+    calls.push(saveId);
+    if (!works) {
+      await down();
+    }
+  }, 10, (line) => lines.push(line));
+  const kind = paying(documents);
+  const id = await order();
+  const one = as(await kind.open(id));
+  await payout(kind, id, one);
+  for (let attempts = 2; attempts <= 8; attempts++) {
+    assert.equal((await effectOf(one.saveId)).status, 'waiting');
+    await due(one.saveId);
+    await until(async () => (await effectOf(one.saveId)).attempts === attempts && calls.length === attempts);
+    await until(async () => (await effectOf(one.saveId)).status === 'stuck' || (await effectOf(one.saveId)).due_at > new Date(Date.now() + 1000));
+  }
+  assert.deepEqual((await kind.open(id)).effects, [{ id: one.saveId, name: 'pay', status: 'stuck' }]);
+  assert.deepEqual(lines, [`ERROR shop.effects ${one.saveId} pay is stuck and needs a human. Error: Provider is down`]);
+  await due(one.saveId);
+  await sleep(200);
+  assert.equal(calls.length, 8, 'It stopped');
+
+  works = true;
+  // The line from db/01-documents.sql, with the rights of the application login.
+  await q('SET ROLE shop_app');
+  await q(`UPDATE shop.effects SET status = 'waiting', attempts = 0, due_at = now() WHERE id = $1 AND status = 'stuck'`, one.saveId);
+  await q('RESET ROLE');
+  await until(async () => (await effectOf(one.saveId)).status === 'done');
+  assert.deepEqual(calls, Array(9).fill(one.saveId));
+});
+
+void test('a server that dies in the last attempt does not leave the effect waiting for ever', async (t) => {
+  const calls = [];
+  const lines = [];
+  const id = await order();
+  const one = as(await orders().open(id));
+  await payout(paying(server(t, down)), id, one);
+  // What a killed server leaves behind: the attempt is counted, its result is not.
+  await q('UPDATE shop.effects SET attempts = 8, due_at = now() WHERE id = $1', one.saveId);
+  server(t, async (_input, saveId) => {
+    calls.push(saveId);
+  }, 10, (line) => lines.push(line));
+  await until(async () => (await effectOf(one.saveId)).status === 'stuck');
+  assert.deepEqual(calls, []);
+  assert.match(lines[0], /stopped during the last attempt/);
+});
+
+void test('a very late failure does not undo what another server finished meanwhile', async (t) => {
+  const id = await order();
+  const one = as(await orders().open(id));
+  let fail;
+  const slow = payout(paying(server(t, () => new Promise((_resolve, reject) => {
+    fail = reject;
+  }))), id, one);
+  await until(() => fail);
+  await due(one.saveId);
+  server(t, async () => {}, 10);
+  await until(async () => (await effectOf(one.saveId)).status === 'done');
+  fail(new Error('Timeout'));
+  assert.deepEqual((await slow).effects, [{ id: one.saveId, name: 'pay', status: 'done' }]);
+});
+
+void test('a server lost in the middle of a save does not hold the document for long', async () => {
+  const id = await order();
+  const doc = await orders().open(id);
+  await orders().save(id, as(doc), 'refund', {}, async ({ tx }) => {
+    await tx.updateTable('orders').set({ status: 'sent' }).where('id', '=', id).execute();
+    const [mine] = await tx.selectNoFrom((e) => e.fn('current_setting', [e.val('idle_in_transaction_session_timeout')]).as('limit')).execute();
+    assert.equal(mine.limit, '10s');
+  });
+});

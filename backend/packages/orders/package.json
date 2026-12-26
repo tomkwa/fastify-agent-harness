@@ -12,11 +12,10 @@
   },
   "dependencies": {
     "@app/billing": "workspace:*",
-    "kysely": "0.29.10",
-    "pg": "8.23.1"
+    "@app/documents": "workspace:*",
+    "kysely": "0.29.10"
   },
   "devDependencies": {
-    "@types/node": "24.19.5",
-    "@types/pg": "8.23.1"
+    "@types/node": "24.19.5"
   }
 }

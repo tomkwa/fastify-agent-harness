@@ -9,6 +9,7 @@ try {
   const result = await api.inject({
     method: 'POST',
     url: '/orders',
+    headers: { 'idempotency-key': crypto.randomUUID() },
     payload: { orderId: 'demo-001', amountCents: 12_990 },
   });
   if (result.statusCode !== 200) {

@@ -1,0 +1,225 @@
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import type { Transaction } from 'kysely';
+import pg from 'pg';
+
+// saveId is the number of this save. Repeating it never writes twice. version is what the person had on the screen.
+export interface Save {
+  readonly saveId: string;
+  readonly version: string;
+}
+interface Effect {
+  readonly id: string;
+  readonly name: string;
+  readonly status: 'waiting' | 'done' | 'stuck';
+}
+export type Versioned<Doc> = Doc & { readonly version: string; readonly effects: ReadonlyArray<Effect> };
+export interface Options {
+  // A line for the log. It never contains the connection.
+  readonly report: (problem: string) => void;
+  // How often this server looks for effects that were left unfinished, in milliseconds.
+  readonly retryEvery: number;
+}
+interface Change<DB, Effects> {
+  readonly tx: Transaction<DB>;
+  // Plans one effect outside this document. It is saved with the document and performed after the commit.
+  readonly later: <Name extends keyof Effects & string>(name: Name, input: Effects[Name]) => Promise<void>;
+}
+
+// Attempts wait 4 s, 16 s, 64 s and so on, about 6 hours together. Payment providers may forget a number after 24 hours.
+const ATTEMPTS = 8;
+
+const refuse = (code: string) => Object.assign(new Error(code), { code });
+
+// A module never sees its connection. Reading is read-only in PostgreSQL and the only way to write is create() or save().
+// An effect gets the number of the save that planned it. The receiver must recognise that number, because an effect may
+// be repeated. shortcut: it has to give up within a minute, then another server may start it again.
+export function openDocuments<DB, Effects = Record<never, never>>(
+  connectionString: string,
+  schema: string,
+  perform: { readonly [Name in keyof Effects]: (input: Effects[Name], saveId: string) => Promise<void> },
+  { report, retryEvery }: Options,
+) {
+  // A server that loses power in the middle of a save must not hold the document for hours.
+  const pool = new pg.Pool({ connectionString, max: 3, idle_in_transaction_session_timeout: 10_000 });
+  pool.on('error', () => report('Idle PostgreSQL connection lost.'));
+  // The pool listens only to idle clients. Without this, losing a connection in use would stop the process.
+  pool.on('connect', (client) => client.on('error', () => {}));
+  const client = new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
+  const db = client.withSchema(schema);
+  const saves = sql.table(schema + '.saves');
+  const effects = sql.table(schema + '.effects');
+
+  // Takes one waiting effect. The new due_at keeps every other server away from it.
+  async function attempt(saveId?: string): Promise<boolean> {
+    const { rows: [effect] } = await sql<{ id: string; name: keyof Effects & string; input: Effects[keyof Effects & string]; attempts: number }>`
+      UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '1 minute'
+      WHERE id = (SELECT id FROM ${effects} WHERE status = 'waiting' AND due_at <= now() ${saveId ? sql`AND id = ${saveId}` : sql``}
+                  ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING id, name, input, attempts`.execute(db);
+    if (!effect) {
+      return false;
+    }
+    const { id, name, input, attempts } = effect;
+    try {
+      if (attempts > ATTEMPTS) {
+        throw new Error('The server stopped during the last attempt');
+      }
+      await perform[name](input, id);
+      await sql`UPDATE ${effects} SET status = 'done' WHERE id = ${id}`.execute(db);
+    } catch (error) {
+      const status = attempts < ATTEMPTS ? 'waiting' : 'stuck';
+      await sql`UPDATE ${effects} SET status = ${status}, due_at = now() + interval '1 second' * 4 ^ ${attempts}::integer
+        WHERE id = ${id} AND attempts = ${attempts} AND status = 'waiting'`.execute(db);
+      if (status === 'stuck') {
+        report(`ERROR ${schema}.effects ${id} ${name} is stuck and needs a human. ${String(error)}`);
+      }
+    }
+    return true;
+  }
+
+  let closing = false;
+  let retrying: Promise<void> | undefined;
+  async function retry() {
+    try {
+      let more = true;
+      while (more && !closing) {
+        more = await attempt();
+      }
+    } catch (error) {
+      report(`Cannot finish ${schema}.effects now. ${String(error)}`);
+    }
+    retrying = undefined;
+  }
+  const timer = setInterval(() => {
+    retrying ??= retry();
+  }, retryEvery);
+
+  // `table` holds the document. Its row is the queue: everybody who changes the document or its parts waits for it.
+  function document<Doc extends object>(
+    table: string,
+    look: (tx: Transaction<DB>, id: string) => Promise<Doc | undefined>,
+    key = 'id',
+  ) {
+    const versionNow = async (tx: Transaction<DB>, id: string, lock = sql``) =>
+      (await sql<{ version: string }>`SELECT version || '.' || live_version AS version
+        FROM ${sql.table(schema + '.' + table)} WHERE ${sql.ref(key)} = ${id} ${lock}`.execute(tx)).rows[0]?.version;
+
+    // One snapshot, so nobody ever sees old data under a new version.
+    const open = (id: string): Promise<Versioned<Doc> | undefined> =>
+      db.transaction().setIsolationLevel('repeatable read').setAccessMode('read only').execute(async (tx) => {
+        const doc = await look(tx, id);
+        const version = await versionNow(tx, id);
+        const { rows } = await sql<Effect>`
+          SELECT id, name, status FROM ${effects} WHERE document = ${table + '/' + id} ORDER BY id`.execute(tx);
+        return doc && version ? { ...doc, version, effects: rows } : undefined;
+      });
+
+    // Everything under one number happens once: the change, its effect and the number itself.
+    async function once(id: string, saveId: string, request: Array<unknown>, change: (change: Change<DB, Effects>) => Promise<void>) {
+      const print = sql`sha256(convert_to(${JSON.stringify([table, id, ...request])}::jsonb::text, 'UTF8'))`;
+      const effect = { planned: false };
+      await db.transaction().setIsolationLevel('read committed').execute(async (tx) => {
+        // A copy of the same save waits here until the first one ends.
+        const { rows: [first] } = await sql`
+          INSERT INTO ${saves} (id, print) VALUES (${saveId}, ${print}) ON CONFLICT DO NOTHING RETURNING id`.execute(tx);
+        if (!first) {
+          const { rows: [earlier] } = await sql<{ same: boolean }>`
+            SELECT print = ${print} AS same FROM ${saves} WHERE id = ${saveId}`.execute(tx);
+          if (!earlier?.same) {
+            throw refuse('SAVE_ID_REUSED');
+          }
+          return;
+        }
+        await change({
+          tx,
+          later: async (name, input) => {
+            await sql`INSERT INTO ${effects} (id, document, name, input)
+              VALUES (${saveId}, ${table + '/' + id}, ${name}, ${JSON.stringify(input)})`.execute(tx);
+            effect.planned = true;
+          },
+        });
+      });
+      if (effect.planned) {
+        await attempt(saveId);
+      }
+      return open(id);
+    }
+
+    async function changed(tx: Transaction<DB>, id: string, before?: string) {
+      const after = await versionNow(tx, id);
+      if (after === before) {
+        throw new Error(`The save did not change ${table}. Is the table it wrote to declared with documents.is_part?`);
+      }
+      return after;
+    }
+
+    return {
+      open,
+
+      // `operation` tells apart two actions with the same input. A taken id is refused, unless `accept` finds there
+      // the same document sent earlier under another number. It throws when it is a different one.
+      create: (
+        id: string,
+        saveId: string,
+        operation: string,
+        input: unknown,
+        write: (change: Change<DB, Effects>) => Promise<void>,
+        accept: (existing: Doc) => void = () => {
+          throw refuse('CHANGED');
+        },
+      ) =>
+        once(id, saveId, [operation, input], async (change) => {
+          const { tx } = change;
+          // There is no row to wait for yet.
+          await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schema + '.' + table + '/' + id}, 0))`.execute(tx);
+          if (await versionNow(tx, id, sql`FOR UPDATE`)) {
+            const existing = await look(tx, id);
+            if (!existing) {
+              throw refuse('CHANGED');
+            }
+            accept(existing);
+            return;
+          }
+          await write(change);
+          await changed(tx, id);
+        }),
+
+      save: (
+        id: string,
+        { saveId, version }: Save,
+        operation: string,
+        input: unknown,
+        write: (change: Change<DB, Effects> & { readonly doc: Doc }) => Promise<void>,
+      ) =>
+        once(id, saveId, [operation, input, version], async (change) => {
+          const { tx } = change;
+          const before = await versionNow(tx, id, sql`FOR UPDATE`);
+          const doc = await look(tx, id);
+          if (!before || !doc) {
+            throw refuse('NOT_FOUND');
+          }
+          const [seen, seenLive] = version.split('.');
+          const [now, nowLive] = before.split('.');
+          if (seen !== now) {
+            throw refuse('CHANGED');
+          }
+          await write({ ...change, doc });
+          const after = await changed(tx, id, before);
+          // Live columns may move while a person edits the rest. Only a save that changes them itself has to know their latest value.
+          if (seenLive !== nowLive && after?.split('.')[1] !== nowLive) {
+            throw refuse('CHANGED');
+          }
+        }),
+    };
+  }
+
+  return {
+    document,
+    close: async () => {
+      closing = true;
+      clearInterval(timer);
+      await retrying;
+      await client.destroy();
+    },
+  };
+}

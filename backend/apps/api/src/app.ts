@@ -4,6 +4,7 @@ import { errorCodes, fastify } from 'fastify';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { assertIntegerTokens } from './integer-json.js';
 import { registerRoutes } from './routes.generated.js';
+import { requireSave } from './saving.js';
 
 // Decoding invalid bytes as U+FFFD would let two different IDs become one. The JSON parser strips a BOM itself.
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -15,12 +16,15 @@ function decode(bytes: Buffer): string {
   }
 }
 
-export function buildApi(urls: { orders: string; billing: string }): FastifyInstance {
+export function buildApi(urls: { orders: string; billing: string }, retryEvery = 5000): FastifyInstance {
   const api = fastify({
     exposeHeadRoutes: false,
     bodyLimit: 16 * 1024,
+    // An order id has at most 128 characters and an emoji counts twice.
+    routerOptions: { maxParamLength: 256 },
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },
   });
+  api.addHook('onRoute', requireSave);
   api.removeContentTypeParser('text/plain');
   const parse = api.getDefaultJsonParser('error', 'error');
   api.addContentTypeParser<Buffer>('application/json', { parseAs: 'buffer' }, async (request: FastifyRequest, bytes: Buffer) => {
@@ -41,14 +45,14 @@ export function buildApi(urls: { orders: string; billing: string }): FastifyInst
     return value;
   });
 
-  // The driver discards a disconnected idle client. Report without logging the pg error or its connection.
-  const disconnected = () => {
-    if (api.server.listening) {
-      process.stderr.write('Idle PostgreSQL connection lost.\n');
-    }
+  const options = {
+    retryEvery,
+    report: (problem: string) => {
+      process.stderr.write(problem + '\n');
+    },
   };
-  const billing = createBilling(urls.billing, disconnected);
-  const orders = createOrders(urls.orders, billing, disconnected);
+  const billing = createBilling(urls.billing, options);
+  const orders = createOrders(urls.orders, billing, options);
   api.addHook('onClose', async () => {
     await Promise.all([orders.close(), billing.close()]);
   });

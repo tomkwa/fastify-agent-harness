@@ -10,7 +10,8 @@ const policy = z.strictObject({
   dependsOn: z.array(z.string()),
   exports: z.array(z.string()),
 });
-export const registrySchema = z.strictObject({ modules: z.record(z.string(), policy) });
+// A library is a shared package without a schema, routes or a service of its own.
+export const registrySchema = z.strictObject({ libraries: z.array(z.string()), modules: z.record(z.string(), policy) });
 // At most 57 characters: PostgreSQL cuts identifiers at 63 bytes, so longer <name>_owner and <name>_app could collide.
 export const validName = (name: string) => /^[a-z][a-z0-9_]{0,56}$/.test(name);
 

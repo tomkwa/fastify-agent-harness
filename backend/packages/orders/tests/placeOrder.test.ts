@@ -1,8 +1,18 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { placeOrder } from '../src/operations/place/execute.js';
-import type { Issue, SaveOrder } from '../src/operations/place/execute.js';
+import type { CreateOrder, Invoice } from '../src/operations/place/execute.js';
 import { discountedAmount } from '../src/domain/discountedAmount.js';
 import { validateOrder } from '../src/domain/validateOrder.js';
+
+const request = { saveId: 'save-1', orderId: 'o-1', amountCents: 150 };
+// Storage that returns what it was given, like a new order whose invoice has just been issued.
+const creating = () =>
+  vi.fn<CreateOrder>().mockImplementation(async (order) => ({
+    ...order,
+    note: '',
+    version: '1.0',
+    effects: [{ id: request.saveId, name: 'issueInvoice', status: 'done' }],
+  }));
 
 describe('order invariants', () => {
   it.each([1, 2_147_483_647])('accepts %i cents', (amount) => {
@@ -26,14 +36,12 @@ describe('order invariants', () => {
   });
 
   it.each(['ref-\ud800', 'ref-\udfff', '\udc00\ud800', 'bad\0id'])(
-    'rejects id %j before either write without HTTP validation',
+    'rejects id %j before any write without HTTP validation',
     async (orderId) => {
-      const save = vi.fn<SaveOrder>();
-      const issue = vi.fn<Issue>();
-      await expect(placeOrder({ orderId, amountCents: 150 }, save, issue)).rejects.toThrow(TypeError);
-      await expect(placeOrder({ orderId, amountCents: 150 }, save, issue)).rejects.toThrow(/well-formed/);
-      expect(save).not.toHaveBeenCalled();
-      expect(issue).not.toHaveBeenCalled();
+      const create = vi.fn<CreateOrder>();
+      await expect(placeOrder({ ...request, orderId }, create)).rejects.toThrow(TypeError);
+      await expect(placeOrder({ ...request, orderId }, create)).rejects.toThrow(/well-formed/);
+      expect(create).not.toHaveBeenCalled();
     },
   );
 
@@ -43,31 +51,21 @@ describe('order invariants', () => {
 });
 
 describe('order coordination', () => {
-  const request = { orderId: 'o-1', amountCents: 150 };
-
-  it('only accepts a calculated total at the invoice port', () => {
-    type Port = Parameters<typeof placeOrder>[2];
-    type Invoice = Parameters<Port>[0];
+  it('only accepts a calculated total for the invoice', () => {
     type Input = Parameters<typeof placeOrder>[0];
     expectTypeOf<Input>().not.toExtend<Invoice>();
     expectTypeOf<{ orderId: string; payableCents: Input['amountCents'] }>().not.toExtend<Invoice>();
-    expectTypeOf<Input['amountCents']>().not.toExtend<Parameters<SaveOrder>[0]['payableCents']>();
+    expectTypeOf<Input['amountCents']>().not.toExtend<Parameters<CreateOrder>[0]['payableCents']>();
   });
 
-  it('replays a matching row after a partial failure', async () => {
-    const save = vi.fn<SaveOrder>().mockResolvedValue({
-      originalAmountCents: 101,
-      discountPct: 50,
-      payableCents: 51,
+  it('accepts the same order sent again under another number', async () => {
+    const existing = { orderId: 'o-1', originalAmountCents: 101, discountPct: 50, payableCents: 51, note: 'Gift' };
+    const create = vi.fn<CreateOrder>().mockImplementation(async (_order, accept) => {
+      accept(existing);
+      return { ...existing, version: '2.0', effects: [] };
     });
-    const issue = vi.fn<Issue>().mockResolvedValue(undefined);
-    const input = { orderId: request.orderId, amountCents: 101, discountPct: 50 };
-    await expect(placeOrder(input, save, issue)).resolves.toEqual({
-      orderId: request.orderId,
-      amountCents: 51,
-      status: 'invoiced',
-    });
-    expect(issue).toHaveBeenCalledExactlyOnceWith({ orderId: request.orderId, payableCents: 51 });
+    const again = placeOrder({ ...request, amountCents: 101, discountPct: 50 }, create);
+    await expect(again).resolves.toMatchObject({ amountCents: 51, note: 'Gift', version: '2.0' });
   });
 
   it.each([
@@ -77,30 +75,29 @@ describe('order coordination', () => {
   ])(
     'refuses a replay against a conflicting row %i/%i/%i',
     async (originalAmountCents, discountPct, payableCents) => {
-      const save = vi.fn<SaveOrder>().mockResolvedValue({ originalAmountCents, discountPct, payableCents });
-      const issue = vi.fn<Issue>();
-      const input = { orderId: request.orderId, amountCents: 101, discountPct: 50 };
-      const conflict = placeOrder(input, save, issue);
+      const create = vi.fn<CreateOrder>().mockImplementation(async (_order, accept) => {
+        accept({ originalAmountCents, discountPct, payableCents });
+        return undefined;
+      });
+      const conflict = placeOrder({ ...request, amountCents: 101, discountPct: 50 }, create);
       await expect(conflict).rejects.toMatchObject({ code: 'ORDER_AMOUNT_CONFLICT' });
       await expect(conflict).rejects.toThrow(/different amount or discount/);
-      expect(issue).not.toHaveBeenCalled();
     },
   );
 
-  it('writes before billing, then acknowledges the invoice', async () => {
-    const save = vi.fn<SaveOrder>().mockResolvedValue(undefined);
-    const issue = vi.fn<Issue>().mockResolvedValue(undefined);
-    const order = await placeOrder(request, save, issue);
-
-    expect(save).toHaveBeenCalledExactlyOnceWith({
+  it('stores the order once and shows what is stored', async () => {
+    const create = creating();
+    await expect(placeOrder(request, create)).resolves.toStrictEqual({
       orderId: request.orderId,
-      originalAmountCents: 150,
-      discountPct: 0,
-      payableCents: 150,
+      amountCents: 150,
+      note: '',
+      invoice: 'issued',
+      version: '1.0',
     });
-    expect(save).toHaveBeenCalledBefore(issue);
-    expect(issue).toHaveBeenCalledExactlyOnceWith({ orderId: request.orderId, payableCents: 150 });
-    expect(order).toEqual({ ...request, status: 'invoiced' });
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      { orderId: request.orderId, originalAmountCents: 150, discountPct: 0, payableCents: 150 },
+      expect.anything(),
+    );
   });
 
   it.each([
@@ -118,62 +115,33 @@ describe('order coordination', () => {
   ])(
     'charges %i cents at %i percent off as %i cents',
     async (originalAmountCents, discountPct, amountCents) => {
-      const save = vi.fn<SaveOrder>().mockResolvedValue(undefined);
-      const issue = vi.fn<Issue>().mockResolvedValue(undefined);
-      const input = { orderId: request.orderId, amountCents: originalAmountCents, discountPct };
-      const result = await placeOrder(input, save, issue);
-      const total = { orderId: request.orderId, amountCents };
-      expect(save).toHaveBeenCalledExactlyOnceWith({
-        orderId: request.orderId,
-        originalAmountCents,
-        discountPct,
-        payableCents: amountCents,
-      });
-      expect(save).toHaveBeenCalledBefore(issue);
-      expect(issue).toHaveBeenCalledExactlyOnceWith({ orderId: request.orderId, payableCents: amountCents });
-      expect(result).toEqual({ ...total, status: 'invoiced' });
+      const create = creating();
+      const result = await placeOrder({ ...request, amountCents: originalAmountCents, discountPct }, create);
+      expect(create).toHaveBeenCalledExactlyOnceWith(
+        { orderId: request.orderId, originalAmountCents, discountPct, payableCents: amountCents },
+        expect.anything(),
+      );
+      expect(result).toMatchObject({ orderId: request.orderId, amountCents });
     },
   );
 
   it.each([-1, 0.1, 51, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])(
-    'rejects discount %s before either write without HTTP validation',
+    'rejects discount %s before any write without HTTP validation',
     async (discountPct) => {
-      const save = vi.fn<SaveOrder>();
-      const issue = vi.fn<Issue>();
-      const input = { ...request, discountPct };
-      await expect(placeOrder(input, save, issue)).rejects.toThrow(/discount/);
-      expect(save).not.toHaveBeenCalled();
-      expect(issue).not.toHaveBeenCalled();
+      const create = vi.fn<CreateOrder>();
+      await expect(placeOrder({ ...request, discountPct }, create)).rejects.toThrow(/discount/);
+      expect(create).not.toHaveBeenCalled();
     },
   );
 
-  it('never sends an invalid amount to storage or billing', async () => {
-    const save = vi.fn<SaveOrder>();
-    const issue = vi.fn<Issue>();
-
-    await expect(placeOrder({ ...request, amountCents: 0 }, save, issue)).rejects.toThrow(RangeError);
-    expect(save).not.toHaveBeenCalled();
-    expect(issue).not.toHaveBeenCalled();
+  it('never sends an invalid amount to storage', async () => {
+    const create = vi.fn<CreateOrder>();
+    await expect(placeOrder({ ...request, amountCents: 0 }, create)).rejects.toThrow(RangeError);
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it('does not invoice a failed save', async () => {
-    const save = vi.fn<SaveOrder>().mockRejectedValue(new Error('order conflict'));
-    const issue = vi.fn<Issue>();
-
-    await expect(placeOrder(request, save, issue)).rejects.toThrow('order conflict');
-    expect(issue).not.toHaveBeenCalled();
-  });
-
-  it('propagates billing failures and retries with the original id', async () => {
-    const save = vi.fn<SaveOrder>().mockResolvedValue(undefined);
-    const issue = vi
-      .fn<Issue>()
-      .mockRejectedValueOnce(new Error('billing unavailable'))
-      .mockResolvedValueOnce(undefined);
-
-    await expect(placeOrder(request, save, issue)).rejects.toThrow('billing unavailable');
-    await expect(placeOrder(request, save, issue)).resolves.toMatchObject({ status: 'invoiced' });
-    expect(issue).toHaveBeenNthCalledWith(1, { orderId: request.orderId, payableCents: 150 });
-    expect(issue).toHaveBeenNthCalledWith(2, { orderId: request.orderId, payableCents: 150 });
+  it('propagates a failed save', async () => {
+    const create = vi.fn<CreateOrder>().mockRejectedValue(new Error('storage is down'));
+    await expect(placeOrder(request, create)).rejects.toThrow('storage is down');
   });
 });

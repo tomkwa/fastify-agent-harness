@@ -33,13 +33,19 @@ describe('billing boundary', () => {
   const invoice = { orderId: 'A', amountCents: 100 };
 
   it('accepts an invoice already recorded at the same amount', async () => {
-    const record = vi.fn<RecordInvoice>().mockResolvedValue(100);
+    const record = vi.fn<RecordInvoice>().mockImplementation(async (_invoice, accept) => {
+      accept(invoice);
+      return invoice;
+    });
     await issueInvoice(invoice, record);
-    expect(record).toHaveBeenCalledExactlyOnceWith(invoice);
+    expect(record).toHaveBeenCalledExactlyOnceWith(invoice, expect.anything());
   });
 
   it('refuses reuse of a reference with a different total', async () => {
-    const record = vi.fn<RecordInvoice>().mockResolvedValue(101);
+    const record = vi.fn<RecordInvoice>().mockImplementation(async (_invoice, accept) => {
+      accept({ ...invoice, amountCents: 101 });
+      return undefined;
+    });
     const conflict = issueInvoice(invoice, record);
     await expect(conflict).rejects.toThrow(/different total/);
     await expect(conflict).rejects.toMatchObject({ code: 'INVOICE_AMOUNT_CONFLICT' });

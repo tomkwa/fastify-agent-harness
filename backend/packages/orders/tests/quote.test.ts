@@ -12,7 +12,7 @@ interface Preview {
 
 function fixture() {
   const issue = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  const orders: Preview = createOrders('postgresql://127.0.0.1:1/orders', { issue }, () => {});
+  const orders: Preview = createOrders('postgresql://127.0.0.1:1/orders', { issue }, { retryEvery: 60_000, report: () => {} });
   return { orders, issue };
 }
 
