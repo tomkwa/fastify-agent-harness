@@ -205,7 +205,12 @@ export function openDocuments<DB, Effects = Record<never, never>>(
       if (effect.planned) {
         await attempt(saveId);
       }
-      return open(id);
+      const saved = await open(id);
+      if (!saved) {
+        // The save succeeded, so this must not look like a document that never was. A save that removes it ends here too.
+        throw refuse('GONE');
+      }
+      return saved;
     }
 
     const forgotten = () =>

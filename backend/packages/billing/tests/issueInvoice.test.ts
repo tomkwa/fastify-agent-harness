@@ -44,7 +44,7 @@ describe('billing boundary', () => {
   it('refuses reuse of a reference with a different total', async () => {
     const record = vi.fn<RecordInvoice>().mockImplementation(async (_invoice, accept) => {
       accept({ ...invoice, amountCents: 101 });
-      return undefined;
+      return invoice;
     });
     const conflict = issueInvoice(invoice, record);
     await expect(conflict).rejects.toThrow(/different total/);

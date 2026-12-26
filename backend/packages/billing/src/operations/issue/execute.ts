@@ -2,7 +2,7 @@ import type { InvoiceInput } from '../../contracts/Billing.js';
 import { validateInvoice } from '../../domain/validateInvoice.js';
 
 export type Invoice = Omit<InvoiceInput, 'saveId'>;
-export type RecordInvoice = (invoice: Invoice, accept: (recorded: Invoice) => void) => Promise<Invoice | undefined>;
+export type RecordInvoice = (invoice: Invoice, accept: (recorded: Invoice) => void) => Promise<Invoice>;
 
 export async function issueInvoice(
   { orderId, amountCents }: Invoice,

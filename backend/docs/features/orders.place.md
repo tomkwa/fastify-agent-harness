@@ -10,7 +10,7 @@ Każdy wiersz poniżej zaczyna się od nowego ID. W obrębie wiersza używaj teg
 
 | Scenariusz | Działanie klienta i stan końcowy |
 | --- | --- |
-| ORD-01 | Wyślij 101 centów przy 50% dwukrotnie równolegle pod tym samym numerem. Obie odpowiedzi 200, jedno zamówienie i jedna faktura na 51. Druga odpowiedź może jeszcze pokazać `waiting`. Zmiana ceny na 102 daje 409 mimo tej samej należności: pod tym samym numerem `SAVE_ID_REUSED`, pod nowym `ORDER_CONFLICT`. Dane bez zmian. |
+| ORD-01 | Wyślij 101 centów przy 50% dwukrotnie równolegle pod tym samym numerem. Obie odpowiedzi 200, jedno zamówienie i jedna faktura na 51. Druga odpowiedź może jeszcze pokazać `waiting`. Zmiana ceny na 102 daje 409 mimo tej samej należności: pod tym samym numerem `SAVE_ID_REUSED`, pod nowym `ORDER_CONFLICT`. Dane bez zmian. Powtórka po usunięciu zamówienia daje 410 `GONE`, bo zapis się udał. |
 | ORD-02 | Wyślij 100 przy 10% bez prawa zapisu faktury. Odpowiedź 200 z `waiting`, zostaje zamówienie na 90. Przywróć zapis. Próba 90 przy 0% daje 409. Ponowienie 100 przy 10% daje 200 i nadal `waiting`. Serwer sam wystawia jedną fakturę na 90, bez udziału klienta. |
 | ORD-03 | Zasymuluj w bazie testowej fakturę na 1 pod ID, którego jeszcze nie użyto, i kup za 99 bez rabatu. Odpowiedź 200 z `waiting`. Faktura zostaje na 1, nie naprawiaj jej przez nadpisanie. Po ostatniej próbie serwer staje, zapisuje błąd w logu, a zamówienie pokazuje `stuck`. Gdy człowiek poprawi fakturę i wznowi zlecenie, zamówienie pokazuje `issued`. |
 

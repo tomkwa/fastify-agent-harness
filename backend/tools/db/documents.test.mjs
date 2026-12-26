@@ -148,7 +148,7 @@ void test('a late repeat tells the truth after another refund and after the docu
   assert.equal(await code(refund(orders(), id, one)), 'ok');
   assert.equal(await units(id), 4);
   await q('DELETE FROM shop.orders WHERE id = $1', id);
-  assert.equal(await refund(orders(), id, one), undefined);
+  assert.equal(await code(refund(orders(), id, one)), 'GONE');
 });
 
 void test('the second person is refused even when the author forgot to show the refunds', async () => {
@@ -366,17 +366,18 @@ void test('20 people create the same id at the same moment: one wins, the rest a
 });
 
 void test('a real and a soft removal work, and so does repeating them', async () => {
-  for (const remove of [
-    (tx, id) => tx.deleteFrom('orders').where('id', '=', id),
-    (tx, id) => tx.updateTable('orders').set({ deleted_at: new Date() }).where('id', '=', id),
-  ]) {
+  for (const soft of [false, true]) {
+    const remove = (tx, id) => soft
+      ? tx.updateTable('orders').set({ deleted_at: new Date() }).where('id', '=', id)
+      : tx.deleteFrom('orders').where('id', '=', id);
     const id = await order();
     const one = as(await orders().open(id));
     const run = () => orders().save(id, one, 'remove', {}, async ({ tx }) => {
       await remove(tx, id).execute();
     });
-    assert.deepEqual([await run(), await run(), await orders().open(id)], [undefined, undefined, undefined]);
+    assert.deepEqual([await code(run()), await code(run()), await orders().open(id)], ['GONE', 'GONE', undefined]);
     assert.equal(await code(refund(orders(), id, as(one))), 'NOT_FOUND');
+    assert.equal(await code(buy(0, id, uuid())), soft ? 'CHANGED' : 'ok', 'The id of a softly removed document stays taken');
   }
 });
 

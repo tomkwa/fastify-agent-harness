@@ -19,6 +19,9 @@ export function httpErrors(invalid: string, conflicts: Readonly<Record<string, s
       case 'NOT_FOUND':
         void reply.code(404).send({ error: 'NOT_FOUND' });
         return;
+      case 'GONE':
+        void reply.code(410).send({ error: 'GONE' });
+        return;
       case 'CHANGED':
         void reply.code(412).send({ error: 'CHANGED' });
         return;

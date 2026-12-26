@@ -241,6 +241,8 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         await post({ ...input, amountCents: 102 }, 409, { error: 'SAVE_ID_REUSED' }, number);
         await post({ ...input, amountCents: 102 }, 409, { error: 'ORDER_CONFLICT' });
         await checkWrites(expected);
+        await admin.query('DELETE FROM orders.orders WHERE id = $1', [input.orderId]);
+        await post(input, 410, { error: 'GONE' }, number);
         const small = { orderId: 'round-discount', amountCents: 1, discountPct: 50 };
         await submit(small);
         await checkWrites(small);
@@ -459,6 +461,10 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         const newer = shown(order, { note: 'Newer', version: '3.0' });
         await note(order.orderId, 'Newer', saved, 200, newer);
         await note(order.orderId, 'Once', one, 200, newer);
+        // No route removes an order. A person who cleans the database does.
+        await admin.query('DELETE FROM orders.orders WHERE id = $1', [order.orderId]);
+        await note(order.orderId, 'Once', one, 410, { error: 'GONE' });
+        await note(order.orderId, 'Once', { ...one, saveId: uuid() }, 404, { error: 'NOT_FOUND' });
       });
 
       await t.test('NTE-04 refuses a malformed note, a missing header and an order that does not exist', async () => {

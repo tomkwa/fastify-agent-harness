@@ -75,9 +75,9 @@ describe('order coordination', () => {
   ])(
     'refuses a replay against a conflicting row %i/%i/%i',
     async (originalAmountCents, discountPct, payableCents) => {
-      const create = vi.fn<CreateOrder>().mockImplementation(async (_order, accept) => {
+      const create = vi.fn<CreateOrder>().mockImplementation(async (order, accept) => {
         accept({ originalAmountCents, discountPct, payableCents });
-        return undefined;
+        return { ...order, note: '', version: '1.0', effects: [] };
       });
       const conflict = placeOrder({ ...request, amountCents: 101, discountPct: 50 }, create);
       await expect(conflict).rejects.toMatchObject({ code: 'ORDER_AMOUNT_CONFLICT' });

@@ -11,7 +11,7 @@ export type Invoice = Pick<PricedOrder, 'orderId' | 'payableCents'>;
 export type CreateOrder = (
   order: PricedOrder,
   accept: (existing: StoredPrice) => void,
-) => Promise<Versioned<StoredOrder> | undefined>;
+) => Promise<Versioned<StoredOrder>>;
 
 export async function placeOrder(
   { orderId, amountCents: originalAmountCents, discountPct = 0 }: OrderInput,
