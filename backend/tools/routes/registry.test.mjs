@@ -78,9 +78,11 @@ void test('a route that saves needs an example for the common accidents', () => 
   const document = "INSERT INTO orders.orders (id) VALUES ('$new')";
   run({});
   run({ example: { bodies, document } }, 'PUT /orders/:orderId');
+  run({ example: { document } }, 'DELETE /orders/:orderId');
   for (const [example, key] of [
     [undefined], [{}], [{ bodies: [bodies[0]] }], [{ bodies: [bodies[0], bodies[0]] }], [{ bodies, document }],
     [{ bodies }, 'POST /orders/:orderId/notes'], [{ bodies }, 'PUT /settings'], [{ bodies, document }, 'GET /orders/:orderId'],
+    [{ bodies, document }, 'DELETE /orders/:orderId'],
   ]) {
     assert.throws(() => run({ example }, key), /common accidents/);
   }

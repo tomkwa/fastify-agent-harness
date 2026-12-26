@@ -1,5 +1,6 @@
 // The accidents that every saving route of tools/routes/public.json has to survive. A new route gets them by itself,
-// its author only adds the example: one sample document and two valid bodies. $new is a fresh id each time.
+// its author only adds the example: one sample document and two valid bodies, which DELETE does not have. $new is a fresh
+// id each time.
 import assert from 'node:assert/strict';
 import { randomUUID as uuid } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -53,7 +54,7 @@ void test('accidents of every saving route', async (t) => {
         assert.equal(shown.statusCode, 200, `The example document of ${name} cannot be read. ${shown.body}`);
         return { id, version: shown.json().version };
       }
-      const [a, b] = example.bodies;
+      const [a, b] = example.bodies ?? [{}, {}];
       async function send({ id, version }, body, number = uuid(), headers = {}) {
         const reply = await api.inject({
           method,
@@ -85,21 +86,24 @@ void test('accidents of every saving route', async (t) => {
           assert.deepEqual(added(start, await counts()), one);
         });
 
-        await s.test('one number with another body is refused', async () => {
-          const [number, seen] = [uuid(), await screen()];
-          await send(seen, a, number);
-          await untouched('The refused copy', async () => {
-            const { status, error } = await send(seen, b, number);
-            assert.deepEqual([status, error], [409, 'SAVE_ID_REUSED']);
+        if (example.bodies) {
+          await s.test('one number with another body is refused', async () => {
+            const [number, seen] = [uuid(), await screen()];
+            await send(seen, a, number);
+            await untouched('The refused copy', async () => {
+              const { status, error } = await send(seen, b, number);
+              assert.deepEqual([status, error], [409, 'SAVE_ID_REUSED']);
+            });
           });
-        });
+        }
 
         await s.test('an old screen is refused and its number stays free', async () => {
           const [number, seen] = [uuid(), await screen()];
           const { version } = await send(seen, a);
           await untouched('The old screen', async () => {
             const { status, error } = await send(seen, b, number);
-            assert.ok(changes ? error === 'CHANGED' : [409, 412].includes(status), `${status} ${error}`);
+            const refusals = once.status === 410 ? [404] : changes ? [412] : [409, 412];
+            assert.ok(refusals.includes(status), `${status} ${error}`);
           });
           if (changes && version) {
             assert.ok(saved(await send({ ...seen, version }, b, number)));
