@@ -76,7 +76,7 @@ BEGIN
     -- Every save leaves its number here, so a repeated one is recognised.
     EXECUTE format('CREATE TABLE %I.saves (
         id uuid PRIMARY KEY, print bytea NOT NULL, saved_at timestamptz NOT NULL DEFAULT now())', module);
-    -- Work outside the document, such as an invoice or a payout, planned by the save with the same number.
+    -- Work outside the document, such as an invoice or a payout, planned by a save.
     -- To resume one that is stuck:
     -- UPDATE shop.effects SET status = 'waiting', attempts = 0, due_at = now() WHERE id = '…' AND status = 'stuck';
     EXECUTE format('CREATE TABLE %I.effects (

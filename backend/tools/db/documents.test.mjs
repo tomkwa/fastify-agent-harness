@@ -574,6 +574,33 @@ void test('an effect is performed at once, under the number of its save, once fo
   assert.deepEqual((await kind.open(id)).effects, [{ id: one.saveId, name: 'pay', status: 'done' }]);
 });
 
+void test('several effects of one save are performed once each, under numbers that never change', async (t) => {
+  const calls = [];
+  let works = false;
+  const kind = paying(server(t, async (input, number) => {
+    calls.push([input.to, number]);
+    if (!works) {
+      await down();
+    }
+  }, 10));
+  const id = await order();
+  const one = as(await kind.open(id), uuid().toUpperCase());
+  const run = () => kind.save(id, one, 'split', {}, async ({ tx, later }) => {
+    await tx.updateTable('orders').set({ status: 'split' }).where('id', '=', id).execute();
+    await Promise.all(['Ala', 'Ola', 'Ela'].map((to) => later('pay', { to })));
+  });
+  const { effects } = await run();
+  assert.deepEqual(effects.map(({ status: now }) => now), ['waiting', 'waiting', 'waiting']);
+  const first = new Map(calls);
+  assert.equal(new Set(first.values()).size, 3);
+  assert.equal(first.get('Ala'), one.saveId.toLowerCase());
+  works = true;
+  await q("UPDATE shop.effects SET due_at = now() WHERE document = 'orders/' || $1", id);
+  await until(async () => (await run()).effects.every(({ status: now }) => now === 'done'));
+  assert.equal(calls.length, 6);
+  assert.deepEqual(new Map(calls), first);
+});
+
 void test('an effect is a change even when the document stays the same: two people cannot plan it from one screen', async (t) => {
   const calls = [];
   const kind = paying(server(t, async (_input, saveId) => {

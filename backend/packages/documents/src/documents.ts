@@ -67,12 +67,12 @@ async function within(ms: number, work: Promise<unknown>): Promise<boolean> {
 const refuse = (code: string) => Object.assign(new Error(code), { code });
 
 // A module never sees its connection. Reading is read-only in PostgreSQL and the only way to write is create() or save().
-// An effect gets the number of the save that planned it. The receiver must recognise that number, because an effect may
-// be repeated, also while a call that gave no answer in time is still going on.
+// An effect gets a number that stays the same in every attempt. The receiver must recognise it, because an effect may be
+// repeated, also while a call that gave no answer in time is still going on.
 export function openDocuments<DB, Effects = Record<never, never>>(
   connectionString: string,
   schema: string,
-  perform: { readonly [Name in keyof Effects]: (input: Effects[Name], saveId: string) => Promise<void> },
+  perform: { readonly [Name in keyof Effects]: (input: Effects[Name], number: string) => Promise<void> },
   { report, retryEvery }: Options,
 ) {
   // A server that loses power in the middle of a save must not hold the document for hours.
@@ -114,12 +114,12 @@ export function openDocuments<DB, Effects = Record<never, never>>(
   const running = new Map<string, Promise<void>>();
   const unfinished = (error: unknown) => report(`Cannot finish ${schema}.effects now. ${String(error)}`);
   // Starts one waiting effect. The new due_at keeps every other server away from it.
-  async function start(saveId?: string): Promise<boolean> {
+  async function start(number?: string): Promise<boolean> {
     try {
       const { rows: [effect] } = await sql<Effect>`
         UPDATE ${effects} SET attempts = attempts + 1, due_at = now() + interval '1 minute'
         WHERE id = (SELECT id FROM ${effects} WHERE status = 'waiting' AND due_at <= now() AND id <> ALL(${[...running.keys()]}::uuid[])
-                      ${saveId ? sql`AND id = ${saveId}` : sql``}
+                      ${number ? sql`AND id = ${number}` : sql``}
                     ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
         RETURNING id, name, input, attempts`.execute(db);
       if (effect) {
@@ -194,16 +194,16 @@ export function openDocuments<DB, Effects = Record<never, never>>(
       saveId: string,
       request: Array<unknown>,
       others: Places<DB, Others>,
-      change: (change: Change<DB, Effects, Others>, before: State | undefined, effect: { planned: boolean }) => Promise<void>,
+      change: (change: Change<DB, Effects, Others>, before: State | undefined, planned: ReadonlyArray<string>) => Promise<void>,
     ) {
       const print = sql`sha256(convert_to(${JSON.stringify([table, id, ...request])}::jsonb::text, 'UTF8'))`;
-      const effect = { planned: false };
+      const planned: Array<string> = [];
       const mine = at(id);
       // Every save locks its documents in the same order, so two saves never wait for each other.
       const order = (place: Place<DB, unknown>) => place.name.toLowerCase();
       const places = [mine, ...Object.values<Place<DB, unknown>>(others)].sort((a, b) => (order(a) < order(b) ? -1 : 1));
       await transaction(async (tx) => {
-        effect.planned = false;
+        planned.length = 0;
         // A copy of the same save waits here until the first one ends.
         const { rows: [first] } = await sql`
           INSERT INTO ${saves} (id, print) VALUES (${saveId}, ${print}) ON CONFLICT DO NOTHING RETURNING id`.execute(tx);
@@ -233,14 +233,16 @@ export function openDocuments<DB, Effects = Record<never, never>>(
           tx,
           others: shown,
           later: async (name, input) => {
+            // The first effect has the number of the save, each further one its own. Every attempt uses the number written here.
+            const number = planned.length ? crypto.randomUUID() : saveId.toLowerCase();
+            planned.push(number);
             await sql`INSERT INTO ${effects} (id, document, name, input)
-              VALUES (${saveId}, ${table + '/' + id}, ${name}, ${JSON.stringify(input)})`.execute(tx);
-            effect.planned = true;
+              VALUES (${number}, ${table + '/' + id}, ${name}, ${JSON.stringify(input)})`.execute(tx);
           },
-        }, before, effect);
+        }, before, planned);
       });
-      if (effect.planned) {
-        await within(ANSWER, start(saveId).then(() => running.get(saveId)));
+      if (planned.length) {
+        await within(ANSWER, Promise.all(planned.map((number) => start(number).then(() => running.get(number)))));
       }
       const saved = await open(id);
       if (!saved) {
@@ -289,7 +291,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
         input: unknown,
         write: (change: Change<DB, Effects, Others> & { readonly doc: Doc }) => Promise<void>,
       ) =>
-        once(id, saveId, [operation, input, version], others, async (change, before, effect) => {
+        once(id, saveId, [operation, input, version], others, async (change, before, planned) => {
           const { tx } = change;
           const doc = await look(tx, id);
           if (!before || !doc) {
@@ -310,7 +312,7 @@ export function openDocuments<DB, Effects = Record<never, never>>(
             throw refuse('CHANGED');
           }
           // An effect counts as a change, so nobody plans the same one again from the same screen.
-          if (effect.planned && after?.version === before.version) {
+          if (planned.length && after?.version === before.version) {
             await sql`UPDATE ${rows} SET version = version + 1 WHERE ${sql.ref(key)} = ${id}`.execute(tx);
           }
         }),
