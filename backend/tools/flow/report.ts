@@ -59,6 +59,7 @@ export function render(flow: ReturnType<typeof report>) {
       s.contract ? 'contract ' + s.contract : '',
       s.factory ? 'wired ' + s.factory + ' at ' + s.wiring : '',
       s.schemaAt ? 'schema ' + s.schemaAt : '',
+      s.kind === 'effect' ? 'after the save is committed, then in the background until it succeeds' : '',
       graph.nativeCalls.includes(s.at) ? '+ Graphify AST' : '',
     ].filter(Boolean);
     lines.push(

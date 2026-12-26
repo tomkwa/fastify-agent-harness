@@ -24,19 +24,21 @@ void test('fresh checker ties both contracts to instantiated factories and follo
     ['validatePrice', 'validateOrder'],
     ['discountedAmount', 'placeOrder'],
     ['verifyPayable', 'discountedAmount'],
-    ['save', 'placeOrder'],
-    ['saveOrder', 'save'],
-    ['INSERT orders.orders', 'saveOrder'],
-    ['SELECT orders.orders', 'saveOrder'],
-    ['verifyReplay', 'placeOrder'],
-    ['issue', 'placeOrder'],
-    ['Billing.issue', 'issue'],
+    ['create', 'placeOrder'],
+    ['create orders.orders', 'create'],
+    ['readOrder', 'create orders.orders'],
+    ['SELECT orders.orders', 'readOrder'],
+    ['insertOrder', 'write'],
+    ['INSERT orders.orders', 'insertOrder'],
+    ['verifyReplay', 'accept'],
+    ['later issueInvoice', 'create orders.orders'],
+    ['Billing.issue', 'later issueInvoice'],
     ['issueInvoice', 'Billing.issue'],
     ['validateInvoice', 'issueInvoice'],
     ['record', 'issueInvoice'],
-    ['recordInvoice', 'record'],
-    ['INSERT billing.invoices', 'recordInvoice'],
-    ['SELECT billing.invoices', 'recordInvoice'],
+    ['create billing.invoices', 'record'],
+    ['SELECT billing.invoices', 'readInvoice'],
+    ['INSERT billing.invoices', 'insertInvoice'],
   ]) {
     const step = flow.steps.find((s) => s.label === label);
     assert.ok(step, label);
@@ -47,7 +49,8 @@ void test('fresh checker ties both contracts to instantiated factories and follo
       assert.match(step.wiring, /^apps\/api\/src\/app\.ts:\d+$/);
     }
   }
-  assert.ok(labels.indexOf('INSERT orders.orders') < labels.indexOf('Billing.issue'));
+  assert.ok(labels.indexOf('INSERT orders.orders') < labels.indexOf('later issueInvoice'));
+  assert.match(render(flow), /later issueInvoice at \S+ -> \S+ \| after the save is committed, then in the background/);
   assert.ok(render(flow).length <= 5200);
 });
 for (const config of ['.codex/hooks.json', '.claude/settings.json']) {
@@ -82,6 +85,7 @@ for (const config of ['.codex/hooks.json', '.claude/settings.json']) {
   );
 }
 
+const factory = 'packages/orders/src/infrastructure/createOrders.ts';
 function copy(t) {
   const dir = mkdtempSync(join(tmpdir(), 'typescript-flow-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -119,6 +123,7 @@ function copy(t) {
       assert.notEqual(after, before, 'Update mutation for ' + file);
       writeFileSync(path, after);
     },
+    restore: (file) => cpSync(join(root, file), join(dir, file)),
     run(args, code) {
       const result = spawnSync(process.execPath, args, { cwd: dir, timeout: 30_000, encoding: 'utf8' });
       assert.ifError(result.error);
@@ -153,10 +158,42 @@ void test('unbound service cannot be connected to a same-named method by guessin
 
 void test('static flow gate rejects the missing billing call even when the response is unchanged', (t) => {
   const f = copy(t);
-  f.edit('packages/orders/src/operations/place/execute.ts', (s) =>
-    s.replace('await issue({ orderId, payableCents });', 'void issue;'),
-  );
-  assert.match(f.run(['tools/flow/check.mjs'], 1), /FLOW-004/);
+  for (const [call, nothing] of [
+    [/await later\('issueInvoice', \{.*\}\);/, 'void later;'],
+    [/billing\.issue\(\{.*\}\);/, 'Promise.resolve(void [saveId, orderId, payableCents]);'],
+  ]) {
+    f.edit(factory, (s) => s.replace(call, nothing));
+    assert.match(f.run(['tools/flow/check.mjs'], 1), /FLOW-004/);
+    f.restore(factory);
+  }
+});
+
+void test('a write in another module is refused unless later() plans it, a read is not', (t) => {
+  const f = copy(t);
+  const before = (call) => f.edit(factory, (s) => s
+    .replace('async ({ tx, later }) => {', 'async ({ tx, later }) => {\n          ' + call));
+  before('await billing.issue({ saveId: input.saveId, orderId: order.orderId, amountCents: order.payableCents });');
+  assert.match(f.run(['tools/flow/check.mjs'], 1), /FLOW-003.*Billing\.issue writes in another module\. Plan it with later\(\)/);
+  f.restore(factory);
+
+  f.edit('packages/billing/src/contracts/Billing.ts', (s) => s.replace('  close()', '  find(orderId: string): Promise<unknown>;\n  close()'));
+  f.edit('packages/billing/src/infrastructure/createBilling.ts', (s) =>
+    s.replace('    close:', '    find: (orderId) => invoices.open(orderId),\n    close:'));
+  f.edit(factory, (s) => s.replace("Pick<Billing, 'issue'>", 'Billing'));
+  before('await billing.find(order.orderId);');
+  const flow = JSON.parse(f.run(['tools/flow/cli.mjs', 'POST', '/orders', '--json'], 0));
+  assert.ok(flow.steps.some((s) => s.label === 'Billing.find'));
+});
+
+void test('a second document of a save is traced, also its reading and a write to it', (t) => {
+  const f = copy(t);
+  f.edit(factory, (s) => s.replace("orders.save(input.orderId, input, 'note', note, ({ tx }) =>",
+    "orders.with({ other: orders.at('x') }).save(input.orderId, input, 'note', note, ({ tx }) =>"));
+  const labels = () => JSON.parse(f.run(['tools/flow/cli.mjs', 'PUT', '/orders/:orderId/note', '--json'], 0)).steps.map((s) => s.label);
+  assert.equal(labels().filter((label) => label === 'SELECT orders.orders').length, 2);
+  assert.ok(labels().includes('UPDATE orders.orders'));
+  f.edit(factory, (s) => s.replace("{ other: orders.at('x') }", "Object.assign({}, { other: orders.at('x') })"));
+  assert.match(f.run(['tools/flow/cli.mjs', 'PUT', '/orders/:orderId/note'], 1), /FLOW-003.*Cannot find the document/);
 });
 
 void test('a route file is not a registration when its generated mount is unreachable', (t) => {
@@ -179,8 +216,6 @@ void test('a structurally compatible stub cannot masquerade as an injected publi
 
 void test('an operation hidden behind a nested closure leaves a partial trace', (t) => {
   const f = copy(t);
-  f.edit('packages/orders/src/operations/place/execute.ts', (s) =>
-    s.replace('await issue({ orderId, payableCents });', 'await Promise.resolve().then(() => issue({ orderId, payableCents }));'),
-  );
+  f.edit(factory, (s) => s.replace(/await (later\('issueInvoice', \{.*\}\));/, 'await Promise.resolve().then(() => $1);'));
   assert.match(f.run(['tools/flow/cli.mjs', 'POST', '/orders'], 1), /FLOW-003.*nested callback/);
 });

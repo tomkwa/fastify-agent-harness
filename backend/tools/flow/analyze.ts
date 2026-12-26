@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { root } from '../graph/snapshot.ts';
 
 type Step = {
-  kind: 'route' | 'port' | 'call' | 'callback' | 'sql';
+  kind: 'route' | 'port' | 'call' | 'callback' | 'document' | 'effect' | 'sql';
   label: string;
   at: string;
   target?: string;
@@ -28,6 +28,7 @@ const isOurs = (node: ts.Node) =>
 const literal = (arg?: ts.Expression) => (arg && ts.isStringLiteralLike(arg) ? arg.text : undefined);
 const methodName = (call: ts.CallExpression) =>
   ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : '';
+const inDocuments = (node: ts.Node) => file(node) === 'packages/documents/src/documents.ts';
 const sig = (checker: ts.TypeChecker, call: ts.CallExpression) =>
   checker.getResolvedSignature(call)?.getDeclaration();
 
@@ -68,6 +69,73 @@ function value(checker: ts.TypeChecker, env: Bindings, expr: ts.Expression) {
     node = next;
   }
   return node;
+}
+
+function functionOf(checker: ts.TypeChecker, env: Bindings, expr: ts.Expression) {
+  const fn = value(checker, env, expr);
+  if (ts.isArrowFunction(fn)) {
+    return fn;
+  }
+  const symbol = checker.getSymbolAtLocation(fn);
+  const decl = symbol && (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol).valueDeclaration;
+  return decl && ts.isFunctionDeclaration(decl) && decl.body ? decl : undefined;
+}
+
+// What documents.document('orders', readOrder) describes, also through with({ product: products.at(id) }).
+type Kind = { table: string; look: ts.Expression; opened: ts.CallExpression; others: Array<Kind> };
+function kindOf(checker: ts.TypeChecker, env: Bindings, expr: ts.Expression): Kind | undefined {
+  const call = value(checker, env, expr);
+  const decl = ts.isCallExpression(call) && sig(checker, call);
+  if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression) || !decl || !inDocuments(decl)) {
+    return;
+  }
+  const from = call.expression.expression;
+  const [first, look] = call.arguments;
+  if (methodName(call) === 'with') {
+    const kind = kindOf(checker, env, from);
+    const named = first && value(checker, env, first);
+    if (!kind || !named || !ts.isObjectLiteralExpression(named)) {
+      return;
+    }
+    const others = named.properties.map((p) => {
+      const place = ts.isPropertyAssignment(p) && value(checker, env, p.initializer);
+      return place && ts.isCallExpression(place) && ts.isPropertyAccessExpression(place.expression)
+        ? kindOf(checker, env, place.expression.expression)
+        : undefined;
+    });
+    return others.every((other) => other !== undefined) ? { ...kind, others } : undefined;
+  }
+  const opened = value(checker, env, from);
+  const schema = ts.isCallExpression(opened) ? literal(opened.arguments[1]) : undefined;
+  const table = literal(first);
+  return methodName(call) === 'document' && ts.isCallExpression(opened) && schema && table && look
+    ? { table: schema + '.' + table, look, opened, others: [] }
+    : undefined;
+}
+
+// The transaction is the first parameter of a look and the property tx of a write. It leads back to openDocuments,
+// which names the schema.
+function withTransaction(checker: ts.TypeChecker, env: Bindings, fn: ts.SignatureDeclaration, opened: ts.CallExpression) {
+  const scope = new Map(env);
+  const name = fn.parameters[0]?.name;
+  const tx = name && ts.isObjectBindingPattern(name)
+    ? name.elements.find((e) => (e.propertyName ?? e.name).getText() === 'tx')?.name
+    : name;
+  const symbol = tx && checker.getSymbolAtLocation(tx);
+  if (symbol) {
+    scope.set(symbol, opened);
+  }
+  return scope;
+}
+
+function performer(checker: ts.TypeChecker, env: Bindings, opened: ts.CallExpression, name?: string) {
+  const all = opened.arguments[2] && value(checker, env, opened.arguments[2]);
+  const property = all && ts.isObjectLiteralExpression(all) ? all.properties.find((p) => p.name?.getText() === name) : undefined;
+  if (property && ts.isShorthandPropertyAssignment(property)) {
+    const decl = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
+    return decl && ts.isVariableDeclaration(decl) && decl.initializer ? functionOf(checker, env, decl.initializer) : undefined;
+  }
+  return property && ts.isPropertyAssignment(property) ? functionOf(checker, env, property.initializer) : undefined;
 }
 
 function implementation(
@@ -170,8 +238,8 @@ function sqlStep(
     if (op) {
       const db = value(checker, env, cursor.expression.expression);
       const table = literal(cursor.arguments[0]);
-      const schema =
-        ts.isCallExpression(db) && methodName(db) === 'withSchema' ? literal(db.arguments[0]) : undefined;
+      const opened = ts.isCallExpression(db) ? sig(checker, db) : undefined;
+      const schema = opened && inDocuments(opened) && ts.isCallExpression(db) ? literal(db.arguments[1]) : undefined;
       if (schema && table && /^[a-z][a-z0-9_]*$/.test(schema) && /^[a-z][a-z0-9_]*$/.test(table)) {
         return {
           kind: 'sql',
@@ -203,6 +271,65 @@ function inspect(
   const fail = (node: ts.Node, reason: string) => {
     problems.push(at(node) + ' ' + reason);
   };
+  // Functions written as arguments. The ones that no followed call runs are checked at the end.
+  const written = new Set<ts.Node>();
+  const followed = new Set<ts.Node>();
+  function checkUnfollowed(child: ts.Node) {
+    if (ts.isCallExpression(child)) {
+      const called = sig(checker, child);
+      if (!called || isOurs(called) || /^execute(?:TakeFirst(?:OrThrow)?)?$/.test(methodName(child))) {
+        fail(child, 'Move the operation or SQL out of the nested callback into a direct call');
+      }
+    }
+    ts.forEachChild(child, checkUnfollowed);
+  }
+  let planned: Array<ts.CallExpression> = [];
+  // open, create and save of @app/documents: what they read, what write changes and, after the save, what later left.
+  function followDocument(node: ts.CallExpression, action: ts.PropertyAccessExpression, env: Bindings, parent: number, depth: number) {
+    const kind = kindOf(checker, env, action.expression);
+    if (!kind) {
+      fail(node, 'Cannot find the document. Use a const from documents.document() and with({ name: other.at(id) })');
+      return;
+    }
+    const { opened } = kind;
+    const index = steps.push({ kind: 'document', label: action.name.text + ' ' + kind.table, at: at(node), parent }) - 1;
+    const follow = (expr: ts.Expression | undefined, step: 'call' | 'callback', label?: string) => {
+      const fn = expr && functionOf(checker, env, expr);
+      if (!expr || !fn?.body) {
+        fail(node, 'Unresolved function of ' + kind.table);
+        return;
+      }
+      const name = label ?? (ts.isFunctionDeclaration(fn) ? fn.name?.text : undefined) ?? 'look';
+      const child = steps.push({ kind: step, label: name, at: at(expr), target: at(fn), parent: index }) - 1;
+      followed.add(fn);
+      visit(fn.body, withTransaction(checker, env, fn, opened), child, depth + 1);
+    };
+    follow(kind.look, 'call');
+    if (action.name.text === 'open') {
+      return;
+    }
+    for (const other of kind.others) {
+      follow(other.look, 'call');
+    }
+    const outer = planned;
+    planned = [];
+    follow(node.arguments[4], 'callback', 'write');
+    if (node.arguments[5]) {
+      follow(node.arguments[5], 'callback', 'accept');
+    }
+    const effects = planned;
+    planned = outer;
+    for (const effect of effects) {
+      const name = literal(effect.arguments[0]);
+      const fn = performer(checker, env, opened, name);
+      if (!fn?.body) {
+        fail(effect, 'Name the effect literally, as in the object given to openDocuments');
+        continue;
+      }
+      const child = steps.push({ kind: 'effect', label: 'later ' + name, at: at(effect), target: at(fn), parent: index }) - 1;
+      visit(fn.body, env, child, depth + 1);
+    }
+  }
   function visit(body: ts.Node, env: Bindings, parent: number, depth: number) {
     if (depth > 18 || steps.length > 120) {
       fail(body, 'Traversal limit reached');
@@ -210,18 +337,8 @@ function inspect(
     }
     function walk(node: ts.Node) {
       if (ts.isFunctionLike(node)) {
-        // An arbitrary higher-order function can invoke a closure later or
-        // never. Do not silently hide module calls or SQL inside that closure.
-        function checkNested(child: ts.Node) {
-          if (ts.isCallExpression(child)) {
-            const called = sig(checker, child);
-            if (!called || isOurs(called) || /^execute(?:TakeFirst(?:OrThrow)?)?$/.test(methodName(child))) {
-              fail(child, 'Move the operation or SQL out of the nested callback into a direct call');
-            }
-          }
-          ts.forEachChild(child, checkNested);
-        }
-        ts.forEachChild(node, checkNested);
+        // Another function can invoke it later or never. Do not silently hide module calls or SQL inside it.
+        written.add(node);
         return;
       }
       ts.forEachChild(node, walk);
@@ -242,6 +359,17 @@ function inspect(
           } else {
             fail(node, 'Unresolved Kysely table or schema');
           }
+        }
+        return;
+      }
+      if (inDocuments(decl)) {
+        const name = ts.isPropertySignature(decl.parent) ? decl.parent.name.getText() : methodName(node);
+        if (name === 'later') {
+          planned.push(node);
+        } else if (ts.isPropertyAccessExpression(callee) && ['open', 'create', 'save'].includes(name)) {
+          followDocument(node, callee, env, parent, depth);
+        } else if (!['with', 'at'].includes(name)) {
+          fail(node, 'Unsupported call of documents');
         }
         return;
       }
@@ -273,10 +401,15 @@ function inspect(
         visit(impl.arrow.body, bind(checker, impl.scope, impl.arrow, node), index, depth + 1);
       } else if (ts.isIdentifier(callee)) {
         const fn = value(checker, env, callee);
+        if (ts.isPropertyAccessExpression(fn) && kindOf(checker, env, fn.expression)) {
+          followDocument(node, fn, env, parent, depth);
+          return;
+        }
         if (!ts.isArrowFunction(fn)) {
           fail(node, 'Unresolved callback');
           return;
         }
+        followed.add(fn);
         const index =
           steps.push({ kind: 'callback', label: callee.text, at: at(node), target: at(fn), parent }) - 1;
         visit(fn.body, bind(checker, env, fn, node), index, depth + 1);
@@ -286,6 +419,14 @@ function inspect(
     }
     walk(body);
   }
+  const nearest = (index: number | null, kinds: Array<string>): Step | undefined => {
+    const step = index === null ? undefined : steps[index];
+    return !step || kinds.includes(step.kind) ? step : nearest(step.parent, kinds);
+  };
+  const within = (index: number | null, outer: number): boolean =>
+    index !== null && (index === outer || within(steps[index]?.parent ?? null, outer));
+  const writes = (port: number) =>
+    steps.some((s) => s.kind === 'sql' && !s.label.startsWith('SELECT ') && within(s.parent, port));
   const handler = route.arguments.at(-1);
   if (handler && ts.isArrowFunction(handler)) {
     visit(handler.body, bindings, 0, 0);
@@ -295,8 +436,18 @@ function inspect(
   } else {
     fail(route, 'Expected an inline handler');
   }
+  for (const fn of written) {
+    if (!followed.has(fn)) {
+      ts.forEachChild(fn, checkUnfollowed);
+    }
+  }
   if (steps.length > 120) {
     fail(route, 'Traversal limit reached');
+  }
+  for (const [index, step] of steps.entries()) {
+    if (step.kind === 'port' && nearest(step.parent, ['port', 'effect'])?.kind === 'port' && writes(index)) {
+      problems.push(step.at + ' ' + step.label + ' writes in another module. Plan it with later(), so it is neither lost nor repeated');
+    }
   }
   return { method, path, steps, problems };
 }
