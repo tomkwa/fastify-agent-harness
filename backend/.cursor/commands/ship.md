@@ -1,1 +1,0 @@
-Follow `.agents/skills/factory/SKILL.md` for the **pr** stage only. Use `PR.md` in the active feature. Respect all earlier gates and run the native SOL Loop. Then follow “Carry the pull request until it is ready” there, within what the user authorized.

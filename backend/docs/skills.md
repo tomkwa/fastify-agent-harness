@@ -1,6 +1,6 @@
 # Procedury dla agentów
 
-Otwórz [katalog główny startera](../README.md#przygotuj-projekt) i rozpocznij nową sesję. Zestaw zawiera 21 lokalnych procedur. Opisują kolejność pracy oraz komendy weryfikujące. Za odrzucanie naruszeń odpowiadają kontrole uruchamiane przez skrypty, hooki i CI.
+Otwórz [katalog główny startera](../README.md#przygotuj-projekt) i rozpocznij nową sesję. Zestaw zawiera 14 lokalnych procedur. Opisują kolejność pracy oraz komendy weryfikujące. Za odrzucanie naruszeń odpowiadają kontrole uruchamiane przez skrypty, hooki i CI.
 
 | Klient | Instrukcje i źródło procedur | Przykład wywołania |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Otwórz [katalog główny startera](../README.md#przygotuj-projekt) i rozpocznij
 | [Claude Code](https://code.claude.com/docs/en/skills) | `CLAUDE.md` wczytuje `AGENTS.md`. Kopie procedur są w `.claude/skills/` | `/module-integration` |
 | [Cursor](https://cursor.com/docs/context/skills) | `AGENTS.md` i katalog projektu `.agents/skills/`. Klient obsługuje też katalog Claude Code | Wybierz `module-integration` z menu `/` |
 
-Dla zleceń produktowych agent sam stosuje [proces factory](factory-loop.md). W T3 Code, Codex i Claude Code wystarczy opisać żądaną zmianę w czacie. Skróty z tabeli służą do ręcznego wyboru procedur. Przy zmianach produktu procedury pomocnicze obowiązują w odpowiedniej fazie po spełnieniu jej warunków.
+Dla zleceń produktowych agent sam stosuje [proces factory](factory-loop.md). W T3 Code, Codex i Claude Code wystarczy opisać żądaną zmianę w czacie. Nazwy z tabeli służą do ręcznego wyboru procedur. Jeden etap zamówisz zwykłym zdaniem, np. „Przygotuj tylko specyfikację”. Przy zmianach produktu procedury pomocnicze obowiązują w odpowiedniej fazie po spełnieniu jej warunków.
 
 > Dodaj endpoint odczytujący kwotę faktury po numerze zamówienia. Dla nieistniejącej faktury ma zwracać 404.
 
@@ -16,13 +16,13 @@ Jeżeli klient nie pokazuje menu, wskaż mu bezpośrednio `.agents/skills/module
 
 ## Wybór procedury
 
-W [trybie high](high-risk.md) po recenzji planu agent pisze testy w CASES i zleca ich niezależną recenzję. CASES nie ma osobnego skrótu. Dopiero pozytywna recenzja otwiera BUILD. W trybie standardowym agent pisze testy w BUILD.
+W [trybie high](high-risk.md) po recenzji planu agent pisze testy w CASES i zleca ich niezależną recenzję. Dopiero pozytywna recenzja otwiera BUILD. W trybie standardowym agent pisze testy w BUILD.
 
 Gdy brakuje `CASES.md` w trybie high lub `BUILD.md` w trybie standardowym, `pnpm factory run <id>` poleca przed pierwszym testem przeczytać [`.agents/skills/write-tests/SKILL.md`](../.agents/skills/write-tests/SKILL.md). Ustal oczekiwany wynik na podstawie zatwierdzonego kryterium akceptacji (AC). Kod pomaga znaleźć przypadki. Jeśli AC nie rozstrzyga wyniku, wróć do [SPEC](factory-loop.md#jedna-decyzja-specyfikacja). Wskaż błędną implementację, którą odrzuci nowy test. Jeśli istniejący test już ją odrzuca, nie dodawaj kolejnego.
 
 | Procedura | Kiedy ją uruchomić |
 | --- | --- |
-| `factory` | [Pełny przebieg oraz skróty idea, refine, spec, plan, build, review, ship](factory-loop.md) |
+| `factory` | [Pełny przebieg od prośby do scalenia](factory-loop.md) |
 | `implement-feature` | [Wybór kontekstu, kontrakt i test przed implementacją](factory.md) |
 | `trace-request` | [Prześledzenie endpointu HTTP od Fastify do tabel i sprawdzenie skutków](flow.md) |
 | `trace-impact` | [Wyszukanie wywołań, istniejących reguł i powiązanych testów z Graphify](graphify.md) |

@@ -71,13 +71,6 @@ For other tasks, go straight to the matching local procedure below.
 | Task | Skill |
 | --- | --- |
 | Coordinate a feature from idea through reviewed PR | `factory` |
-| Record an idea with its beneficiary and measurable goal | `idea` |
-| Compare alternatives and clarify product choices | `refine` |
-| Write testable acceptance criteria and resolve ambiguous outcomes | `spec` |
-| Prepare a bounded implementation plan for an approved specification | `plan` |
-| Implement the approved plan after all required reviews, including high-risk CASES | `build` |
-| Review the complete factory diff against the plan and specification | `review` |
-| Carry the reviewed pull request until its checks pass | `ship` |
 | Inspect a Fastify endpoint and follow persistence | `trace-request` |
 | Implement one approved task or bug fix during BUILD | `implement-feature` |
 | Locate callers, existing rules and tests before a change | `trace-impact` |

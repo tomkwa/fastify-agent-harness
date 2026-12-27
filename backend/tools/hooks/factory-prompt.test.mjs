@@ -53,17 +53,9 @@ void test('factory header rejects malformed slugs, shell syntax and embedded men
   }
 });
 
-void test('factory and all shortcut instructions exist for Codex, Claude Code and Cursor', () => {
-  for (const name of ['factory', 'idea', 'refine', 'spec', 'plan', 'build', 'review', 'ship']) {
-    const source = read('.agents/skills/' + name + '/SKILL.md');
-    assert.equal(source, read('.claude/skills/' + name + '/SKILL.md'));
-    const cursor = read('.cursor/commands/' + name + '.md');
-    assert.ok(cursor.includes('.agents/skills/factory/SKILL.md'));
-    if (name !== 'factory') {
-      const file = (name === 'ship' ? 'PR' : name.toUpperCase()) + '.md';
-      assert.ok(source.includes(file) && cursor.includes(file));
-    }
-  }
+void test('the coordinator exists for Codex, Claude Code and Cursor', () => {
+  assert.equal(read('.agents/skills/factory/SKILL.md'), read('.claude/skills/factory/SKILL.md'));
+  assert.ok(read('.cursor/commands/factory.md').includes('.agents/skills/factory/SKILL.md'));
 });
 
 void test('both clients load the same one-round reviewer contract and inherit the session model', () => {
