@@ -73,7 +73,7 @@ for (const name of skills) {
 }
 
 if (problems.length) {
-  process.stderr.write(`${problems.join('\n')}\nFix the sources and run node tools/skills/sync.mjs\n`);
+  process.stderr.write(`${problems.join('\n')}\nEdit the sources in .agents/skills or the table in AGENTS.md, never .claude/skills, then run node tools/skills/sync.mjs\n`);
   process.exitCode = 1;
 } else {
   process.stdout.write(`Skills: ${skills.length} ${check ? 'verified' : 'synchronized'}\n`);

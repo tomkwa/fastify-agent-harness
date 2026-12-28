@@ -1,4 +1,4 @@
-# Local development only. Generate fresh secrets as described in docs/database.md.
+# Local development only. Generate fresh secrets as described in docs/agents/database.md.
 services:
   db:
     image: postgres:18

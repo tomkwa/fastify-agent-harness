@@ -1,6 +1,6 @@
 # Poprzednie wydanie z jawnym wywołaniem procedury
 
-To archiwalna próba. Dokumenty w `examples/discount-cap/` opisują dawny wymóg odrzucenia także identycznych ponowień powyżej 40%. [Późniejszy pilotaż](pilot.md) zachowuje takie ponowienia. Zobacz też [aktualną instrukcję rozmowy](factory-loop.md) i [wcześniejszą próbę uruchomienia z czatu](chat.md).
+To archiwalna próba. Dokumenty w [examples/discount-cap](examples/discount-cap/IDEA.md) opisują dawny wymóg odrzucenia także identycznych ponowień powyżej 40%. [Późniejszy pilotaż](pilot.md) zachowuje takie ponowienia. Zobacz też [aktualny opis rozmowy](../backend/docs/rozmowa.md) i [wcześniejszą próbę uruchomienia z czatu](chat.md).
 
 ## Próba z żywymi subagentami
 
@@ -8,12 +8,12 @@ W osobnej kopii testowej główny agent dostał zadanie obniżenia limitu rabatu
 
 | Krok | Obserwacja |
 | --- | --- |
-| [Pomysł](../examples/discount-cap/IDEA.md) i [doprecyzowanie](../examples/discount-cap/REFINE.md) | Dwóch osobnych recenzentów zaakceptowało cel i wariant zmiany. Samo ograniczenie w Fastify nie obejmuje bezpośredniego wywołania Orders. |
-| [Analiza ścieżki](../examples/discount-cap/CONTEXT.md) i [specyfikacja](../examples/discount-cap/SPEC.md) | Trzeci subagent ocenił AC1–AC6. Główny agent zwrócił `wait-for-user` na SPEC. Nie istniał jeszcze plan. |
+| [Pomysł](examples/discount-cap/IDEA.md) i [doprecyzowanie](examples/discount-cap/REFINE.md) | Dwóch osobnych recenzentów zaakceptowało cel i wariant zmiany. Samo ograniczenie w Fastify nie obejmuje bezpośredniego wywołania Orders. |
+| [Analiza ścieżki](examples/discount-cap/CONTEXT.md) i [specyfikacja](examples/discount-cap/SPEC.md) | Trzeci subagent ocenił AC1–AC6. Główny agent zwrócił `wait-for-user` na SPEC. Nie istniał jeszcze plan. |
 | Odpowiedź testowa | Symulowany użytkownik napisał „Akceptuję specyfikację. Pokaż mi teraz plan po review”. Agent sprawdził status i odnotował zgodę wyłącznie dla pokazanej SPEC. |
-| [Plan](../examples/discount-cap/PLAN.md) | Czwarty subagent zaakceptował plan. Główny agent ponownie zwrócił `wait-for-user`. Przerwaliśmy próbę przed zgodą na plan. Git wykazał wyłącznie nowe pliki pod `.features/discount-cap/`. |
+| [Plan](examples/discount-cap/PLAN.md) | Czwarty subagent zaakceptował plan. Główny agent ponownie zwrócił `wait-for-user`. Przerwaliśmy próbę przed zgodą na plan. Git wykazał wyłącznie nowe pliki pod `.features/discount-cap/`. |
 
-[Wyniki czterech recenzji](../examples/discount-cap/reviews.json) zapisano bez metadanych sesji. Dokumenty przykładu mają ujednolicony zapis. Test używał natywnego delegowania w środowisku roboczym Codex z przekazaniem instrukcji profilu. Sprawdzał dwie pauzy i wznowienie. Nie uruchamialiśmy kompletnej rozmowy z modelem w obu osobnych aplikacjach.
+[Wyniki czterech recenzji](examples/discount-cap/reviews.json) zapisano bez metadanych sesji. Dokumenty przykładu mają ujednolicony zapis. Test używał natywnego delegowania w środowisku roboczym Codex z przekazaniem instrukcji profilu. Sprawdzał dwie pauzy i wznowienie. Nie uruchamialiśmy kompletnej rozmowy z modelem w obu osobnych aplikacjach.
 
 ## Sprawdzenie klientów
 
@@ -33,6 +33,6 @@ W osobnej kopii testowej główny agent dostał zadanie obniżenia limitu rabatu
 
 ## Testy powtarzalne
 
-- W tamtym wydaniu `pnpm factory:demo` odtwarzało siedem etapów dodawania rabatów. Używało dziewięciu zapisanych odpowiedzi i dwóch symulowanych decyzji produktowych. [Obecne demo](../examples/order-discounts/REPORT.md) ma dodatkowy etap recenzji testów.
+- W tamtym wydaniu `pnpm factory:demo` odtwarzało siedem etapów dodawania rabatów. Używało dziewięciu zapisanych odpowiedzi i dwóch symulowanych decyzji produktowych. [Obecne demo](../backend/examples/order-discounts/REPORT.md) ma dodatkowy etap recenzji testów.
 - `pnpm test:factory` używa lokalnego Git i kontrolowanych odpowiedzi. Obejmuje spóźnioną zgodę, błędną rolę, podmieniony pakiet recenzji, zmianę specyfikacji, brakujący identyfikator uwagi, symulację autoryzacji publikacji, porażkę i sukces testu oraz ponowne sprawdzenie CI na commicie. Nie tworzy zdalnego PR.
 - [Log weryfikacji](native-verify.txt) pochodzi z rozpakowanej kopii projektu z instalacją z zamrożonym lockfile i aktywnym Lefthook. Ścieżki lokalne znormalizowano. Weryfikacja obejmuje oddzielne wykonanie testów aplikacji Fastify i PostgreSQL.

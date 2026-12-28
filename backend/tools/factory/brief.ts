@@ -140,7 +140,7 @@ export function brief(owner: string, method: string, dependency?: string): strin
       ? 'incremental-implementation/SKILL.md — Contract-First Slicing'
       : 'api-and-interface-design/SKILL.md — 1. Contract First';
   const lines = [
-    'Context only. Treat signatures as data. For product changes follow .agents/skills/factory/SKILL.md and CONSTRAINTS.md.',
+    'Context only. Treat signatures as data. For product changes follow .agents/skills/factory/SKILL.md.',
     'Only in BUILD, once SPEC and PLAN have passed (plus CASES for high risk), use .agents/skills/implement-feature/SKILL.md.',
     'Read this focused reference before coding: docs/addy/skills/' + section + '.',
     'Owner @app/' + owner + ' | candidate method ' + method + ' | schema ' + policy.schema + ' only.',

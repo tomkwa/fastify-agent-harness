@@ -2,7 +2,7 @@
 
 ## Who
 
-Klient sklepu widzi podsumowanie przed zakupem. To propozycja zmiany do [zatwierdzenia w rozmowie](../backend/docs/factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji). Obecnie podgląd zwraca tylko `amountCents`.
+Klient sklepu widzi podsumowanie przed zakupem. To propozycja zmiany do [zatwierdzenia w rozmowie](../backend/docs/rozmowa.md#jedna-decyzja). Obecnie podgląd zwraca tylko `amountCents`.
 
 ## Open choices
 
@@ -17,3 +17,11 @@ Dla 100 centów bez rabatu można pominąć `savedCents` albo zwrócić zero. Pr
 ## Alternative
 
 Klient mógłby sam obliczać różnicę. Pole na serwerze daje wszystkim klientom tę samą kwotę po zaokrągleniu.
+
+## After the yes
+
+Delivery: merge OWNER/REPO
+
+- W miejsce `OWNER/REPO` agent wpisuje repozytorium projektu na GitHubie. Projekt bez niego ma tu `Delivery: local`.
+- Po scaleniu nic nie musisz robić. Nowe pole pojawi się u klientów dopiero po wdrożeniu.
+- Zatrzymam się tylko wtedy, gdy nie da się spełnić AC1–AC3.

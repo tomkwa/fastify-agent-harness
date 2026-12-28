@@ -9,8 +9,8 @@ export const isCasePath = (path) =>
   typeof path === 'string' &&
   (path === httpFile ||
     /^packages\/[a-z][a-z0-9_]{0,62}\/tests\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.test\.ts$/.test(path));
-// Prose a pull request may change without a feature (docs/factory-loop.md). Never scenario cards,
-// docs/addy, agent instructions, tooling, configuration or product.
+// Prose a pull request may change without a feature (docs/agents/verification.md). Never scenario cards,
+// docs/agents, docs/addy, agent instructions, tooling, configuration or product.
 export const isProseDoc = (path) =>
   typeof path === 'string' && /^(?:README|docs\/[\w-][\w.-]*)\.md$/.test(path);
 

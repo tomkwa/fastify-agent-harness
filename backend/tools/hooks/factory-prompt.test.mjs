@@ -55,7 +55,9 @@ void test('factory header rejects malformed slugs, shell syntax and embedded men
 
 void test('the coordinator exists for Codex, Claude Code and Cursor', () => {
   assert.equal(read('.agents/skills/factory/SKILL.md'), read('.claude/skills/factory/SKILL.md'));
-  assert.ok(read('.cursor/commands/factory.md').includes('.agents/skills/factory/SKILL.md'));
+  // Codex and Cursor read AGENTS.md and .agents/skills themselves, Claude Code through the import and its copies.
+  assert.match(read('AGENTS.md'), /\.agents\/skills\/factory\/SKILL\.md/);
+  assert.match(read('CLAUDE.md'), /^@AGENTS\.md$/m);
 });
 
 void test('both clients load the same one-round reviewer contract and inherit the session model', () => {
@@ -110,9 +112,12 @@ void test('project instructions route plain requests and keep the parent in the 
   assert.match(skill, /delegate_task/);
   // The look for equal things comes before the feature exists, so its question comes before any document.
   assert.match(skill, /\n- \*\*One of several\?\*\* Before the first document.*ask in your first message.*\n- \*\*New feature\.\*\*/);
-  for (const path of ['AGENTS.md', 'CLAUDE.md', '.cursor/rules/feature.mdc']) {
-    assert.match(read(path), /factory\/SKILL.md/);
-  }
+  // The signpost sends a plain or hurried request and every reply to open work to the same file.
+  const signpost = read('AGENTS.md');
+  assert.match(signpost, /\n\| Wants something built[^|]*skip the steps[^|]*\| \[factory\]\(\.agents\/skills\/factory\/SKILL\.md\)/);
+  assert.match(signpost, /\n\| Goes on with such work[^|]*Akceptuję[^|]*Kontynuuj[^|]*\| factory, \*\*Start or resume\*\*/);
+  assert.match(skill, /Stay in the project root and in this thread's workspace/);
+  assert.match(skill, /git ls-tree --name-only main \.features\//);
   const project = JSON.parse(read('t3.json'));
   assert.equal(project.defaultThreadEnvMode, 'worktree');
   const setup = project.scripts.filter((action) => action.runOnWorktreeCreate);
@@ -124,10 +129,11 @@ void test('project instructions route plain requests and keep the parent in the 
 void test('instructions state once, where agents start, that a scenario card needs a feature, and point there', () => {
   const rule = /scenario card in `docs\/features\/` is not documentation-only/i;
   assert.match(read('AGENTS.md'), rule);
-  for (const path of ['CONSTRAINTS.md', '.cursor/rules/feature.mdc', '.agents/skills/trace-request/SKILL.md', '.agents/skills/implement-feature/SKILL.md']) {
-    assert.match(read(path), /AGENTS\.md[^\n]*rule 2/, path);
+  for (const path of ['.agents/skills/trace-request/SKILL.md', '.agents/skills/implement-feature/SKILL.md']) {
+    assert.match(read(path), /scenario card[^\n]*\(AGENTS\.md\)/, path);
   }
   // The CI rule itself is unchanged.
   assert.equal(isProseDoc('docs/features/orders.place.md'), false);
-  assert.equal(isProseDoc('docs/hooks.md'), true);
+  assert.equal(isProseDoc('docs/agents/operations.md'), false);
+  assert.equal(isProseDoc('docs/hooki.md'), true);
 });

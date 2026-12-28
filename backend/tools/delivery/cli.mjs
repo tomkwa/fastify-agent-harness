@@ -22,7 +22,7 @@ const usage = [
   'pnpm factory publish <id> github|gitea --confirm   (again after a reviewed repair)',
   'pnpm factory ready <id>   (live PR state: ready, waiting, blocked, merged)',
   'pnpm factory merge <id> <commit> [--confirmed]   (--confirmed only after a yes to this commit)',
-  'See docs/factory-loop.md.',
+  'See .agents/skills/factory/SKILL.md.',
 ].join('\n');
 
 function status() {
@@ -233,7 +233,7 @@ function proseOnly(base) {
     const [before, after] = raw[i].slice(1).split(' ');
     ensure(
       isProseDoc(raw[i + 1]) && [before, after].every((mode) => ['000000', '100644'].includes(mode)),
-      'Expected exact base and feature/<id> branch. Only README.md and docs/*.md may change without a feature, see docs/factory-loop.md: ' +
+      'Expected exact base and feature/<id> branch. Only README.md and docs/*.md may change without a feature, see docs/agents/verification.md: ' +
         JSON.stringify(raw[i + 1]),
     );
     files.push(raw[i + 1]);
@@ -241,7 +241,7 @@ function proseOnly(base) {
   ensure(files.length, 'Expected exact base and feature/<id> branch. No documentation change found.');
   return {
     accepted: true,
-    reason: 'Documentation only. README.md and docs/*.md need no feature, see docs/factory-loop.md.',
+    reason: 'Documentation only. README.md and docs/*.md need no feature, see docs/agents/verification.md.',
     files,
   };
 }
@@ -345,7 +345,7 @@ try {
   await main();
 } catch (error) {
   process.stderr.write(
-    (error.code === 'ENOENT' ? 'Missing file or Git metadata. See docs/factory-loop.md.' : error.message) +
+    (error.code === 'ENOENT' ? 'Missing file or Git metadata. See docs/agents/verification.md.' : error.message) +
       '\n',
   );
   process.exitCode = 1;

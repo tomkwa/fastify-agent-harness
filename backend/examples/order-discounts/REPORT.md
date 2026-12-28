@@ -1,8 +1,8 @@
 # Rabaty od pomysłu do lokalnego szkicu PR
 
-> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+> Archiwalny przykład. [Jak dziś wygląda praca z agentem](../../docs/rozmowa.md).
 
-W [katalogu projektu](../../README.md#przygotuj-projekt) użyj Git, Node.js 24 od wersji 24.14 i pnpm 11.25.0. Uruchom polecenia jako zwykły użytkownik, aby testy mogły wystartować PostgreSQL.
+W [katalogu projektu](../../docs/pierwsze-uruchomienie.md) użyj Git, Node.js 24 od wersji 24.14 i pnpm 11.25.0. Uruchom polecenia jako zwykły użytkownik, aby testy mogły wystartować PostgreSQL.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -13,7 +13,7 @@ Po instalacji demo działa offline. [Skrypt](../../tools/delivery/replay.mjs) tw
 
 ## Co zobaczysz
 
-Przykład dotyczy pieniędzy, migracji i ponowień, więc odtwarzamy go w trybie `high legacy`. Pojawi się osiem etapów, dziesięć [symulowanych odpowiedzi recenzenta](rounds.json) i dwie symulowane zgody. Skrypt sprawdza każdą odpowiedź oraz ponowną ocenę wszystkich sześciu uwag. W normalnej [pracy w czacie](../../docs/factory-loop.md) kolejne recenzje wykonują subagenci, a użytkownik decyduje osobno o specyfikacji i planie.
+Przykład dotyczy pieniędzy, migracji i ponowień, więc odtwarzamy go w trybie `high legacy`. Pojawi się osiem etapów, dziesięć [symulowanych odpowiedzi recenzenta](rounds.json) i dwie symulowane zgody. Skrypt sprawdza każdą odpowiedź oraz ponowną ocenę wszystkich sześciu uwag. Dziś w [pracy w czacie](../../docs/rozmowa.md) kolejne recenzje wykonują subagenci, a użytkownik zatwierdza tylko specyfikację. Druga zgoda, na plan, pochodzi z czasu tego przykładu.
 
 | Etap | Rundy | Wynik |
 | --- | ---: | --- |
@@ -36,4 +36,4 @@ W tymczasowym repozytorium `verify` obejmuje kontrolę różnic Git, kompilację
 
 Demo pomija m.in. pełny zestaw testów narzędzi startera, testy mutacyjne i Graphify. [Kontekst](reviewed/CONTEXT.md), [pierwsze błędy HTTP](red-http.txt), [pierwsze błędy jednostkowe](red-unit.txt) i [wynik zapytania Graphify](graph-query.txt) pochodzą z historycznego pilotażu. Nowe wyniki RED i GREEN zobaczysz w terminalu.
 
-Aby sprawdzić bieżący kod startera, wykonaj `pnpm verify`. Po [przygotowaniu Graphify](../../docs/graphify.md) można osobno uruchomić `pnpm test:graph:live`.
+Aby sprawdzić bieżący kod startera, wykonaj `pnpm verify`. Po [przygotowaniu Graphify](../../docs/agents/flow.md#the-graph-is-optional) można osobno uruchomić `pnpm test:graph:live`.

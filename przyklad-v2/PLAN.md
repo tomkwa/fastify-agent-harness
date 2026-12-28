@@ -12,7 +12,7 @@
 
 Proof T1 http | QTE-05 returns savedCents after rounding without writes
 
-Po osobnym zatwierdzeniu [SPEC](SPEC.md) i planu rozpocznij [CASES](../backend/docs/high-risk.md). Dodaj [próbę QTE-05](QTE-05.txt) po definicjach `preview` i `state` w [testach HTTP](../backend/tools/db/http.test.mjs). Zaktualizuj tam i w [testach Orders](../backend/packages/orders/tests/quote.test.ts) ścisłe oczekiwania dla poprawnego podglądu. Przy podstawionej należności 47 z ceny 101 oczekuj oszczędności 54. Sprawdź RED i zleć recenzję testów.
+Po zgodzie użytkownika na [SPEC](SPEC.md) i recenzji planu rozpocznij [CASES](../backend/docs/agents/high-risk.md#cases). Dodaj [próbę QTE-05](QTE-05.txt) po definicjach `preview` i `state` w [testach HTTP](../backend/tools/db/http.test.mjs). Zaktualizuj tam i w [testach Orders](../backend/packages/orders/tests/quote.test.ts) ścisłe oczekiwania dla poprawnego podglądu. Przy podstawionej należności 47 z ceny 101 oczekuj oszczędności 54. Sprawdź RED i zleć recenzję testów.
 
 W BUILD użyj w Orders już obliczonej należności. Zmień typ odpowiedzi podglądu, wynik operacji i serializację HTTP. Utrzymaj osobny kontrakt zakupu. Uaktualnij kartę operacji i [test właściciela ceny](../backend/tools/db/price-owner.test.mjs), który leży poza zakresem CASES. Zachowaj ocenione testy bez zmian. Sprawdź również dotychczasowe scenariusze zakupu i błędnego podglądu.
 

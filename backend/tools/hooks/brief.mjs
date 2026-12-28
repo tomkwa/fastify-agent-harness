@@ -67,18 +67,16 @@ async function prepareFlow(method, path) {
 async function context(parts) {
   if (parts.chat) {
     return [
-      'Main agent only. For a requested product change automatically read and follow .agents/skills/factory/SKILL.md.',
-      'Start or resume in chat. Run tools yourself and delegate every review to a fresh subagent.',
+      'Main agent only. AGENTS.md says which file a message opens.',
+      'For a requested product change, however small, automatically read and follow .agents/skills/factory/SKILL.md, also to resume one.',
       'Keep questions read-only. Check status and the exact pending version before any chat decision.',
-      'For high risk, review tests after PLAN before production changes. Follow the current factory action.',
-      'This reminder grants no consent. Settle every doubt first, wait for the user to approve SPEC, then work alone as far as its Delivery line says.',
+      'This reminder grants no consent.',
     ].join(' ');
   }
   if (parts.factory) {
     return [
       'Use .agents/skills/factory/SKILL.md for feature ' + parts.factory + '.',
       'For an existing feature run pnpm factory status ' + parts.factory + ' before editing.',
-      'Start new work from a clean baseline. Review every stage. For high risk review CASES after PLAN and before code. Spawn the fresh native agent that run names on each round.',
       'Leave code and tests unchanged until the user has approved SPEC and a reviewer PLAN.',
       'The factory marker alone does not authorize publication or merge.',
     ].join(' ');

@@ -7,15 +7,18 @@ description: Default for any request to build, add, change or fix product behavi
 
 Run this in the **main conversation** as author and coordinator. **Settle every doubt with the user before SPEC. After their one yes work alone to the end it names.** Never weaken a test or check, launch another model CLI, install an adapter, call an external model endpoint or ask for credentials.
 
+When a check fails, repair its cause. Never loosen an assertion, type, export, grant or threshold to pass, and never hide the failure behind a suppression, a skipped test or a cast. A change to a check or another policy needs its own explicit task, a reason and a regression test. There are no standing exceptions. Record a temporary one with its rule, path, owner and expiry.
+
 ## Start or resume
 
 - Questions and limited requests (“rozważmy”) get an answer and start nothing. Otherwise say in the user's language what you understood and that you ask everything now, show a reviewed spec, then finish without questions. If no behavior is named, ask.
 - Asked for one stage only, stop after its review and decision. The pr stage goes as far as the user authorized: at least `check`, with consent also publication and merge. Report an unmet prerequisite.
-- Read `AGENTS.md` and `CONSTRAINTS.md`. Check `git status --short`, `git branch --show-current` and dependencies (`pnpm install --frozen-lockfile`). Put no untrusted prose into shell commands.
+- Stay in the project root and in this thread's workspace. Preserve unrelated work and keep the diff focused. Check `git status --short`, `git branch --show-current` and dependencies (`pnpm install --frozen-lockfile`). Put no untrusted prose into shell commands.
 - Only in a trusted, pristine starter (`.starter.json`, no commit): `node tools/delivery/setup.mjs` once, inspect the hooks, `pnpm hooks:install`.
 - **One of several?** Before the first document, check in the code whether the request names one of several equal things that exist here today: one role, kind, warehouse, supplier, document or field, or one of several places where the same rule applies. If so, do not design for that one alone. Find the one simple rule in which the named thing is only the first entry, best a rule that is already here. When the others would then change for the user and the request leaves that open, ask in your first message, before any document: one of the others as the example, your recommendation and what each answer changes. Otherwise take that rule and say in one line what it covers. Do not reopen what the user already limited, and do not ask about things that do not exist here yet.
 - **New feature.** Run `pnpm factory new <id> [high [legacy]]`. `high` is for money, access control, retries or idempotency, partial writes, concurrency, migration, data loss, changed ownership or public contracts, however small the edit, `legacy` only for such work without an HTTP test.
 - **Resume** an active `feature/<id>` with `pnpm factory status <id>`, read its documents and go on with `run`. Report another active feature or a scope conflict. If a changed division needs `high` and the feature is standard, keep the branch and start afresh from main. Never edit JSON in `.features/`, reset the round count or invent evidence.
+- **Every natural follow-up** resumes it, “Akceptuję”, a correction or a question too: check the branch and `pnpm factory status <id>` first. Answer a question without advancing. On “Kontynuuj” or “continue” also update main and run `git ls-tree --name-only main .features/`. A feature listed there is already merged, even if you are still on its branch and its status says `ready`. With no unmerged feature the request means the next part under `## Later PRs` in `.features/*/REFINE.md` on main. Look there before you say there is nothing to continue, then follow **Later PRs**.
 
 ## The run loop
 
@@ -32,7 +35,7 @@ Run this in the **main conversation** as author and coordinator. **Settle every 
 
 ## Before SPEC
 
-Inspect today's behavior with `trace-request` and `trace-impact`, HTTP with `pnpm flow` and `pnpm flow METHOD /path`. Before the SPEC review fill CONTEXT.md, for an existing route by `pnpm factory context <id> POST /orders orders place placeOrder billing` with its real arguments. For a new endpoint capture a related one and note what is missing. For it and for work without HTTP list files, owners, constraints and assumptions. Check it against source and history, label unknowns.
+Inspect today's behavior with `trace-request` and `trace-impact`, HTTP with `pnpm flow` and `pnpm flow METHOD /path`. Before the SPEC review fill CONTEXT.md, for an existing route by `pnpm factory context <id> POST /orders orders place placeOrder billing` with its real arguments. For a new endpoint capture a related one and note what is missing. For it and for work without HTTP list files, owners, constraints and assumptions. For a changed schema or grant read `docs/agents/database.md` now. Check it against source and history, label unknowns.
 
 Find every question now, for every part of the request. Sketch the plan without a document: follow one real request through its callers, look at stored rows and today's clients, try the riskiest step on a disposable database, walk through one failure, one repeat and two people at once. Look for what only the user has or decides:
 
@@ -72,8 +75,8 @@ Write the `Delivery` line exactly, OWNER/REPO from `origin`. Merge is the defaul
 **plan, `PLAN.md`.** Map T1, T2, … to every AC. Sketch usage, types, one owner per invariant, changed files, migration, rollout, rollback and tests.
 
 - Run `pnpm brief <owner> <method> [<dependency>]` per owner, for a new module follow `create-module`. For an expensive tradeoff compare two sketches.
-- HTTP: follow `docs/operations.md` from the nearest operation (`pnpm card METHOD /path`).
-- High risk: a decision table, then a heading `## T1 AC1 AC2 …` per vertical slice, both covering every AC. Unless `legacy`, each heading has one plain line `Proof T1 http | <literal title>` for its own failing HTTP test, stable ID first. See `docs/slice-evidence.md`.
+- HTTP: follow `docs/agents/operations.md` from the nearest operation (`pnpm card METHOD /path`).
+- High risk: a decision table, then a heading `## T1 AC1 AC2 …` per vertical slice, both covering every AC. Unless `legacy`, each heading has one plain line `Proof T1 http | <literal title>` for its own failing HTTP test, stable ID first. See `docs/agents/high-risk.md`.
 
 **cases, `CASES.md`, high risk only.** For each AC the starting state, input, literal test name, RED today and GREEN after, with writes or their absence. Mark controls that already pass. Follow `.agents/skills/write-tests/SKILL.md`. Stage **only** the tests (`packages/<module>/tests/*.test.ts`, `tools/db/http.test.mjs`), change nothing else, keep existing counterexamples. Run `pnpm factory red <id>`: they must fail for the requested behavior, not their setup. Production edits wait for CASES APPROVE, never the user's. Until then `pnpm check:cards` reports `Missing map for test ID`. That is expected: rename no test, add no row early.
 
@@ -81,7 +84,7 @@ Write the `Delivery` line exactly, OWNER/REPO from `origin`. Merge is the defaul
 
 - Standard: a behavioral test that fails for the right cause comes first (`write-tests`).
 - High: one slice at a time in PLAN order. A package that is new here gets its unit tests now, with its code. Stage everything so far and run `pnpm factory slice <id> T1 http '<literal title>'`. If an approved test is wrong, keep the code, stage the corrected test, get a new red and CASES approval, then repeat every slice and proof.
-- HTTP: finish `docs/operations.md`, with the test's row in `docs/features/<owner>.<method>.md` and `pnpm routes:generate`. Never change `tools/routes/public.json` to silence a mismatch.
+- HTTP: finish `docs/agents/operations.md`, with the test's row in `docs/features/<owner>.<method>.md` and `pnpm routes:generate`. Never change `tools/routes/public.json` to silence a mismatch.
 - If workarounds repeat, revisit PLAN. A changed product outcome needs a revised SPEC, a changed PR boundary REFINE too.
 - **Simplify once per feature** with `sol-simplifier` when every task is green, before the final `check:task` and first `prove`, never after a proof or BUILD review. First write `## Simplified` into BUILD.md: it marks the look as spent for good. Stage the change and save it with `git diff --cached <base> -- . ':!.features' ':!tools/graph/starter/graph.json' > "$(git rev-parse --git-path simplify.patch)"`, `<base>` from `base.json`, else `config.json`. Dispatch it once like a reviewer, with the paths of SPEC and patch, without a ticket. Carry out in one batch what holds against the source and leaves SPEC, PLAN and every file with approved CASES tests unchanged, rerun the tests it touches, undo what breaks. List under the heading what you did and refused, one line of reason each. On failure note it and go on.
 - Finish: apply `anti-slop`, run `pnpm check:task`, stage and run `pnpm factory prove <id>`.
@@ -128,7 +131,7 @@ End the turn only while checks run, when done or stopped.
 
 ## The pull request
 
-Stage `.features/<id>`, run `pnpm factory check <id>`, inspect staged changes and outgoing commits for secrets and commit. With `Delivery: local` or no consent for this origin report local readiness and stop.
+Stage `.features/<id>`, run `pnpm factory check <id>`, inspect staged changes, outgoing commits, PR.md and saved test logs for secrets and sensitive data and commit. With `Delivery: local` or no consent for this origin report local readiness and stop.
 
 **Publish** with `pnpm factory publish <id> github --confirm`, reviewed repairs too. Never force-push. In T3 link the PR. Each line under `## Put off` becomes one GitHub issue labelled `edge-case`, with the PR link, after a search with `gh issue list --label edge-case --state all --search`. On request propose closing what never mattered, the rest is an ordinary feature.
 

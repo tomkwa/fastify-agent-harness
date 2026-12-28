@@ -1,41 +1,6 @@
-# Weryfikacja startera
+# Weryfikacja pierwszego startera
 
-[Historyczne wyniki pilotażu](pilot.md) opisują pracę w [trybie high](high-risk.md). Uruchomienia lokalne wykonuj po instalacji zależności, na zwykłym koncie systemowym z możliwością uruchomienia tymczasowego PostgreSQL.
-
-| Polecenie | Co sprawdza |
-| --- | --- |
-| `pnpm test:factory` | Etapy, odpowiedzi recenzentów, decyzje w czacie, stan Git i gotowość do PR w repozytoriach testowych |
-| `pnpm test:hooks` | Lokalne reakcje na wybrane zdarzenia klientów i Git |
-| `pnpm check:routes` | Aktualność rejestru oraz zgodność adresów i wywołań z kontraktem HTTP |
-| `pnpm check:cards` | Obecność kart i powiązanie ID z tytułami testów |
-| `pnpm test:http` | Testy HTTP na tymczasowym PostgreSQL. Każde ID scenariusza z kart musi wykonać się i przejść dokładnie raz |
-| `pnpm factory:demo` | [Dodanie obsługi rabatów](../examples/order-discounts/REPORT.md) w kopii. Osiem etapów, dziesięć symulowanych recenzji i dwie symulowane zgody. Rzeczywiste testy jednostkowe, HTTP i PostgreSQL dla przykładu |
-| `pnpm verify` | Pełna kontrola bieżącego startera, w tym testy narzędzi projektu, bazy, HTTP i mutacje. Poza zakresem są demo i integracja z natywnym Graphify |
-| `pnpm test:graph:live` | Osobne sprawdzenie ekstraktora, obserwacji zmian i MCP po `pnpm graph:setup` |
-
-Dla aktywnego zadania użyj `pnpm factory prove <id>`, żeby powiązać pełną weryfikację z zawartością indeksu Git poza `.features/`. Samodzielne `pnpm verify` nie zapisuje takiego potwierdzenia. Tuż przed uruchomieniem `verify` polecenie `prove` unieważnia stary wynik. Po błędzie lub przerwaniu ponów `prove`.
-
-W kontroli HTTP używaj zwykłego `await t.test(...)` z dosłownym tytułem. Pełny przebieg porównuje nazwę i położenie zarejestrowanego podtestu z deklaracją w źródle. Pominięcie lub TODO powoduje błąd `[MAP]` także w teście HTTP bez ID scenariusza. Przy błędzie raportu w Factory uruchom `pnpm test:http` bez niestandardowego reportera w NODE_OPTIONS, aby zobaczyć szczegóły.
-
-## Siła testów
-
-- `pnpm check:lint` sprawdza [pliki Vitest](../oxlint.config.ts). Zgłasza m.in. brak rozpoznanej asercji, warunkowe lub samodzielne `expect`, pominięte i zakomentowane testy, TODO, powtarzające się tytuły oraz zakazane metody, np. `toBeTruthy` i `toMatchSnapshot`. Lint nie rozpozna, że oczekiwaną kwotę obliczył kod poddawany testowi. [Recenzent](review.md) wyprowadza ją z zatwierdzonego kryterium akceptacji.
-- `pnpm test:mutation` wymaga łącznego wyniku co najmniej 80% dla [domeny, plików execute i decision oraz walidatora liczb JSON](../stryker.config.json). Mierzy zawsze wszystko od nowa, tak samo jak w CI, bo zapamiętany wynik potrafi ukryć za słaby test.
-- Potem `pnpm check:survivors` czyta `reports/mutation/mutation.json`. Nawet jeden wynik `Survived` dla mutacji logiki powoduje błąd `[TEST-001]`. [Skrypt](../tools/harness/survivors.mjs) pomija tylko mutacje literału tekstowego na początku wywołania `new Error`, `new TypeError` lub `new RangeError`. Zmiana tekstu statusu nadal się liczy. Dla `NoCoverage` skrypt wypisuje `NOTE`. Sprawdź, który test HTTP wykonuje ten kod. Stryker uruchamia tylko Vitest. Pakiet, którego reguł nie wykonuje żaden test jednostkowy, daje błąd `[TEST-002]`.
-
-## Co sprawdzają pozostałe kontrole
-
-`pnpm test:db` sprawdza odmowy PostgreSQL i [efektywne uprawnienia do tabel i kolumn](database.md#jak-odczytać-wynik-testu). [Hook pre-push](hooks.md#pierwsze-uruchomienie) uruchamia `pnpm check` dla wysyłanego commitu. Ten zestaw obejmuje lint i Vitest. Pełne testy HTTP, uprawnień i mutacji wykonują `pnpm verify` oraz [zadanie CI verify](../README.md#ochrona-zmian-na-githubie).
-
-## Materiały z wcześniejszych wydań
-
-[Kontrola obliczeń i przykłady regresji](review.md) · [Próby uruchomienia z czatu](chat.md) · [Log pnpm verify i Graphify](chat-verify.txt) · [Próby z jawnym wywołaniem /factory](native.md) · [Log pnpm verify](native-verify.txt).
-
-Historyczne wyniki dotyczą ówczesnego kodu. W szczególności dawne opisy siedmioetapowego demo odnoszą się do poprzedniego mechanizmu.
-
-## Archiwalna weryfikacja wersji bazowej
-
-Poniższy zapis do końca strony pochodzi z pierwszego startera Fastify sprzed rabatów i /factory. Ścieżki i wyniki dotyczą tamtej wersji. Linki do kodu prowadzą do dzisiejszych odpowiedników. Wróć do [aktualnych kontroli](#weryfikacja-startera).
+Zapis pochodzi z pierwszego startera Fastify sprzed rabatów i /factory. Ścieżki i wyniki dotyczą tamtej wersji. Linki do kodu prowadzą do dzisiejszych odpowiedników. Dziś obowiązuje [ta strona](../backend/docs/agents/verification.md).
 
 Weryfikacja obejmowała rozpakowanie archiwum do nowego katalogu, utworzenie repozytorium Git oraz instalację z zamrożonym lockfile. Wykonano demo z bazą, generowanie kontekstu dla trasy, testy jednostkowe i pełne sprawdzenie przez `pnpm verify` oraz oddzielne testy `pnpm test:graph:live`. Lista testów oraz ich czasy są w [zapisie przebiegu](test-run.txt).
 
@@ -66,7 +31,7 @@ Te próby potwierdzają działanie dla przykładowego endpointu. Nie są pomiare
 
 ## Co zapisał PostgreSQL
 
-Podczas [testu HTTP](../tools/db/http.test.mjs) klient połączył się przez TCP na localhost z losowym portem. Testowe triggery rejestrowały `session_user`, tabelę, identyfikator i kwotę. Odczyty wykonano następnie oddzielnie na obu loginach. Dla HTTP 200 w logu znalazły się kolejno
+Podczas [testu HTTP](../backend/tools/db/http.test.mjs) klient połączył się przez TCP na localhost z losowym portem. Testowe triggery rejestrowały `session_user`, tabelę, identyfikator i kwotę. Odczyty wykonano następnie oddzielnie na obu loginach. Dla HTTP 200 w logu znalazły się kolejno
 
 | Kolejność | Login | Tabela | ID | Kwota w centach |
 | ---: | --- | --- | --- | ---: |
@@ -75,13 +40,13 @@ Podczas [testu HTTP](../tools/db/http.test.mjs) klient połączył się przez TC
 
 Odebranie INSERT roli orders_app dało HTTP 500 i brak obu rekordów. Odebranie INSERT roli billing_app dało 500 i pozostawiło zamówienie bez faktury. Po przywróceniu grantu ponowienie dało 200, jeden rekord zamówienia i jedną fakturę. Testy obejmują równoczesne żądania, sprzeczną kwotę, niewłaściwy typ treści, zbyt duże ciało i błędy walidacji.
 
-[Dwa warianty negatywne](../tools/db/http-negative.test.mjs) zmieniają kod w pamięci osobnego procesu testowego. Pierwszy odwraca kolejność zapisów, drugi usuwa wywołanie billing. Oba zwracały 200 ze statusem `invoiced`. Wymagano, aby audyt wykrył dokładnie zamienioną kolejność lub brak faktury. Przypadkowe zakończenie procesu błędem nie zalicza testu. Triggery istnieją jedynie w testowej bazie.
+[Dwa warianty negatywne](../backend/tools/db/http-negative.test.mjs) zmieniają kod w pamięci osobnego procesu testowego. Pierwszy odwraca kolejność zapisów, drugi usuwa wywołanie billing. Oba zwracały 200 ze statusem `invoiced`. Wymagano, aby audyt wykrył dokładnie zamienioną kolejność lub brak faktury. Przypadkowe zakończenie procesu błędem nie zalicza testu. Triggery istnieją jedynie w testowej bazie.
 
 ## Odtworzenie grafu
 
 Przed instalacją narzędzi Pythona `pnpm flow POST /orders` zadziałało bez `dist` i odczytało graf startowy. Po `pnpm graph:setup` i kolejnym `pnpm graph:refresh` plik lokalny był identyczny bajt po bajcie z kopią w ZIP-ie na testowanej platformie. Graf zawierał 15 plików TS, 64 węzły i 112 relacji. Natywne polecenie `path` znalazło obie drogi do SQL. Przez stdio MCP przetestowano negocjację protokołu, listę narzędzi, `graph_stats`, `affected`, `shortest_path` do faktury oraz `query_graph` dla całej trasy. Start ze starym indeksem został odrzucony.
 
-W niezależnej kopii podmieniono ścieżkę endpointu i nazwę tabeli. Kompilator wskazał zmienione źródła i odrzucił stary graf. Po podstawieniu obiektu o tej samej nazwie metody bez prawidłowej fabryki zwrócił niepełny ślad. Usunięcie wywołania fakturowania uruchomiło błąd `FLOW-004`. [Zakres analizatora](flow.md).
+W niezależnej kopii podmieniono ścieżkę endpointu i nazwę tabeli. Kompilator wskazał zmienione źródła i odrzucił stary graf. Po podstawieniu obiektu o tej samej nazwie metody bez prawidłowej fabryki zwrócił niepełny ślad. Usunięcie wywołania fakturowania uruchomiło błąd `FLOW-004`. [Zakres analizatora](../backend/docs/agents/flow.md).
 
 ## Próby obejścia zabezpieczeń
 
@@ -106,7 +71,7 @@ W niezależnej kopii podmieniono ścieżkę endpointu i nazwę tabeli. Kompilato
 | Zastąpienie testów orders pojedynczym przypadkiem pozytywnym | Vitest przechodzi, Stryker wykrywa surviving mutants i zatrzymuje przebieg poniżej progu 80% |
 | Nadanie USAGE do obcego schematu lub samego SELECT do obcej tabeli | W dwóch osobnych przebiegach test ACL odrzuca błędne granty |
 
-[Implementacja testów](../tools/harness/boundaries.test.mjs) wymaga odpowiedniego sygnału porażki. Awaria wykonania procesu, brak komendy lub błędna składnia SQL nie liczą się jako skuteczna blokada. Testy z uszkodzonym kodem pracują na kopiach tymczasowych.
+[Implementacja testów](../backend/tools/harness/boundaries.test.mjs) wymaga odpowiedniego sygnału porażki. Awaria wykonania procesu, brak komendy lub błędna składnia SQL nie liczą się jako skuteczna blokada. Testy z uszkodzonym kodem pracują na kopiach tymczasowych.
 
 ## Integracja i ograniczenia
 

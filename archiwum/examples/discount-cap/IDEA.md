@@ -1,6 +1,6 @@
 # Limit rabatu dla zamówień
 
-> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+> Archiwalny przykład. [Aktualny przebieg pracy](../../../backend/docs/rozmowa.md).
 
 Osoba odpowiedzialna za sprzedaż chce ograniczyć rabat do 40%. Dziś klient API może wysłać do `POST /orders` zamówienie z rabatem nawet 50% i uzyskać fakturę na zbyt niską kwotę.
 

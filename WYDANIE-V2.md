@@ -4,9 +4,9 @@ Zacznij od [README.md](README.md). Znajdziesz tam instrukcję dla klonu Git i ZI
 
 ## Po wydaniu v2
 
-- `662f947` i `1ba9052` pozwalają [zaktualizować bazę funkcji](backend/docs/factory-loop.md#gdy-main-zmieni-się-w-trakcie-pracy) i określają [wyjątek dla dokumentacji](backend/docs/factory-loop.md#zmiany-tylko-w-dokumentacji). Hook Stop rozpoznaje zapisane porażki testów akceptacyjnych, także HTTP. Narzędzia korzystają ze wspólnego [rejestru modułów](backend/docs/architecture.md#rozbudowa-projektu).
-- `024b0ff` rozszerza [weryfikację](backend/docs/verification.md) o kontrolę mutacji, uprawnień, pominiętych testów HTTP i słabych asercji. Pre-push sprawdza wysyłany commit. W sesjach Claude Code z hookami zrealizowano trzy zadania od rozmowy do wysłania gałęzi.
-- `2e9eef0` wprowadza [otwarte kwestie w SPEC](backend/docs/factory-loop.md#pierwsza-decyzja-dotyczy-specyfikacji) i wymaga wyprowadzania oczekiwań testów z zatwierdzonych kryteriów. W dwóch kolejnych sesjach Claude Code przygotowano lokalne szkice PR. Testy wykryły każdą z ośmiu wprowadzonych usterek. Sesje obejmowały jeden model. W osobnym porównaniu 96 przebiegów nowa instrukcja `write-tests` dała taką samą wykrywalność błędów przy mniejszej liczbie testów. Nie wykazano poprawy jakości testów.
+- `662f947` i `1ba9052` pozwalają [zaktualizować bazę funkcji](backend/docs/agents/verification.md#after-main-moved) i określają [wyjątek dla dokumentacji](backend/docs/agents/verification.md#a-pull-request-without-a-feature). Hook Stop rozpoznaje zapisane porażki testów akceptacyjnych, także HTTP. Narzędzia korzystają ze wspólnego [rejestru modułów](backend/docs/agents/architecture.md#extend-the-project).
+- `024b0ff` rozszerza [weryfikację](backend/docs/agents/verification.md) o kontrolę mutacji, uprawnień, pominiętych testów HTTP i słabych asercji. Pre-push sprawdza wysyłany commit. W sesjach Claude Code z hookami zrealizowano trzy zadania od rozmowy do wysłania gałęzi.
+- `2e9eef0` wprowadza [otwarte kwestie w SPEC](backend/docs/rozmowa.md#jedna-decyzja) i wymaga wyprowadzania oczekiwań testów z zatwierdzonych kryteriów. W dwóch kolejnych sesjach Claude Code przygotowano lokalne szkice PR. Testy wykryły każdą z ośmiu wprowadzonych usterek. Sesje obejmowały jeden model. W osobnym porównaniu 96 przebiegów nowa instrukcja `write-tests` dała taką samą wykrywalność błędów przy mniejszej liczbie testów. Nie wykazano poprawy jakości testów.
 
 ### Wyniki lokalne po czterech zmianach (`2e9eef0`, odświeżona migawka)
 
@@ -16,7 +16,7 @@ Zacznij od [README.md](README.md). Znajdziesz tam instrukcję dla klonu Git i ZI
 | `pnpm test:mutation --force` | 90 testów Vitest, 177/177 wykrytych mutacji w [wybranych plikach](backend/stryker.config.json) |
 | `pnpm test:factory` | 51/51, wchodzą również do `verify` |
 | `pnpm factory:demo` | 8 etapów, 10 symulowanych recenzji, dwie symulowane zgody, lokalny szkic PR |
-| `pnpm test:graph:live` | 6/6. Odświeżona [migawka](backend/docs/graphify.md) zawiera 125 węzłów i 243 krawędzie |
+| `pnpm test:graph:live` | 6/6. Odświeżona [migawka](backend/docs/agents/flow.md#the-graph-is-optional) zawiera 125 węzłów i 243 krawędzie |
 
 ## Co zawierało pierwotne wydanie v2 (`9cf66f2`)
 
@@ -25,7 +25,7 @@ Zacznij od [README.md](README.md). Znajdziesz tam instrukcję dla klonu Git i ZI
 - Pełny przebieg HTTP potwierdza wykonanie każdego scenariusza z kart, łącznie z położeniem deklaracji. Pominięcie lub TODO z pustym komunikatem nie zalicza testu. Nieudana ponowna próba `prove` unieważnia stary wynik.
 - Factory zachowuje siedem etapów dla standard i osiem dla high. Obie ścieżki wymagają oddzielnych zgód w czacie na SPEC i PLAN. W high dochodzi niezależne review testów w CASES. Automatyczna delegacja wymaga klienta, który obsługuje subagentów.
 - Domyślne high wymaga osobnego dowodu HTTP dla każdego zadania. Przykłady w instrukcjach dla Codex i Claude Code przechodzą parser planu. Wysokie ryzyko bez testu HTTP wymaga jawnego trybu legacy.
-- Migawka Graphify 0.9.131 zawiera 125 węzłów i 243 krawędzie. Jej odczyt przez narzędzia TypeScript działa z paczki po instalacji zależności Node. Natywne zapytania i regeneracja wymagają [konfiguracji ekstraktora](backend/docs/graphify.md). Znacznik ostatniego zapytania nie blokuje już rozpoczęcia zadania.
+- Migawka Graphify 0.9.131 zawiera 125 węzłów i 243 krawędzie. Jej odczyt przez narzędzia TypeScript działa z paczki po instalacji zależności Node. Natywne zapytania i regeneracja wymagają [konfiguracji ekstraktora](backend/docs/agents/flow.md#the-graph-is-optional). Znacznik ostatniego zapytania nie blokuje już rozpoczęcia zadania.
 
 ## Przykład na pierwszą rozmowę
 

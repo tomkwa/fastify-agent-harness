@@ -1,6 +1,6 @@
 # Czy wcześniejsze review wykrywa rzeczywiste błędy?
 
-**Archiwum wydania Fastify Factory Vertical.** Ścieżki, komendy i liczby w tym raporcie dotyczą wcześniejszego ZIP-a `fastify-factory-vertical.zip`. W obecnym starterze korzystaj z [mapy systemu](../ARCHITECTURE.md) i [aktualnej procedury](factory-loop.md).
+**Archiwum wydania Fastify Factory Vertical.** Ścieżki, komendy i liczby w tym raporcie dotyczą wcześniejszego ZIP-a `fastify-factory-vertical.zip`. W obecnym starterze korzystaj z [mapy systemu](../backend/ARCHITECTURE.md) i [opisu pracy z agentem](../backend/docs/rozmowa.md).
 
 **Tak w tej próbie.** Recenzent testów wskazał nieobsłużony przypadek jeszcze przed rozpoczęciem wdrożenia. Sprawdziliśmy jego uwagę przez celowe wprowadzenie usterki. Zestaw HTTP bez nowej kontroli zaakceptował wadliwy kod. Po dodaniu jednej kontroli ten sam kod został odrzucony. To dowód skuteczności konkretnej asercji. Jeden pilotaż nie mierzy średniej liczby rund ani częstości błędów w produkcji.
 
@@ -8,7 +8,7 @@
 
 > Zrób mi taki feature, żeby nowe zamówienia akceptowały maksymalnie 40% rabatu. Zachowaj możliwość identycznego ponowienia starych zamówień do 50%, także po awarii wystawiania faktury.
 
-Dostarczony starter pozostaje przy limicie 50%. Zmianę przeprowadzono w osobnym repozytorium z rozpakowanego kandydata wydania. Dokumenty i kod przykładu były w `pilot/` w tamtym ZIP-ie. Dzisiejszy katalog o tej nazwie dotyczy podglądu ceny. Test opisuje pracę koordynatora i subagentów w tym środowisku. Decyzje użytkownika o specyfikacji i planie zasymulowano. Nie uruchamiano interfejsów T3 Code, Claude Code ani Cursor. Nie wysyłano danych do repozytorium zdalnego.
+Dostarczony starter pozostaje przy limicie 50%. Zmianę przeprowadzono w osobnym repozytorium z rozpakowanego kandydata wydania. Dokumenty i kod przykładu były w `pilot/` w tamtym ZIP-ie. Dzisiejszy katalog [pilot](../pilot/README.md) dotyczy podglądu ceny. Test opisuje pracę koordynatora i subagentów w tym środowisku. Decyzje użytkownika o specyfikacji i planie zasymulowano. Nie uruchamiano interfejsów T3 Code, Claude Code ani Cursor. Nie wysyłano danych do repozytorium zdalnego.
 
 Wykorzystano wariant L21 z wcześniejszego porównania metod. Najpierw przeniesiono i rozszerzono testy. Po akceptacji CASES przeniesiono implementację w dwóch krokach, a następnie uaktualniono przykłady. Nie był to niezależny pomiar jakości generowania nowego kodu od zera.
 
@@ -44,4 +44,4 @@ W trzeciej próbie Node raportuje dwa niepowodzenia. Dotyczą pojedynczego testu
 
 Osobna próba doprecyzowała jednostkę kwoty w dokumentacji. Przeszła siedem etapów, bez CASES i obowiązku wykonywania wycinków. Tu werdykty recenzentów oraz obie akceptacje były skryptowe. Wykonano prawdziwe `verify`, `check` i lokalną kontrolę CI.
 
-[Zasady wyboru trybu i poprawiania testów](high-risk.md) · [Praca z czatu](factory-loop.md) · [Weryfikacja](verification.md)
+[Zasady wyboru trybu i poprawiania testów](../backend/docs/agents/high-risk.md) · [Praca z czatu](../backend/docs/rozmowa.md) · [Weryfikacja](../backend/docs/agents/verification.md)

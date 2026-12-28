@@ -28,7 +28,7 @@ if (branch.startsWith('feature/')) {
     }
   } catch (error) {
     process.stderr.write(
-      (error.code === 'ENOENT' ? 'Missing file or Git metadata. See docs/factory-loop.md.' : error.message) + '\n',
+      (error.code === 'ENOENT' ? 'Missing file or Git metadata. See docs/agents/verification.md.' : error.message) + '\n',
     );
     process.exitCode = 1;
   }

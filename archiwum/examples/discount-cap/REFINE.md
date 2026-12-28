@@ -1,6 +1,6 @@
 # Gdzie egzekwować limit 40%
 
-> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+> Archiwalny przykład. [Aktualny przebieg pracy](../../../backend/docs/rozmowa.md).
 
 Przyjmujemy, że limit dotyczy składania zamówień przez istniejącą operację `Orders.place`, także gdy klient omija HTTP. Pole `discountPct` pozostaje opcjonalne. Brak rabatu oznacza 0%.
 

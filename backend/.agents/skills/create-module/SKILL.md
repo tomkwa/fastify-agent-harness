@@ -23,4 +23,4 @@ The tools derive module paths and roles from the registry through `tools/archite
 
 Then run `pnpm check`, `pnpm test:db`, `pnpm test:http` and `pnpm test:harness`. With Graphify, refresh the index and restart a running graph watcher after registering a module.
 
-In a high-risk feature, CASES can stage only tests that compile against the unchanged code. A package that does not exist yet cannot have unit tests there. Capture the new behavior in CASES through `tools/db/http.test.mjs` and a route, as in step 6. Write unit tests for its rules in BUILD, together with the package: they need no RED, the BUILD review and the mutation check judge them. See [high-risk changes](../../../docs/high-risk.md#nowy-moduł).
+In a high-risk feature, CASES can stage only tests that compile against the unchanged code. A package that does not exist yet cannot have unit tests there. Capture the new behavior in CASES through `tools/db/http.test.mjs` and a route, as in step 6. Write unit tests for its rules in BUILD, together with the package: they need no RED, the BUILD review and the mutation check judge them. See [high-risk changes](../../../docs/agents/high-risk.md#a-new-module).

@@ -118,7 +118,7 @@ void test('documentation that CI accepts without a feature is never product to t
   const { edit, git } = fixture(t);
   git('switch', '-qc', 'docs/typo');
   const prose = ['README.md', ...readdirSync(join(root, 'docs')).map((name) => 'docs/' + name)].filter(isProseDoc);
-  assert.ok(prose.includes('README.md') && prose.includes('docs/factory-loop.md'));
+  assert.ok(prose.includes('README.md') && prose.includes('docs/rozmowa.md'));
   assert.deepEqual(edit('codex', patch(prose.map((p) => '*** Update File: ' + p).join('\n'))), {});
   assert.deepEqual(edit('claude', write('docs/new-page.md')), {});
   for (const path of ['apps/api/src/app.ts', 'packages/orders/tests/a.test.ts', 'db/00-roles.sql', 'tools/db/http.test.mjs']) {

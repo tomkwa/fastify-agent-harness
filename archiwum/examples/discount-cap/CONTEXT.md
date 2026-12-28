@@ -1,6 +1,6 @@
 # Existing behavior before implementation
 
-> Historical example. [Current workflow](../../docs/factory-loop.md).
+> Historical example. [Current workflow](../../../backend/docs/rozmowa.md).
 
 Fastify | TypeScript Compiler API | static call sites and possible SQL branches
 Read across modules for impact only. Keep imports on public contracts. Verify actual writes with pnpm test:http.

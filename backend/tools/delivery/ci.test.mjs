@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
 const cli = fileURLToPath(new URL('./cli.mjs', import.meta.url));
 const tracked = [
   'README.md',
-  'docs/flow.md',
+  'docs/hooki.md',
   'docs/old.md',
   'docs/features/orders.place.md',
+  'docs/agents/operations.md',
   'docs/addy/README.md',
-  'docs/flow-context.json',
+  'docs/data.json',
   'AGENTS.md',
   'CLAUDE.md',
-  'CONSTRAINTS.md',
   'ARCHITECTURE.md',
   '.agents/skills/factory/SKILL.md',
   '.claude/settings.json',
@@ -25,7 +25,7 @@ const tracked = [
   '.claude/agents/sol-arbiter.md',
   '.codex/hooks.json',
   '.cursor/hooks.json',
-  '.cursor/rules/feature.mdc',
+  '.cursor/rules/project.mdc',
   '.github/workflows/quality.yml',
   'tools/delivery/gates.mjs',
   'tools/README.md',
@@ -87,16 +87,16 @@ void test('a documentation-only pull request passes the factory job without a fe
   const result = JSON.parse(
     pr('docs/typo', () => {
       write('README.md');
-      write('docs/flow.md');
+      write('docs/hooki.md');
       write('docs/new-page.md');
       git('rm', '-q', 'docs/old.md');
     }),
   );
   assert.equal(result.accepted, true);
-  assert.match(result.reason, /Documentation only.*docs\/factory-loop\.md/);
-  assert.deepEqual(result.files, ['README.md', 'docs/flow.md', 'docs/new-page.md', 'docs/old.md']);
-  const renamed = JSON.parse(pr('docs/rename', () => git('mv', 'docs/flow.md', 'docs/flows.md')));
-  assert.deepEqual(renamed.files, ['docs/flow.md', 'docs/flows.md']);
+  assert.match(result.reason, /Documentation only.*docs\/agents\/verification\.md/);
+  assert.deepEqual(result.files, ['README.md', 'docs/hooki.md', 'docs/new-page.md', 'docs/old.md']);
+  const renamed = JSON.parse(pr('docs/rename', () => git('mv', 'docs/hooki.md', 'docs/hooks.md')));
+  assert.deepEqual(renamed.files, ['docs/hooki.md', 'docs/hooks.md']);
 });
 
 void test('every other path, mixed change, move, deletion, link or lookalike still requires a feature', (t) => {
@@ -110,7 +110,7 @@ void test('every other path, mixed change, move, deletion, link or lookalike sti
       branch,
     );
   let n = 0;
-  const exempt = new Set(['README.md', 'docs/flow.md', 'docs/old.md']);
+  const exempt = new Set(['README.md', 'docs/hooki.md', 'docs/old.md']);
   for (const path of tracked.filter((p) => !exempt.has(p))) {
     rejected('docs/edit-' + n++, () => write(path), path);
   }
@@ -123,10 +123,10 @@ void test('every other path, mixed change, move, deletion, link or lookalike sti
     'packages/orders/tests/order.test.ts');
   rejected('docs/link', () => symlinkSync('../apps/api/src/app.ts', join(cwd, 'docs/app.md')), 'docs/app.md');
   rejected('docs/typechange', () => {
-    rmSync(join(cwd, 'docs/flow.md'));
-    symlinkSync('../AGENTS.md', join(cwd, 'docs/flow.md'));
-  }, 'docs/flow.md');
-  rejected('docs/executable', () => chmodSync(join(cwd, 'docs/flow.md'), 0o755), 'docs/flow.md');
+    rmSync(join(cwd, 'docs/hooki.md'));
+    symlinkSync('../AGENTS.md', join(cwd, 'docs/hooki.md'));
+  }, 'docs/hooki.md');
+  rejected('docs/executable', () => chmodSync(join(cwd, 'docs/hooki.md'), 0o755), 'docs/hooki.md');
   // A candidate cannot widen the allowlist: the policy CLI from the base runs, never the candidate's copy.
   rejected('docs/policy', () => {
     write('tools/delivery/gates.mjs', 'export const isProseDoc = () => true;\n');

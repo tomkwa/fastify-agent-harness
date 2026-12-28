@@ -398,7 +398,7 @@ export function complete(id, expectedBase) {
 }
 
 // Main moved and the branch now contains it (rebase or merge). Record that commit as the new base.
-// Evidence and reviews bound to the old base or tree go stale by themselves; see docs/factory-loop.md.
+// Evidence and reviews bound to the old base or tree go stale by themselves; see docs/agents/verification.md.
 export function rebase(id) {
   const { folder, moved } = configOf(id, true);
   ensure(moved.length, 'Update main and bring it into feature/' + id + ' first, e.g. git rebase main.');

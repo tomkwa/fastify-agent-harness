@@ -31,7 +31,7 @@ function setup() {
     stdio: 'inherit',
   });
   if (result.status !== 0) {
-    throw new Error('Install uv and retry pnpm graph:setup. See docs/graphify.md.');
+    throw new Error('Install uv and retry pnpm graph:setup. See docs/agents/flow.md.');
   }
 }
 

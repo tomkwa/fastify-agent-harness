@@ -1,6 +1,6 @@
 # Limit 40% w zamówieniach
 
-> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+> Archiwalny przykład. [Aktualny przebieg pracy](../../../backend/docs/rozmowa.md).
 
 ## Granica zmiany
 

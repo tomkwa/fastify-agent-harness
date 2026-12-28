@@ -5,13 +5,13 @@ description: Implement one task in factory BUILD once SPEC is approved by the us
 
 # Implement one behavior
 
-This is a BUILD procedure for the main agent. A delegated reviewer stays read-only and returns only the assigned ticket and verdict. Questions, investigations, review only and documentation only stay within their scope, without a new branch or implementation. A scenario card in `docs/features/` is not documentation-only (AGENTS.md rule 2).
+This is a BUILD procedure for the main agent. A delegated reviewer stays read-only and returns only the assigned ticket and verdict. Questions, investigations, review only and documentation only stay within their scope, without a new branch or implementation. A scenario card in `docs/features/` is not documentation-only (AGENTS.md).
 
 For any product request, including a plain-language feature, domain fix, test or SQL change, start or resume `.agents/skills/factory/SKILL.md` first. Use this procedure only when `pnpm factory status <id>` lists `spec` and `plan` as passed. For high risk also require CASES in the passed stages. A brief, marker or request to implement cannot approve either document.
 
 ## 1. Locate the owner before editing
 
-If an HTTP route is involved, start with `trace-request` and rerun `pnpm test:http` after the change. Read `CONSTRAINTS.md` and `tools/architecture/modules.json`. Identify one observable behavior. Use the module that owns the data or invariant. Search existing public operations before proposing a new method. A prompt marker may supply the intended scope. Check it against the actual code.
+If an HTTP route is involved, start with `trace-request` and rerun `pnpm test:http` after the change. Read `tools/architecture/modules.json`. Identify one observable behavior. Use the module that owns the data or invariant. Search existing public operations before proposing a new method. A prompt marker may supply the intended scope. Check it against the actual code.
 
 | Request marker | Local command |
 | --- | --- |
@@ -20,9 +20,9 @@ If an HTTP route is involved, start with `trace-request` and rerun `pnpm test:ht
 
 Use a matching current brief or run `pnpm brief <owner> <method> [<dependency>]` before editing. Derive the arguments from the approved task and repository. Use validated identifiers only.
 
-If a dependency is rejected, check the owner and move coordination to the application entry point where appropriate. Preserve the registry. For a required new module, switch to `create-module`. For a missing public capability, implement the provider operation first as a separate tested step, then refresh the consumer brief.
+If a dependency is rejected, check the owner and move coordination to the application entry point where appropriate. Preserve the registry. Run the corrected brief before you edit. For a required new module, switch to `create-module`. For a missing public capability, implement the provider operation first as a separate tested step, then refresh the consumer brief.
 
-For HTTP, use the operation recipe in `docs/operations.md`. Inspect the customer scenario with `pnpm card METHOD /path`, or the nearest related route when adding one. Compare expected access to the actual SQL and supplied ports. Start from the smallest supported interface.
+For HTTP, use the operation recipe in `docs/agents/operations.md`. Inspect the customer scenario with `pnpm card METHOD /path`, or the nearest related route when adding one. Compare expected access to the actual SQL and supplied ports. Start from the smallest supported interface.
 
 ## 2. Establish the contract
 
@@ -53,4 +53,4 @@ Read the one section selected by the brief. Consult additional sections only for
 | How to split the next change | `docs/addy/skills/incremental-implementation/SKILL.md` |
 | What the failing test should prove | `docs/addy/skills/test-driven-development/SKILL.md` |
 
-These are references. Follow local constraints and the authorized task. Do not install upstream hooks, initiate automatic execution, commit or push solely because an example suggests it.
+These are references. Follow local constraints and the authorized task. Keep research samples out of product code. Do not install upstream hooks, initiate automatic execution, commit or push solely because an example suggests it.

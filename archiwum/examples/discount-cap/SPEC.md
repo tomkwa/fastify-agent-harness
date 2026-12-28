@@ -1,6 +1,6 @@
 # Rabat do 40% przy składaniu zamówień
 
-> Archiwalny przykład. [Aktualny przebieg pracy](../../docs/factory-loop.md).
+> Archiwalny przykład. [Aktualny przebieg pracy](../../../backend/docs/rozmowa.md).
 
 Zmiana dotyczy każdego żądania `POST /orders` po wdrożeniu. Zakładamy ten sam limit dla bezpośrednich wywołań `Orders.place`. W przykładach pozostałe pola i nagłówki są poprawne. Powodzenie zakłada dostępność obu magazynów danych.
 

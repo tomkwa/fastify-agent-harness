@@ -1,24 +1,25 @@
-# Mapa systemu
+# System map
 
-Jeden proces Node.js z Fastify, dwa moduły i dwie role aplikacyjne PostgreSQL. Każdy moduł ma własny schemat, migracje i pulę połączeń. Klient ponawia żądanie po awarii. Nie ma workera.
+One Node.js process with Fastify, two modules and two PostgreSQL logins. Each module has its own schema, migrations and connection pool. The client repeats a request after a failure. There is no worker.
 
-## Zanim zmienisz kod
+## Before you change code
 
-| Zadanie | Otwórz | Sprawdź |
+| Task | Open | Check |
 | --- | --- | --- |
-| Rabat, zaokrąglenie lub kwota | [Reguła ceny w Orders](packages/orders/src/domain/discountedAmount.ts) i [walidacja ceny](packages/orders/src/domain/validatePrice.ts) | `pnpm test` i rzeczywiste kwoty w obu tabelach |
-| Podgląd ceny | [Wycena](packages/orders/src/operations/quote/execute.ts) i [trasa](apps/api/src/routes/orders/quote.route.ts) | `pnpm card POST /orders/quote` i [brak efektów](docs/features/orders.quote.md). Bez portów zapisu, bazy i Billing |
-| Składanie lub ponowienie zamówienia | [Przebieg](packages/orders/src/operations/place/execute.ts), [porównanie danych](packages/orders/src/operations/place/decision.ts), [SQL](packages/orders/src/operations/place/postgres.ts) | `pnpm card POST /orders` i [scenariusze klienta](docs/features/orders.place.md) |
-| Wystawienie faktury | [Billing.issue](packages/billing/src/operations/issue/execute.ts) i [SQL](packages/billing/src/operations/issue/postgres.ts) | Ponowienie zgodne oraz konflikt kwoty, `pnpm test:http` |
-| HTTP | [Trasa zamówienia](apps/api/src/routes/orders/place.route.ts), [składanie modułów](apps/api/src/app.ts) i [zatwierdzony kontrakt](tools/routes/public.json) | `pnpm check:routes`, `pnpm check:flow` i `pnpm check:cards` |
-| Import lub tabela | [Kierunki zależności](tools/architecture/modules.json) i [uprawnienia](docs/database.md) | `pnpm check:architecture` i `pnpm test:db` |
+| Discount, rounding or amount | [The price rule in Orders](packages/orders/src/domain/discountedAmount.ts) and [price validation](packages/orders/src/domain/validatePrice.ts) | `pnpm test` and the real amounts in both tables |
+| Allowed range of amounts | [HTTP schema](apps/api/src/pricing.ts), the `domain` of both modules and the SQL constraints | Boundary tests in `packages/*/tests` |
+| Price preview | [Quote](packages/orders/src/operations/quote/execute.ts) and [route](apps/api/src/routes/orders/quote.route.ts) | `pnpm card POST /orders/quote` and [no effects](docs/features/orders.quote.md). No write ports, database or Billing |
+| Placing or repeating an order | [Flow](packages/orders/src/operations/place/execute.ts), [comparison of the data](packages/orders/src/operations/place/decision.ts), [SQL](packages/orders/src/operations/place/postgres.ts) | `pnpm card POST /orders` and [customer scenarios](docs/features/orders.place.md) |
+| Issuing an invoice | [Billing.issue](packages/billing/src/operations/issue/execute.ts) and [SQL](packages/billing/src/operations/issue/postgres.ts) | A matching repeat and a conflicting amount, `pnpm test:http` |
+| HTTP | [Order route](apps/api/src/routes/orders/place.route.ts), [composition](apps/api/src/app.ts) and [approved contract](tools/routes/public.json) | `pnpm check:routes`, `pnpm check:flow` and `pnpm check:cards` |
+| Import or table | [Allowed dependencies](tools/architecture/modules.json) and [rights](docs/agents/database.md) | `pnpm check:architecture` and `pnpm test:db` |
 
-## Trzy decyzje
+## Three decisions
 
-1. **Orders ustala należność.** Wejściowe `amountCents` oznacza cenę sprzed rabatu. Kwota wychodząca oznacza należność. Prywatny typ `Payable` rozróżnia je wewnątrz Orders. Sprawdź również mapowanie do Billing na przykładzie 101 centów i 50% rabatu. Oczekujemy 51 w obu tabelach.
-2. **Billing odpowiada za fakturę.** Dostaje ID zamówienia i wyliczoną kwotę. Nie zna ceny wyjściowej ani procentu. Orders korzysta z publicznego portu `Billing.issue`. Zależność odwrotna i dostęp do cudzej tabeli są zabronione.
-3. **Zapis zamówienia i faktury to osobne transakcje.** Po błędzie faktury zamówienie może zostać w bazie. Ponowienie tych samych danych dokończy zakup po usunięciu przyczyny awarii. Inne dane pod tym samym ID oznaczają konflikt nawet przy takiej samej należności. Jeśli produkt wymaga automatycznego dokończenia bez klienta, trzeba wrócić do tej decyzji.
+1. **Orders sets the amount due.** The incoming `amountCents` is the price before the discount, the outgoing one the amount due. The private type `Payable` keeps them apart inside Orders. Check the mapping to Billing too with 101 cents and 50%: 51 in both tables.
+2. **Billing owns the invoice.** It gets the order ID and the computed amount and knows neither price nor percent. Orders uses the public port `Billing.issue`. The reverse dependency and access to the other's table are forbidden.
+3. **Order and invoice are saved in separate transactions.** After a failed invoice the order may stay in the database. Repeating the same data completes the purchase once the cause is gone. Other data under the same ID are a conflict, even with the same amount due. If the product needs completion without the client, reopen this decision.
 
-[Jak dodać operację](docs/operations.md) · [Reguły importów](docs/architecture.md) · [Ślad wywołań](docs/flow.md) · [Praca w czacie](docs/factory-loop.md)
+[Add an operation](docs/agents/operations.md) · [Database and migrations](docs/agents/database.md) · [High risk](docs/agents/high-risk.md) · [Import rules and error codes](docs/agents/architecture.md) · [Flow and graph](docs/agents/flow.md) · [What verification proves](docs/agents/verification.md)
 
-Zadania w `.features/` i odtworzenia w `examples/` mogą dotyczyć wcześniejszych wersji. Bieżące zachowanie potwierdź w kodzie i testach.
+Work in `.features/` and replays in `examples/` may describe earlier versions. Confirm today's behavior in source and tests.
