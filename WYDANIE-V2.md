@@ -1,8 +1,18 @@
-# Fastify Dune v2
+# Fastify Agent Harness · historia wydania v2
 
-Zacznij od [README.md](README.md). Znajdziesz tam instrukcję dla klonu Git i ZIP-a oraz przykładową wiadomość do agenta.
+Zacznij od [README.md](README.md). Znajdziesz tam pełny opis działania harnessu, porównanie z `gstack`/`tstack`/`pstack`, listę skilli, warstw anty-slop oraz szybki start.
 
-## Po wydaniu v2
+## Najnowsze zmiany (po `2e9eef0`)
+
+- `d18bd6a` — **Drogowskaz i podzielona dokumentacja:** `AGENTS.md` kieruje wiadomości wprost do właściwego pliku bez powielania zasad, `CONSTRAINTS.md` oraz reguła i komenda Cursora zostały usunięte, a dokumentację rozdzielono na 5 krótkich stron po polsku w `backend/docs/` i 6 technicznych stron po angielsku w `backend/docs/agents/` (31% mniej słów czytanych przez agenta na zadanie).
+- `a150882` — **Domknięcie dwóch luk w testach:** Stryker zawsze mierzy wszystkie mutacje od zera (bez cache'u przyrostowego), nowy pakiet dostaje testy jednostkowe od razu w `BUILD`, a `check:survivors` odrzuca z kodem `TEST-002` każdy pakiet bez testów jednostkowych jego reguł.
+- `0389fd3` — **Jedna krótka procedura `factory`:** wszystkie reguły pętli w jednym pliku `.agents/skills/factory/SKILL.md`, usunięte zbędne skróty etapów (`idea`, `refine`, `spec`, `plan`, `build`, `review`, `ship`).
+- `ce04fac` — **Reguła „jedno z kilku”:** przed napisaniem pierwszego dokumentu agent sprawdza, czy prośba o jeden obiekt nie powinna być jedną ogólną regułą dla istniejącej klasy obiektów.
+- `da49bf8` — **`sol-simplifier`:** jednorazowy przegląd upraszczający przed `prove` w `BUILD`.
+- `c04e622`, `8ce54ec`, `cb2e1b2` — **Jedna zgoda na `SPEC` i `sol-arbiter`:** pełna autonomia od akceptacji specyfikacji do scalenia PR (z zatrzymaniem na sprzeciwie człowieka), rozstrzyganie pętli recenzji po 2 odrzuceniach przez `sol-arbiter` (`now` / `later` → issue `edge-case` / `drop`).
+- `6fec671`, `831cc9a`, `a4922df`, `5c3053f`, `7c47aad` — odporność API na zerwanie połączenia z bazą w trakcie żądania, raportowanie w zwykłym języku i odrzucanie błędnego kodowania, prowadzenie PR do gotowości, podział dużych zleceń na `Later PRs` przed `SPEC` oraz strona startowa na GitHubie.
+
+## Wcześniejsze zmiany po wydaniu v2
 
 - `662f947` i `1ba9052` pozwalają [zaktualizować bazę funkcji](backend/docs/agents/verification.md#after-main-moved) i określają [wyjątek dla dokumentacji](backend/docs/agents/verification.md#a-pull-request-without-a-feature). Hook Stop rozpoznaje zapisane porażki testów akceptacyjnych, także HTTP. Narzędzia korzystają ze wspólnego [rejestru modułów](backend/docs/agents/architecture.md#extend-the-project).
 - `024b0ff` rozszerza [weryfikację](backend/docs/agents/verification.md) o kontrolę mutacji, uprawnień, pominiętych testów HTTP i słabych asercji. Pre-push sprawdza wysyłany commit. W sesjach Claude Code z hookami zrealizowano trzy zadania od rozmowy do wysłania gałęzi.
