@@ -86,10 +86,28 @@ const planTasks = (folder, config) =>
 const expectedProofs = (folder, config) =>
   planTasks(folder, config).map((entry) => entry.proof).filter(Boolean);
 
+const casesApproved = (folder) =>
+  existsSync(folder + '/ledger.json') && readJSON(folder + '/ledger.json').some(({ header: h, answer }) =>
+    h.stage === 'cases' && h.kind === 'review' && answer.verdict === 'APPROVE');
+// `start` in red.json keeps the base on which CASES was first approved.
+const startOf = (folder, config) =>
+  (casesApproved(folder) && existsSync(folder + '/red.json') && readJSON(folder + '/red.json').start) || config.base;
+
+// A package missing there cannot compile on the old code, so no RED can be measured for its unit tests.
+// They belong to BUILD like the code of that package. Every other acceptance test is locked by CASES,
+// also a test of such a package that main brings in meanwhile.
+function lockedTests(folder, config) {
+  const known = new Set(split(git('ls-tree', '--name-only', '-z', startOf(folder, config), '--', 'packages/')));
+  return (path) => {
+    const own = /^packages\/[^/]+(?=\/tests\/)/.exec(path)?.[0];
+    return isCasePath(path) && (!own || known.has(own) || Boolean(git('ls-tree', config.base, '--', path)));
+  };
+}
+
 const changed = (base) =>
   split(git('diff', '--cached', '--no-renames', '--name-only', '-z', base, ...codeArgs));
-function testPatch(config) {
-  const files = changed(config.base).filter(isCasePath);
+function testPatch(config, locked) {
+  const files = changed(config.base).filter(locked);
   if (!files.length) {
     return null;
   }
@@ -132,21 +150,22 @@ const valid = (row) =>
   typeof row.command === 'string' &&
   /^[a-f0-9]{64}$/.test(row.digest);
 
-function testsDirty() {
+function testsDirty(locked) {
   return ['diff', 'ls-files'].some((cmd) => {
     const flags = cmd === 'diff' ? ['--name-only', '--no-renames'] : ['--others', '--exclude-standard'];
-    return split(git(cmd, ...flags, '-z', ...codeArgs)).some(isCasePath);
+    return split(git(cmd, ...flags, '-z', ...codeArgs)).some(locked);
   });
 }
 
 export function caseEvidence(folder, config, parent, prior) {
   const path = folder + '/red.json';
   const redo = { todo: 'Stage only the acceptance tests and run pnpm factory red ' + config.id };
-  if (!existsSync(path) || testsDirty()) {
+  const locked = lockedTests(folder, config);
+  if (!existsSync(path) || testsDirty(locked)) {
     return redo;
   }
-  const patch = testPatch(config);
-  if (!patch || (!prior && changed(config.base).some((f) => !isCasePath(f)))) {
+  const patch = testPatch(config, locked);
+  if (!patch || (!prior && changed(config.base).some((f) => !locked(f)))) {
     return redo;
   }
   if (
@@ -203,18 +222,15 @@ export function recordRed(id, checkpoint) {
     'RED requires high risk and an approved PLAN.',
   );
   const before = tree();
-  const patch = testPatch(config);
+  const locked = lockedTests(folder, config);
+  const patch = testPatch(config, locked);
   ensure(patch, 'Stage acceptance tests first.');
   for (const path of patch.files) {
     file(path, 400_000);
   }
-  const late = changed(config.base).some((p) => !isCasePath(p));
+  const late = changed(config.base).some((p) => !locked(p));
   if (late) {
-    const events = readJSON(folder + '/ledger.json');
-    ensure(
-      events.some(({ header: h, answer }) => h.stage === 'cases' && h.kind === 'review' && answer.verdict === 'APPROVE'),
-      'Only stage acceptance tests before the first CASES approval.',
-    );
+    ensure(casesApproved(folder), 'Only stage acceptance tests before the first CASES approval.');
   }
   const proofs = expectedProofs(folder, config);
   const result = late ? baselineRed(config.base, patch.diff, proofs) : runRed(proofs);
@@ -222,6 +238,7 @@ export function recordRed(id, checkpoint) {
   save(folder + '/red.json', {
     base: config.base,
     parent: checkpoint.parent,
+    start: startOf(folder, config),
     replay: late,
     tests: digest(patch),
     ...result,
@@ -292,8 +309,9 @@ export function recordSlice(id, checkpoint, task, suite, pattern) {
   const next = tasks[slices.length] ?? tasks.at(-1);
   ensure(next.task === task, hint(id, next));
   const before = tree();
+  const locked = lockedTests(folder, config);
   ensure(
-    changed(config.base).some((p) => !isCasePath(p)),
+    changed(config.base).some((p) => !locked(p)),
     'Stage the implementation of this slice first.',
   );
   const replay = readJSON(folder + '/red.json').replay === true;

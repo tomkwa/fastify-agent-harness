@@ -501,7 +501,7 @@ void test('weak green tests must fail the mutation threshold', () => {
     );
     run('test');
     exec(
-      ['--run', 'test:mutation', '--', '--force', '--mutate', 'packages/orders/src/domain/validateOrder.ts'],
+      ['--run', 'test:mutation', '--', '--mutate', 'packages/orders/src/domain/validateOrder.ts'],
       /below|lower than|less than|under.*threshold/i,
     );
     const report = JSON.parse(raw('reports/mutation/mutation.json'));
@@ -517,13 +517,39 @@ void test('one untested money branch fails even while the mutation score passes'
   put(rule, 'export const fee = (cents: number, pct: number) =>\n  Math.floor((cents * pct + (pct === 37 ? 0 : 50)) / 100);\n');
   put(spec, "import { expect, it } from 'vitest';\nimport { fee } from '../src/domain/probe.js';\nit('rounds half up', () => { expect(fee(45, 30)).toBe(14); });\n");
   try {
-    // Forget the weak-test survivors that the previous case cached for another file.
-    rmSync(join(dir, 'reports/stryker-incremental.json'), { force: true });
-    exec(['--run', 'test:mutation', '--', '--force', '--mutate', rule]);
+    exec(['--run', 'test:mutation', '--', '--mutate', rule]);
     exec(['tools/harness/survivors.mjs'], /TEST-001[\s\S]*domain\/probe\.ts:2:/);
   } finally {
     rmSync(join(dir, rule));
     rmSync(join(dir, spec));
+  }
+});
+
+void test('a package without any unit test fails, however good the overall score is', () => {
+  const rule = 'packages/__probe/src/domain/probe.ts';
+  put(rule, "export const free = (kind: string) => kind === 'gift';\n");
+  try {
+    const scope = rule + ',packages/orders/src/domain/validatePrice.ts';
+    exec(['--run', 'test:mutation', '--', '--mutate', scope]);
+    exec(['tools/harness/survivors.mjs'], /TEST-002[^\n]*packages\/__probe\./);
+  } finally {
+    rmSync(join(dir, 'packages/__probe'), { recursive: true });
+  }
+});
+
+void test('a weak test of a file constant fails also after a run in which nothing tested the file', () => {
+  const rule = 'packages/orders/src/domain/probe.ts';
+  put(rule, "const free: readonly string[] = ['staff', 'gift'];\nexport const fee = (cents: number, kind: string) => (free.includes(kind) ? 0 : cents);\n");
+  try {
+    // A second, tested file, because Stryker leaves early when it finds no test at all.
+    const scope = ['--run', 'test:mutation', '--', '--mutate', rule + ',packages/orders/src/domain/validatePrice.ts'];
+    spawnSync(process.execPath, scope, { cwd: dir, env: clean });
+    put(spec, "import { expect, it } from 'vitest';\nimport { fee } from '../src/domain/probe.js';\nit('is free for a gift', () => { expect(fee(5, 'gift')).toBe(0); expect(fee(5, 'x')).toBe(5); });\n");
+    spawnSync(process.execPath, scope, { cwd: dir, env: clean });
+    exec(['tools/harness/survivors.mjs'], /TEST-001[\s\S]*domain\/probe\.ts:1:/);
+  } finally {
+    rmSync(join(dir, rule));
+    rmSync(join(dir, spec), { force: true });
   }
 });
 
@@ -544,8 +570,7 @@ void test('an untested result string is reported, the wording of an error is not
     '',
   ].join('\n'));
   try {
-    rmSync(join(dir, 'reports/stryker-incremental.json'), { force: true });
-    exec(['--run', 'test:mutation', '--', '--force', '--mutate', rule]);
+    exec(['--run', 'test:mutation', '--', '--mutate', rule]);
     exec(['tools/harness/survivors.mjs'], /TEST-001[^\n]*\n[^\n]*probe\.ts:3:21 StringLiteral[^\n]*\n\n?Add/);
   } finally {
     rmSync(join(dir, rule));

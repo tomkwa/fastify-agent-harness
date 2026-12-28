@@ -9,7 +9,7 @@ A request only to investigate a mutant ends with findings. Adding or changing pr
 
 For HTTP use stable case IDs as the first token of literal t.test titles and bind the selected examples using `docs/slice-evidence.md`. Include independent before/after observations when no write is allowed.
 
-For high risk prepare all planned examples in CASES. Give each a distinct literal test name and map it to an AC and slice in CASES.md. Keep production and test infrastructure unchanged. Stage only intended tests under `packages/<module>/tests/*.test.ts` or `tools/db/http.test.mjs`. Run `pnpm factory red <id>`, inspect the failure and follow factory for independent review before implementation. Keep approved tests unchanged in BUILD. Reopen CASES if a reviewed test needs correction.
+For high risk prepare all planned examples in CASES, except unit tests of a package that does not exist yet (`create-module`). Give each a distinct literal test name and map it to an AC and slice in CASES.md. Keep production and test infrastructure unchanged. Stage only intended tests under `packages/<module>/tests/*.test.ts` or `tools/db/http.test.mjs`. Run `pnpm factory red <id>`, inspect the failure and follow factory for independent review before implementation. Keep approved tests unchanged in BUILD. Reopen CASES if a reviewed test needs correction.
 
 1. Take the expected result from an approved AC. Use the code only to find cases. If no AC decides the result, stop and return to SPEC.
 2. Name the wrong implementation the test rejects and choose an input where right and wrong give different results. If an existing test already rejects it, add nothing.

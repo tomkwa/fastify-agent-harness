@@ -347,3 +347,152 @@ void test('after main moves, high risk re-measures RED on the new base and repea
   git('commit', '-qm', 'Member prices on the current main');
   assert.equal(JSON.parse(call('ci', main)).stage, 'ready');
 });
+
+const gift = 'packages/gifts/src/gift.ts';
+const giftTest = 'packages/gifts/tests/gift.test.ts';
+const giftCode = "export const free = (kind: string) => kind === 'gift';\n";
+const giftSpec = `import assert from 'node:assert/strict';
+import test from 'node:test';
+import { free } from '../src/gift.ts';
+test('a gift is free', () => assert.equal(free('gift'), true));
+`;
+function approvedCases(t) {
+  const all = fixture(t, 'legacy');
+  const { call, cwd, review, run, stage, submit, write } = all;
+  review('idea', 'Discounts for members.');
+  review('refine', 'Set member prices for silver and gold tiers only.');
+  review('spec', 'AC1 Silver pays 90. AC2 Gold pays 80. Regular price is 100.');
+  review('plan', plan);
+  write(folder + 'CASES.md', evidence);
+  for (const dir of ['packages/gifts/src', 'packages/gifts/tests', 'packages/orders/tests/gifts']) {
+    mkdirSync(join(cwd, dir), { recursive: true });
+  }
+  stage(http, cases);
+  return { ...all, approve: () => { call('red'); submit(run('cases', 'spawn')); } };
+}
+
+void test('unit tests of a package that is new here belong to BUILD, every other test stays locked', (t) => {
+  const { approve, call, git, read, run, stage, submit, review, write } = approvedCases(t);
+  const slice = (task, name) => call('slice', task, 'http', name);
+  // Not before the first approval of CASES.
+  stage(giftTest, giftSpec);
+  assert.throws(() => call('red'), /only stage acceptance tests/i);
+  git('rm', '--cached', '-q', giftTest);
+  rmSync(join(git('rev-parse', '--show-toplevel'), giftTest));
+  approve();
+  stage(source, first);
+  slice('T1', silver);
+  stage(source, second);
+  stage(gift, giftCode);
+  stage(giftTest, giftSpec);
+  slice('T2', gold);
+  assert.ok(JSON.parse(call('status')).passed.includes('cases'));
+  call('prove');
+  write(folder + 'BUILD.md', evidence);
+  const { payload } = JSON.parse(read(run('build', 'spawn').packet));
+  assert.ok(payload.files.includes(giftTest));
+  assert.match(payload.diff, /a gift is free/);
+  // A lost record of RED is measured again. It is no reason to fail.
+  const red = read(folder + 'red.json');
+  rmSync(join(git('rev-parse', '--show-toplevel'), folder + 'red.json'));
+  assert.match(JSON.parse(call('status')).todo, /pnpm factory red/);
+  write(folder + 'red.json', red);
+  // A later change of that test needs a new slice and proof, not a new RED.
+  stage(giftTest, giftSpec.replace("free('gift'), true", "free('sold'), false"));
+  assert.ok(JSON.parse(call('status')).passed.includes('cases'));
+  assert.throws(() => call('prove'), /slice/i);
+  // Approved tests, tests of a package on main and tests hidden below them stay locked.
+  for (const [file, value] of [
+    [http, cases.replace("price('gold'), 80", "price('gold'), 100")],
+    [unit, control('../src/price.ts') + "test('more', () => assert.ok(true));\n"],
+    ['packages/orders/tests/gifts/gift.test.ts', "import test from 'node:test';\ntest('hidden', () => {});\n"],
+  ]) {
+    const known = git('ls-files', '--', file);
+    const before = known && read(file);
+    stage(file, value);
+    assert.ok(!JSON.parse(call('status')).passed.includes('cases'), file);
+    assert.throws(() => call('prove'), /CASES|RED/i);
+    if (known) {
+      stage(file, before);
+    } else {
+      git('rm', '--cached', '-q', file);
+      rmSync(join(git('rev-parse', '--show-toplevel'), file));
+    }
+    assert.ok(JSON.parse(call('status')).passed.includes('cases'), 'restored ' + file);
+  }
+  // Moving an approved test into the new package removes it from the approved ones.
+  git('mv', http, 'packages/gifts/tests/http.test.ts');
+  assert.ok(!JSON.parse(call('status')).passed.includes('cases'));
+  git('mv', 'packages/gifts/tests/http.test.ts', http);
+  slice('T2', gold);
+  call('prove');
+  submit(run('build', 'spawn'));
+  review('review', 'Verified both tiers and the regular price.');
+  review('pr', '# Set member prices\nChecked both tiers and the regular price.');
+  git('add', '.features');
+  git('commit', '-qm', 'Member prices');
+  assert.equal(JSON.parse(call('ci', git('rev-parse', 'main'))).stage, 'ready');
+});
+
+void test('main may bring the same package meanwhile: its tests are locked, those of the feature go on', (t) => {
+  const { approve, call, cwd, git, read, run, stage, submit } = approvedCases(t);
+  const slice = (task, name) => call('slice', task, 'http', name);
+  approve();
+  stage(source, first);
+  slice('T1', silver);
+  stage(source, second);
+  stage(gift, giftCode);
+  stage(giftTest, giftSpec);
+  slice('T2', gold);
+  git('add', '.features');
+  git('commit', '-qm', 'Member prices');
+  git('switch', '-q', 'main');
+  for (const dir of ['src', 'tests']) {
+    mkdirSync(join(cwd, 'packages/gifts', dir), { recursive: true });
+  }
+  const theirs = 'packages/gifts/tests/other.test.ts';
+  stage('packages/gifts/src/other.ts', 'export const other = 1;\n');
+  stage(theirs, giftSpec.replace('gift.ts', 'other.ts').replace('{ free }', '{ other }').replace("free('gift'), true", 'other, 1'));
+  git('commit', '-qm', 'The same package on main');
+  git('switch', '-q', 'feature/' + id);
+  git('rebase', '-q', 'main');
+  call('rebase');
+  call('red');
+  const task = run('cases', 'spawn');
+  assert.deepEqual(JSON.parse(read(task.packet)).payload.files, [http]);
+  submit(task);
+  slice('T1', silver);
+  slice('T2', gold);
+  call('prove');
+  // The test that came from main may not change without a new RED.
+  stage(theirs, read(theirs).replace('other, 1', 'other, other'));
+  assert.ok(!JSON.parse(call('status')).passed.includes('cases'));
+});
+
+void test('a package that main brings before the first CASES is an ordinary one', (t) => {
+  const { call, cwd, git, review, run, stage, submit, write } = fixture(t, 'legacy');
+  review('idea', 'Discounts for members.');
+  git('add', '.features');
+  git('commit', '-qm', 'Idea');
+  git('switch', '-q', 'main');
+  for (const dir of ['src', 'tests']) {
+    mkdirSync(join(cwd, 'packages/gifts', dir), { recursive: true });
+  }
+  stage(gift, giftCode);
+  git('commit', '-qm', 'Gifts on main');
+  git('switch', '-q', 'feature/' + id);
+  git('rebase', '-q', 'main');
+  call('rebase');
+  review('refine', 'Set member prices for silver and gold tiers only.');
+  review('spec', 'AC1 Silver pays 90. AC2 Gold pays 80. Regular price is 100.');
+  review('plan', plan);
+  write(folder + 'CASES.md', evidence);
+  mkdirSync(join(cwd, 'packages/gifts/tests'), { recursive: true });
+  stage(http, cases);
+  stage(giftTest, giftSpec);
+  call('red');
+  submit(run('cases', 'spawn'));
+  // It was in CASES, so it is locked.
+  stage(giftTest, giftSpec.replace('true', 'false'));
+  assert.ok(!JSON.parse(call('status')).passed.includes('cases'));
+});

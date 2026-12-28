@@ -20,8 +20,8 @@ W kontroli HTTP używaj zwykłego `await t.test(...)` z dosłownym tytułem. Pe�
 ## Siła testów
 
 - `pnpm check:lint` sprawdza [pliki Vitest](../oxlint.config.ts). Zgłasza m.in. brak rozpoznanej asercji, warunkowe lub samodzielne `expect`, pominięte i zakomentowane testy, TODO, powtarzające się tytuły oraz zakazane metody, np. `toBeTruthy` i `toMatchSnapshot`. Lint nie rozpozna, że oczekiwaną kwotę obliczył kod poddawany testowi. [Recenzent](review.md) wyprowadza ją z zatwierdzonego kryterium akceptacji.
-- `pnpm test:mutation` wymaga łącznego wyniku co najmniej 80% dla [domeny, plików execute i decision oraz walidatora liczb JSON](../stryker.config.json). W `verify` działa przyrostowo. Aby pominąć pamięć podręczną jak w CI, użyj `pnpm test:mutation --force`.
-- Potem `pnpm check:survivors` czyta `reports/mutation/mutation.json`. Nawet jeden wynik `Survived` dla mutacji logiki powoduje błąd `[TEST-001]`. [Skrypt](../tools/harness/survivors.mjs) pomija tylko mutacje literału tekstowego na początku wywołania `new Error`, `new TypeError` lub `new RangeError`. Zmiana tekstu statusu nadal się liczy. Dla `NoCoverage` skrypt wypisuje `NOTE`. Sprawdź, który test HTTP wykonuje ten kod. Stryker uruchamia tylko Vitest.
+- `pnpm test:mutation` wymaga łącznego wyniku co najmniej 80% dla [domeny, plików execute i decision oraz walidatora liczb JSON](../stryker.config.json). Mierzy zawsze wszystko od nowa, tak samo jak w CI, bo zapamiętany wynik potrafi ukryć za słaby test.
+- Potem `pnpm check:survivors` czyta `reports/mutation/mutation.json`. Nawet jeden wynik `Survived` dla mutacji logiki powoduje błąd `[TEST-001]`. [Skrypt](../tools/harness/survivors.mjs) pomija tylko mutacje literału tekstowego na początku wywołania `new Error`, `new TypeError` lub `new RangeError`. Zmiana tekstu statusu nadal się liczy. Dla `NoCoverage` skrypt wypisuje `NOTE`. Sprawdź, który test HTTP wykonuje ten kod. Stryker uruchamia tylko Vitest. Pakiet, którego reguł nie wykonuje żaden test jednostkowy, daje błąd `[TEST-002]`.
 
 ## Co sprawdzają pozostałe kontrole
 

@@ -11,7 +11,5 @@
   "coverageAnalysis": "perTest",
   "concurrency": 2,
   "reporters": ["clear-text", "html", "json"],
-  "thresholds": { "high": 90, "low": 85, "break": 80 },
-  "incremental": true,
-  "incrementalFile": "reports/stryker-incremental.json"
+  "thresholds": { "high": 90, "low": 85, "break": 80 }
 }

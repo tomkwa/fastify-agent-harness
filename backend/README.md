@@ -170,7 +170,7 @@ Pierwsza komenda sprawdza realne żądania TCP i potwierdza w PostgreSQL kolejno
 | `pnpm test:db` | Przepływ od zamówienia do faktury na PostgreSQL i kontrola uprawnień każdego loginu wobec każdego innego modułu |
 | `pnpm check:survivors` | Odrzuca [ocalałe mutacje logiki](docs/verification.md#siła-testów) z raportu Strykera |
 | `pnpm test:mutation --force` | Mutacje plików objętych konfiguracją, z pominięciem cache. Raport w `reports/mutation/mutation.html` |
-| `pnpm verify` | `check`, `test:harness`, `test:db`, `test:http` oraz Stryker w trybie przyrostowym i `check:survivors` |
+| `pnpm verify` | `check`, `test:harness`, `test:db`, `test:http` oraz Stryker i `check:survivors` |
 
 ## Agenci i Git
 
