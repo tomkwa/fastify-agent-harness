@@ -1,4 +1,3 @@
-// Node --run executes package scripts with the local binaries on PATH, without repeated installs.
 import { spawn } from 'node:child_process';
 
 function run(name) {
@@ -27,9 +26,8 @@ function run(name) {
   });
 }
 
-// Declarations must exist before type-aware rules read workspace exports.
 for (const stage of [
-  ['check:policy', 'check:graph', 'check:skills'],
+  ['check:policy', 'check:graph', 'check:skills', 'check:comments'],
   ['check:types'],
   ['check:flow', 'check:routes', 'check:cards', 'check:lint', 'check:dead', 'check:duplicates', 'test'],
 ]) {

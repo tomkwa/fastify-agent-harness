@@ -1,4 +1,3 @@
-// Syntactic guardrails for cases that remain legal TypeScript. Never auto-fix money or errors.
 const rule = (message, visitor) => ({
   meta: { type: 'problem', schema: [], messages: { forbidden: message } },
   create(context) {

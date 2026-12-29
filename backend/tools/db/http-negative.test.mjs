@@ -4,9 +4,6 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// Preload this file with a query only inside a fresh child process.
-// Decorate the application ports in memory. An unrelated refactor of the call syntax
-// must not break the negative controls. The real domain and both real DB clients run.
 const variant = new URL(import.meta.url).searchParams.get('fault');
 if (variant) {
   assert.ok(['omit', 'reverse'].includes(variant));
@@ -64,7 +61,6 @@ if (variant) {
   }
 }
 
-// Emit only the specific audit diff. A crash or another assertion cannot satisfy the parent test.
 export default async function* report(events) {
   for await (const { type, data } of events) {
     if (type === 'test:fail' && data.name === 'inserts the order before its invoice under separate logins') {

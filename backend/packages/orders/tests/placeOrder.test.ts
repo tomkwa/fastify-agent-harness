@@ -105,7 +105,6 @@ describe('order coordination', () => {
 
   it.each([
     [1, 50, 1],
-    // Opposite parities distinguish half-up from half-even at either discount cap.
     [2, 25, 2],
     [6, 25, 5],
     [101, 50, 51],

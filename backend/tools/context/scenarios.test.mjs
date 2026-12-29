@@ -7,14 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { testSites, unprovenScenarios } from './operation.mjs';
 
 const http = new URL('../db/http.test.mjs', import.meta.url);
-// Negative control: silently skip registering the last scenario, as an early return would.
 function dropLast(source) {
   const sites = [...source.matchAll(/await t\.test\('([A-Z][A-Z0-9]{1,11}-\d{2,4}) /g)];
   const { index, 1: id } = sites.at(-1);
   return { id, source: source.slice(0, index) + 'return;\n' + source.slice(index) };
 }
 
-// A skipped test without a scenario ID: no card misses it.
 const addSkipped = (source) => source + "\ntest('unnumbered', { skip: true }, () => {});\n";
 
 const { search } = new URL(import.meta.url);
@@ -75,18 +73,6 @@ if (search) {
     assert.match(result.stdout, /ℹ fail 0/);
     const message = 'did not pass exactly once in tools/db/http.test.mjs: ' + id + '.';
     assert.ok(result.stderr.includes(message), result.stderr);
-
-    // Replayed RED is requested by the caller's CLI from a different checkout.
-    env.NODE_OPTIONS = '--test-reporter=file:///other%20checkout/tools/delivery/gates.mjs?node';
-    const replay = spawnSync(
-      process.execPath,
-      ['--import', import.meta.url + '?drop', 'tools/context/scenarios.mjs', fileURLToPath(http)],
-      { cwd: fileURLToPath(new URL('../..', import.meta.url)), encoding: 'utf8', env, timeout: 120_000 },
-    );
-    assert.ifError(replay.error);
-    assert.equal(replay.status, 1, replay.stderr);
-    assert.equal(JSON.parse(replay.stdout).success, true);
-    assert.ok(replay.stderr.includes(message), replay.stderr);
   });
 
   void test('a full HTTP run fails and names a skipped test even without a scenario ID', () => {

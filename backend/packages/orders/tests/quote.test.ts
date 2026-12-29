@@ -4,7 +4,6 @@ import { discountedAmount } from '../src/domain/discountedAmount.js';
 
 vi.mock('../src/domain/discountedAmount.js', { spy: true });
 
-// Keep the acceptance test executable on the original public interface before quote exists.
 interface Preview {
   quote?: (input: { amountCents: number; discountPct?: number }) => Promise<{ amountCents: number }>;
   close(): Promise<void>;

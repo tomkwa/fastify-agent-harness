@@ -4,8 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { root } from '../graph/snapshot.ts';
-import { readModules } from '../architecture/modules.ts';
+import { readModules, root } from '../architecture/modules.ts';
 import { report, render } from './report.ts';
 
 void test('fresh checker ties both contracts to instantiated factories and follows both injected persistence callbacks', () => {
@@ -50,38 +49,6 @@ void test('fresh checker ties both contracts to instantiated factories and follo
   assert.ok(labels.indexOf('INSERT orders.orders') < labels.indexOf('Billing.issue'));
   assert.ok(render(flow).length <= 5200);
 });
-for (const config of ['.codex/hooks.json', '.claude/settings.json']) {
-  void test(
-    config + ' injects the route, both ports, both writes and the HTTP test, without the prompt body',
-    () => {
-      const command = JSON.parse(readFileSync(join(root, config), 'utf8')).hooks.UserPromptSubmit[0].hooks[0]
-        .command;
-      const run = spawnSync('sh', ['-c', command], {
-        cwd: root,
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-        encoding: 'utf8',
-        timeout: 12_000,
-        input: JSON.stringify({ prompt: '[flow POST /orders] PRIVATE_BODY' }),
-      });
-      assert.ifError(run.error);
-      assert.equal(run.status, 0, run.stderr);
-      const output = JSON.parse(run.stdout).hookSpecificOutput;
-      assert.equal(output.hookEventName, 'UserPromptSubmit');
-      assert.doesNotMatch(
-        output.additionalContext,
-        /[ \t]+$/m,
-        'Do not write trailing whitespace in CONTEXT.md',
-      );
-      assert.match(
-        output.additionalContext,
-        /POST \/orders.*Orders\.place.*placeOrder.*INSERT orders\.orders.*Billing\.issue.*issueInvoice.*INSERT billing\.invoices/s,
-      );
-      assert.match(output.additionalContext, /pnpm test:http/);
-      assert.doesNotMatch(run.stdout + run.stderr, /PRIVATE_BODY|postgresql:\/\//);
-    },
-  );
-}
-
 function copy(t) {
   const dir = mkdtempSync(join(tmpdir(), 'typescript-flow-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -89,7 +56,6 @@ function copy(t) {
     'apps',
     'packages',
     'tools/flow',
-    'tools/graph',
     'tools/architecture/modules.json',
     'tools/architecture/modules.ts',
     'package.json',
@@ -128,14 +94,12 @@ function copy(t) {
   };
 }
 
-void test('a renamed endpoint and SQL table are traced from edited sources without dist or a matching graph', (t) => {
+void test('a renamed endpoint and SQL table are traced from edited sources without dist', (t) => {
   const f = copy(t);
   f.edit('apps/api/src/routes/orders/place.route.ts', (s) => s.replace("'/orders'", "'/purchases'"));
   f.edit('packages/billing/src/operations/issue/postgres.ts', (s) => s.replaceAll('invoices', 'receipts'));
   const flow = JSON.parse(f.run(['tools/flow/cli.mjs', 'POST', '/purchases', '--json'], 0));
   assert.equal(flow.path, '/purchases');
-  assert.equal(flow.graph.state, 'stale');
-  assert.deepEqual(flow.graph.nativeCalls, []);
   assert.ok(flow.steps.some((s) => s.label === 'INSERT billing.receipts'));
   assert.ok(!flow.steps.some((s) => s.label === 'INSERT billing.invoices'));
   assert.match(f.run(['tools/flow/cli.mjs', 'POST', '/orders'], 1), /FLOW-001/);

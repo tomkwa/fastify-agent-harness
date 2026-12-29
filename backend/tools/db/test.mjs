@@ -5,7 +5,6 @@ import { demo, temporaryDatabase } from './cluster.mjs';
 
 const report = (line) => process.stdout.write(line + '\n');
 const modules = readModules();
-// The shipped example: what its demo writes. Every other check below covers each module alike.
 const expected = { orderId: 'demo-001', amountCents: 12_990, status: 'invoiced' };
 const demoRows = {
   'orders.orders': 'SELECT id, amount_cents FROM orders.orders',
@@ -15,13 +14,11 @@ const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
 let blocked = 0;
 
 async function denied(client, sql, label) {
-  // A syntax error, bad credentials or missing table must never count as a pass.
   await assert.rejects(client.query(sql), { code: '42501' }, label);
   blocked++;
   report(`PASS 42501  ${label}`);
 }
 
-// Every table each module's migrations created, with one real column for UPDATE probes.
 async function tablesOf(admin, { name, schema, owner }) {
   const { rows } = await admin.query(
     `SELECT t.tablename, t.tableowner, c.column_name FROM pg_tables t
@@ -36,7 +33,6 @@ async function tablesOf(admin, { name, schema, owner }) {
   });
 }
 
-// Every login is checked against every other module, so a new module cannot skip a pair.
 async function probe(admin, url, module, tables) {
   const { name, login: role, owner } = module;
   const own = tables.get(name);
@@ -46,7 +42,6 @@ async function probe(admin, url, module, tables) {
     const { rows } = await client.query('SELECT current_user AS role, session_user AS login');
     assert.deepEqual(rows, [{ role, login: role }]);
     for (const table of own) {
-      // The login reads exactly what the migration owner stored in its own tables.
       const sql = `SELECT * FROM ${table.sql} ORDER BY 1`;
       assert.deepEqual((await client.query(sql)).rows, (await admin.query(sql)).rows);
       report(`PASS read    ${role} → ${table.label}`);
@@ -66,7 +61,6 @@ async function probe(admin, url, module, tables) {
         await reject(`SELECT * FROM ${foreign.sql}`, 'changed search_path ' + foreign.label);
         await client.query('RESET search_path');
 
-        // Isolate the table-level defense from the schema-level defense.
         await admin.query(`GRANT USAGE ON SCHEMA ${peer.schema} TO ${role}`);
         try {
           await reject(`SELECT * FROM ${foreign.sql}`, 'foreign SELECT even with schema USAGE ' + foreign.label);
@@ -84,7 +78,6 @@ async function probe(admin, url, module, tables) {
     await reject(`CREATE TABLE ${module.schema}.forbidden (id integer)`, 'DDL on own schema');
     await reject('CREATE TABLE public.forbidden (id integer)', 'DDL on public');
 
-    // Exercise defaults on an actual table created after initial migrations.
     await admin.query(`BEGIN; SET LOCAL ROLE ${owner};
       CREATE TABLE ${module.schema}.acl_probe (id serial PRIMARY KEY);
       COMMIT;`);
@@ -104,7 +97,6 @@ await temporaryDatabase(async ({ admin, urls }) => {
   for (const module of modules) {
     tables.set(module.name, await tablesOf(admin, module));
   }
-  // A table outside every module schema would escape the probes below.
   const stray = await admin.query(
     `SELECT schemaname || '.' || tablename AS name FROM pg_tables
      WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND NOT schemaname = ANY($1)`,
@@ -119,7 +111,6 @@ await temporaryDatabase(async ({ admin, urls }) => {
   for (const sql of Object.values(demoRows)) {
     assert.deepEqual((await admin.query(sql)).rows, [{ id: expected.orderId, amount_cents: expected.amountCents }]);
   }
-  // Simulate conflicting data in the disposable cluster, restoring it before ACL checks.
   for (const table of Object.keys(demoRows)) {
     await admin.query(`UPDATE ${table} SET amount_cents = 1`);
     await assert.rejects(demo(urls), (err) => err.code === 1 && err.stderr.includes('POST /orders status 409'));
@@ -129,7 +120,6 @@ await temporaryDatabase(async ({ admin, urls }) => {
   for (const module of modules) {
     await probe(admin, urls[module.name], module, tables);
   }
-  // The probes above try single statements. Compare effective grants too, so TRUNCATE or a column grant cannot slip by.
   const { rows: excess } = await admin.query(
     `SELECT r.login || ' has ' || p || coalesce(' (' || cols || ')', '') || ' on ' || t.schemaname || '.' || t.tablename AS excess
      FROM pg_tables t CROSS JOIN unnest($1::text[], $2::text[]) AS r(login, schema)
@@ -145,7 +135,6 @@ await temporaryDatabase(async ({ admin, urls }) => {
      ORDER BY 1`,
     [modules.map(({ login }) => login), modules.map(({ schema }) => schema)],
   );
-  // An approved policy exception is one exact line here, such as 'billing_app has UPDATE (paid_at) on billing.invoices'.
   assert.deepEqual(excess.map((row) => row.excess), [], 'A login may only SELECT and INSERT in its own tables');
   report(`PASS DB      ${blocked} forbidden operations rejected with SQLSTATE 42501 for ${modules.length} logins`);
 });

@@ -6,11 +6,12 @@ import type { RecordInvoice } from '../operations/issue/execute.js';
 import { recordInvoice } from '../operations/issue/postgres.js';
 import type { BillingDatabase } from '../operations/issue/postgres.js';
 
+const surviveLostConnection = () => {};
+
 export function createBilling(connectionString: string, onIdleError: () => void): Billing {
   const pool = new pg.Pool({ connectionString, max: 3 });
   pool.on('error', onIdleError);
-  // The pool listens only to idle clients. Without this, losing a connection in use would stop the process.
-  pool.on('connect', (client) => client.on('error', () => {}));
+  pool.on('connect', (client) => client.on('error', surviveLostConnection));
   const client = new Kysely<BillingDatabase>({ dialect: new PostgresDialect({ pool }) });
   const db = client.withSchema('billing');
   const record: RecordInvoice = (invoice) => recordInvoice(db, invoice);

@@ -1,4 +1,3 @@
-// Dev only. Keep the temporary cluster alive until the HTTP server closes.
 import { buildApi } from '../../apps/api/dist/app.js';
 import { temporaryDatabase } from './cluster.mjs';
 

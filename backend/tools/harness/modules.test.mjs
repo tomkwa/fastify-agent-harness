@@ -17,8 +17,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// A synthetic extra module, added by the create-module steps to an isolated copy, so this guard
-// needs no third example in the repository and names none of the shipped ones.
 const root = resolve(import.meta.dirname, '../..');
 const dir = mkdtempSync(join(tmpdir(), 'synthetic module '));
 const raw = (f) => readFileSync(join(dir, f), 'utf8');
@@ -63,20 +61,17 @@ const notes = {
   migration: 'BEGIN;\nSET LOCAL ROLE notes_owner;\nCREATE TABLE notes.notes (id text PRIMARY KEY);\n  create table notes.tags (id text PRIMARY KEY);\nCOMMIT;\n',
 };
 
-// Each block is one step of .agents/skills/create-module/SKILL.md, in that order.
 before(() => {
   cpSync(root, dir, {
     recursive: true,
     filter: (file) => !/(^|\/)(node_modules|dist|\.git|reports|graphify-out|\.features|\.stryker-tmp)$/.test(file),
   });
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  // 1. Register the module.
   edit('tools/architecture/modules.json', (s) => {
     const registry = JSON.parse(s);
     registry.modules[notes.name] = notes.registry;
     return JSON.stringify(registry, null, 2) + '\n';
   });
-  // 2. Package, public entry, one operation and the root project reference.
   put('packages/notes/package.json', JSON.stringify({
     name: '@app/notes',
     private: true,
@@ -110,7 +105,6 @@ before(() => {
     '}',
     '',
   ].join('\n'));
-  // 6. Unit tests. The route variant of this step is covered by the HTTP scenario tests.
   put('packages/notes/tests/count.test.ts', [
     "import { expect, it } from 'vitest';",
     "import { countWords } from '../src/operations/count/execute.js';",
@@ -121,16 +115,13 @@ before(() => {
     '',
   ].join('\n'));
   edit('tsconfig.json', (s) => s.replace('"references": [', '"references": [\n    { "path": "./packages/notes" },'));
-  // 3. Database roles, schema and grants, also for the Docker Compose bootstrap.
   edit('db/00-roles.sql', (s) => s.replace(/\nCOMMIT;\s*$/, '\n' + notes.roles + '\nCOMMIT;\n'));
   edit('db/compose-init.sql', (s) =>
     s.replace(/\n\\i /, "\n\\getenv notes_password NOTES_PASSWORD\nALTER ROLE notes_app PASSWORD :'notes_password';\n\\i ") +
     '\\i /opt/starter-db/migrations/notes/001-notes.sql\n');
   edit('compose.yaml', (s) => s.replace(/^(\s+)POSTGRES_PASSWORD:.*$/m, (line, indent) =>
     line + '\n' + indent + 'NOTES_PASSWORD: ${NOTES_PASSWORD:?Set a local notes password}'));
-  // 4. The first migration creates the module's table in its own schema.
   put('db/migrations/notes/001-notes.sql', notes.migration);
-  // 5. Compose the module in apps/api and pass its own database URL.
   edit('apps/api/package.json', (s) => s.replace('"dependencies": {', '"dependencies": {\n    "@app/notes": "workspace:*",'));
   edit('apps/api/tsconfig.json', (s) => s.replace('"references": [', '"references": [\n    { "path": "../../packages/notes" },'));
   edit('apps/api/src/app.ts', (s) => "import { createNotes } from '@app/notes';\n" + s
@@ -142,7 +133,6 @@ before(() => {
       .replace('if (!', 'if (!NOTES_DATABASE_URL || !')
       .replace('buildApi({ ', 'buildApi({ notes: NOTES_DATABASE_URL, '));
   }
-  // 7. What pnpm install links: workspaces to each other, packages to an installed copy.
   for (const workspace of workspaces(dir)) {
     const manifest = JSON.parse(raw(workspace + '/package.json'));
     for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
@@ -166,7 +156,6 @@ void test('every tool derives the synthetic module from the registry', async () 
     ['notes_app', 'notes_owner', 'notes', 'db/migrations/notes', 'packages/notes/src/index.ts', 'NOTES_DATABASE_URL'],
   );
   assert.match(exec(['--run', 'test', '--', '--reporter=verbose']), /packages\/notes\/tests\/count\.test\.ts > counts words/);
-  // Route verification builds the app with one URL per registered module.
   const urls = exec(['--input-type=module', '-e', [
     "import { observed } from './tools/routes/verify.mjs';",
     'let seen;',
@@ -174,11 +163,6 @@ void test('every tool derives the synthetic module from the registry', async () 
     'process.stdout.write(Object.keys(seen).sort().join(","));',
   ].join('\n')]);
   assert.deepEqual(urls.split(','), readModules(dir).map(({ name }) => name).sort());
-  const { inputs } = await load('tools/graph/snapshot.ts');
-  assert.ok(inputs().sources.has('packages/notes/tests/count.test.ts'));
-  assert.ok(inputs().sources.has('packages/notes/src/index.ts'));
-  const { brief } = await load('tools/factory/brief.ts');
-  assert.match(brief('notes', 'count'), /packages\/notes\/src\/operations\/count\/execute\.ts \+ packages\/notes\/tests\/count\.test\.ts/);
 });
 
 void test('the database test provisions the synthetic login and probes every pair', () => {
@@ -191,8 +175,6 @@ void test('the database test provisions the synthetic login and probes every pai
       assert.match(output, new RegExp(`PASS 42501  ${login}_app · switch module ${peer}\\n`));
     }
   }
-  // Each login: 7 denials per foreign table, 1 per foreign module, 2 per own table and 3 for its own role and DDL.
-  // PostgreSQL reports the tables, however a migration spells them. Both known ones show that none is skipped.
   const tables = names.map((name) => output.match(new RegExp(`^PASS read    ${name}_app → `, 'gm')).length);
   assert.match(output, /PASS read {4}notes_app → notes\.notes\nPASS read {4}notes_app → notes\.tags\n/);
   const total = tables.reduce((sum, count) => sum + count, 0);
@@ -200,7 +182,6 @@ void test('the database test provisions the synthetic login and probes every pai
   assert.match(output, new RegExp(`PASS DB      ${expected} forbidden operations rejected .* for ${names.length} logins`));
 });
 
-// Remove one piece, expect a failure that names the module and the gap, then restore the copy.
 function broken(label, change, expected) {
   void test('half-connected module fails by name: ' + label, () => {
     const restore = change();
@@ -270,18 +251,6 @@ void test('the longest module name keeps both database roles within the 63 bytes
   assert.ok(validName('m'.repeat(57)));
   assert.equal(validName('m'.repeat(58)), false);
   assert.equal(modulePaths('m'.repeat(57)).owner.length, 63);
-});
-
-void test('a module without unit tests still gets a brief and a graph inventory', async () => {
-  const restore = moved('packages/notes/tests')();
-  try {
-    const { brief } = await load('tools/factory/brief.ts');
-    assert.match(brief('notes', 'count'), /none yet in packages\/notes\/tests/);
-    const { inputs } = await load('tools/graph/snapshot.ts');
-    assert.ok(inputs().sources.has('packages/notes/src/index.ts'));
-  } finally {
-    restore();
-  }
 });
 
 void test('a module whose workspace link is missing fails the import graph by name', () => {

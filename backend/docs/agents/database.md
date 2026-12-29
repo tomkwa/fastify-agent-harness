@@ -19,7 +19,7 @@
 
 1. Add the next number, at least three digits, in `db/migrations/<module>/`, written like the existing files: `BEGIN`, `SET LOCAL ROLE <module>_owner`, `COMMIT`.
 2. Add its path to `db/compose-init.sql` for new volumes. The tests run the files of a folder by name, after the modules it depends on.
-3. Update the Kysely types and run `pnpm test:db`. A new module also needs the role and Compose steps of [create-module](../../.agents/skills/create-module/SKILL.md#add-a-module).
+3. Update the Kysely types and run `pnpm test:db`. A new module also needs the role and Compose steps of [new module](new-module.md).
 4. An existing database gets only the new migration, with an account that may switch to the owner, first on a copy with data. `db/00-roles.sql` creates roles for the whole cluster: run it once, on a new development database. Never run an untrusted migration as administrator of a database that stays.
 
 ## Roll out a migration

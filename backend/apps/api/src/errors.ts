@@ -1,6 +1,5 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 
-// Only transport errors are global. A route explicitly maps its own conflicts.
 export function httpErrors(invalid: string, conflicts: Readonly<Record<string, string>> = {}) {
   return function respond(error: FastifyError, _request: FastifyRequest, reply: FastifyReply) {
     switch (error.code) {

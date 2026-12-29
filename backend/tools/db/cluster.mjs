@@ -30,10 +30,8 @@ const sql = (name) => readFile(new URL('db/' + name, root), 'utf8');
 async function provision(admin, port, beforeMigration) {
   await admin.query(await sql('00-roles.sql'));
   const urls = {};
-  // Every registered module, dependencies first. Only their login roles are provisioned here.
   for (const { name, login, migrations } of readModules(fileURLToPath(root))) {
     const password = secret();
-    // Generated hex and validated registry identifiers only. No user-supplied SQL.
     await admin.query(`ALTER ROLE ${login} PASSWORD '${password}'`);
     urls[name] = `postgresql://${login}:${password}@${host}:${port}/postgres`;
     const path = migrations.slice('db/'.length) + '/';
@@ -47,7 +45,6 @@ async function provision(admin, port, beforeMigration) {
 }
 
 export async function demo(urls) {
-  // Child has no admin credentials. Ignore any preconfigured app URLs.
   const { stdout } = await execute(process.execPath, ['apps/api/dist/demo.js'], {
     cwd: root,
     encoding: 'utf8',

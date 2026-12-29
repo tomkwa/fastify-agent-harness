@@ -34,5 +34,5 @@ jobs:
           git init -q -b main
           git add -A
           git -c user.name=CI -c user.email=ci@example.invalid commit -qm Start
-      - run: pnpm install --frozen-lockfile && pnpm verify
+      - run: pnpm install --frozen-lockfile && pnpm verify && pnpm test:harness
         working-directory: ${{ runner.temp }}/starter

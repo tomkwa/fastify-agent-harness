@@ -1,8 +1,6 @@
-// Source-only analysis of the starter's explicit Fastify and Kysely conventions.
-// Function bindings follow symbol identity at each call site, never just a method name.
 import { join, relative } from 'node:path';
 import ts from 'typescript';
-import { root } from '../graph/snapshot.ts';
+import { root } from '../architecture/modules.ts';
 
 type Step = {
   kind: 'route' | 'port' | 'call' | 'callback' | 'sql';
@@ -43,7 +41,6 @@ function bind(checker: ts.TypeChecker, env: Bindings, fn: ts.SignatureDeclaratio
   return scope;
 }
 
-// Resolve a const or argument back through the active lexical closures.
 function value(checker: ts.TypeChecker, env: Bindings, expr: ts.Expression) {
   const seen = new Set<ts.Node>();
   let node = expr;
@@ -78,8 +75,6 @@ function implementation(
 ) {
   let create = value(checker, env, access.expression);
   if (file(access).startsWith('apps/api/src/routes/')) {
-    // The generator passes one capability, e.g. { place: orders.place }.
-    // A type-compatible stub or different method is not the selected operation.
     if (!ts.isObjectLiteralExpression(create) || create.properties.length !== 1) {
       return;
     }
@@ -163,7 +158,6 @@ function sqlStep(
   call: ts.CallExpression,
   parent: number,
 ): Step | undefined {
-  // Start at an execution method to avoid reporting builders that are never executed.
   let cursor: ts.Expression = call;
   while (ts.isCallExpression(cursor) && ts.isPropertyAccessExpression(cursor.expression)) {
     const op = operations.get(methodName(cursor));
@@ -210,8 +204,6 @@ function inspect(
     }
     function walk(node: ts.Node) {
       if (ts.isFunctionLike(node)) {
-        // An arbitrary higher-order function can invoke a closure later or
-        // never. Do not silently hide module calls or SQL inside that closure.
         function checkNested(child: ts.Node) {
           if (ts.isCallExpression(child)) {
             const called = sig(checker, child);
@@ -301,8 +293,6 @@ function inspect(
   return { method, path, steps, problems };
 }
 
-// Follow only the supported synchronous registration path. Scanning every
-// source file would include unused plugins and handlers behind dead branches.
 function directCalls(fn: ts.FunctionDeclaration) {
   const calls: Array<ts.CallExpression> = [];
   for (const statement of fn.body?.statements ?? []) {

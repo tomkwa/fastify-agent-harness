@@ -1,5 +1,3 @@
--- Bootstrap for a NEW development or test database, once, as cluster admin.
--- Credentials are assigned by the disposable runner or Compose init script.
 BEGIN;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
@@ -17,8 +15,6 @@ GRANT USAGE ON SCHEMA billing TO billing_app;
 ALTER ROLE orders_app SET search_path = pg_catalog, orders;
 ALTER ROLE billing_app SET search_path = pg_catalog, billing;
 
--- Defaults belong to the role that actually executes CREATE, not the schema.
--- Runtime can read and insert records, but cannot create or change tables.
 ALTER DEFAULT PRIVILEGES FOR ROLE orders_owner IN SCHEMA orders
     GRANT SELECT, INSERT ON TABLES TO orders_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE orders_owner IN SCHEMA orders

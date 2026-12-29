@@ -44,4 +44,4 @@ W trzeciej próbie Node raportuje dwa niepowodzenia. Dotyczą pojedynczego testu
 
 Osobna próba doprecyzowała jednostkę kwoty w dokumentacji. Przeszła siedem etapów, bez CASES i obowiązku wykonywania wycinków. Tu werdykty recenzentów oraz obie akceptacje były skryptowe. Wykonano prawdziwe `verify`, `check` i lokalną kontrolę CI.
 
-[Zasady wyboru trybu i poprawiania testów](../backend/docs/agents/high-risk.md) · [Praca z czatu](../backend/docs/rozmowa.md) · [Weryfikacja](../backend/docs/agents/verification.md)
+[Zasady wyboru trybu i poprawiania testów](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/high-risk.md) · [Praca z czatu](../backend/docs/rozmowa.md) · [Weryfikacja](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/verification.md)

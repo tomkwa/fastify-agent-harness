@@ -1,10 +1,10 @@
 # Add an HTTP operation
 
-First settle who owns the decision. A new use of an existing rule usually belongs to the module that has it. Before you introduce a module, justify its responsibility, its transaction boundary and its rights to data. Open the [map](../../ARCHITECTURE.md) and the nearest working operation with `pnpm card POST /orders`, `pnpm brief orders place billing` and `pnpm flow POST /orders --json`.
+First settle who owns the decision. A new use of an existing rule usually belongs to the module that has it. Before you introduce a module, justify its responsibility, its transaction boundary and its rights to data. Open the [map](../../ARCHITECTURE.md) and the nearest working operation with `pnpm card POST /orders`.
 
-Before the edit state input, result, side effects and a situation that would expose a wrong implementation. Say whether the operation writes, reads or only computes. If it must not write, check that after a successful response too. A public contract or money means [high risk](high-risk.md). In PLAN name the [test that proves each task](high-risk.md#plan) of a new operation.
+Before the edit state input, result, side effects and a situation that would expose a wrong implementation. Say whether the operation writes, reads or only computes. If it must not write, check that after a successful response too.
 
-## In BUILD
+## The places
 
 | Place | Change | Mind |
 | --- | --- | --- |
@@ -13,8 +13,8 @@ Before the edit state input, result, side effects and a situation that would exp
 | `decision.ts`, `postgres.ts` beside it | Only for a separate decision or a query to your own schema | SQL returns state, the module decides. Import nothing from inside another operation |
 | `infrastructure/create*.ts` | Bind the method to operation and ports | An explicit object with arrow functions: `place: (input) => placeOrder(input, save, issue)` |
 | `apps/api/src/routes/<owner>/<method>.route.ts` | One `register<Owner><Method>` with one `api.post` or the like, in the shape of the [example](../../apps/api/src/routes/orders/place.route.ts), with schema and error handler | Accept only `Pick<Orders, 'place'>` or the like: no factory, database URL or other method |
-| [`tools/routes/public.json`](../../tools/routes/public.json) | The approved method, path, order of public calls, writes and access | Agree it with the reviewer. Never copy the running API into it: it is there to show a renamed address |
-| `docs/features/<owner>.<method>.md` | The scenarios as the customer sees them, method and path in one code span | Each ID in the first column (`ORD-01`) starts exactly one literal `t.test` title in the [HTTP tests](../../tools/db/http.test.mjs). Keep the tests approved in CASES |
+| [`tools/routes/public.json`](../../tools/routes/public.json) | The approved method, path, order of public calls, writes and access | Write it from the agreed behavior. Never copy the running API into it: it is there to show a renamed address |
+| `docs/features/<owner>.<method>.md` | The scenarios as the customer sees them, method and path in one code span | Each ID in the first column (`ORD-01`) starts exactly one literal `t.test` title in the [HTTP tests](../../tools/db/http.test.mjs). |
 
 - **Access.** `pure` with `"writes": []`: the factory only forwards, `(input) => compute(input)`, without SQL port, callback or other service. `read` may read. `write` lists every expected write. Test the effects in the error branch too.
 - **Whole numbers.** `config: { exactIntegers: true }` judges JSON numbers as written, as both order routes do.

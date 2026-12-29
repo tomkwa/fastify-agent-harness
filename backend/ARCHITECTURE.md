@@ -20,6 +20,4 @@ One Node.js process with Fastify, two modules and two PostgreSQL logins. Each mo
 2. **Billing owns the invoice.** It gets the order ID and the computed amount and knows neither price nor percent. Orders uses the public port `Billing.issue`. The reverse dependency and access to the other's table are forbidden.
 3. **Order and invoice are saved in separate transactions.** After a failed invoice the order may stay in the database. Repeating the same data completes the purchase once the cause is gone. Other data under the same ID are a conflict, even with the same amount due. If the product needs completion without the client, reopen this decision.
 
-[Add an operation](docs/agents/operations.md) · [Database and migrations](docs/agents/database.md) · [High risk](docs/agents/high-risk.md) · [Import rules and error codes](docs/agents/architecture.md) · [Flow and graph](docs/agents/flow.md) · [What verification proves](docs/agents/verification.md)
-
-Work in `.features/` and replays in `examples/` may describe earlier versions. Confirm today's behavior in source and tests.
+[Add an operation](docs/agents/operations.md) · [Add a module](docs/agents/new-module.md) · [Database and migrations](docs/agents/database.md) · [Import rules and error codes](docs/agents/architecture.md)

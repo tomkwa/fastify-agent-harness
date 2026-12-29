@@ -3,19 +3,15 @@
 ## Czego potrzebujesz
 
 - Komputera z Linuksem, macOS albo Windows z WSL i zwykłego konta użytkownika, nie konta `root`.
-- Programów Git, Node 24 (od 24.14) i pnpm 11.25.0. Przy pierwszej instalacji potrzebny jest internet.
-- T3 Code, Codex albo Claude Code z zalogowanym kontem. Agent musi móc zmieniać pliki, uruchamiać polecenia i zlecać zadania innym agentom.
-
-Nie potrzebujesz osobnego klucza do modelu, Pythona ani Dockera.
+- Programów Git, Node 24 (od 24.20) i pnpm 11.25.0. Przy pierwszej instalacji potrzebny jest internet.
+- T3 Code, Claude Code, Codex albo Cursora z zalogowanym kontem. Agent musi móc zmieniać pliki, uruchamiać polecenia i zlecać zadania innym agentom.
 
 ## Krok po kroku
 
-1. Otwórz w programie folder, w którym leżą `AGENTS.md` i `pnpm-workspace.yaml`. Musi być osobny, poza innymi repozytoriami Git. Jeśli to folder `backend` w większym repozytorium, skopiuj go najpierw w inne miejsce razem z ukrytymi plikami. Inaczej przygotowanie zatrzyma się z komunikatem `[SETUP] A parent directory is already a Git repository.`
-2. Niczego w nim jeszcze nie zmieniaj. Przygotowanie sprawdza, czy pliki są oryginalne.
-3. Przejrzyj [zabezpieczenia projektu](hooki.md) i włącz je, jeśli mu ufasz. Potem otwórz nową rozmowę.
-4. Pierwszą rozmowę prowadź lokalnie, bez osobnej kopii projektu (worktree). Napisz, [co ma się zmienić](rozmowa.md). Agent sam zainstaluje potrzebne pakiety i zapisze stan początkowy.
+1. Skopiuj folder projektu w osobne miejsce, poza innymi repozytoriami Git, razem z ukrytymi plikami.
+2. Otwórz go w swoim programie i napisz, [co ma się zmienić](rozmowa.md). Agent sam zainstaluje pakiety i zapisze stan początkowy.
 
-Później T3 Code proponuje osobną kopię projektu dla każdej rozmowy. To dobre ustawienie: jedna rozmowa, jedna kopia, jedna zmiana. Gdy poprosi o import akcji projektu, przejrzyj je i zgódź się, jeśli im ufasz.
+W T3 Code najwygodniej jest tak: jedna rozmowa, jedna kopia projektu (worktree), jedna zmiana.
 
 ## Wypróbuj przykład
 
@@ -30,11 +26,10 @@ Wynik to 51 centów, a w bazie nie powstaje ani zamówienie, ani faktura. Przyk�
 ## Ręcznie, dla osoby technicznej
 
 ```sh
-node tools/delivery/setup.mjs
+git init -b main && git add -A && git commit -m "Start"
 pnpm install --frozen-lockfile
-pnpm hooks:install
 pnpm dev
 curl -sS http://127.0.0.1:3000/orders/quote -H 'content-type: application/json' -d '{"amountCents":101,"discountPct":50}'
 ```
 
-Ostatnie polecenie wpisz w drugim oknie. Gdy port jest zajęty, użyj `PORT=3001 pnpm dev`. Ctrl+C zatrzymuje serwer. `pnpm verify` sprawdza cały projekt. W projekcie, który ma już historię Git, pierwsze polecenie niczego nie robi. Nie zastępuj w nim istniejących hooków.
+Ostatnie polecenie wpisz w drugim oknie. Gdy port jest zajęty, użyj `PORT=3001 pnpm dev`. Ctrl+C zatrzymuje serwer. `pnpm verify` sprawdza cały projekt.

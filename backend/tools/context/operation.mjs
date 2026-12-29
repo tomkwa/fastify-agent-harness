@@ -1,8 +1,7 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { modulePolicies } from '../factory/brief.ts';
-import { root } from '../graph/snapshot.ts';
+import { readModules, root } from '../architecture/modules.ts';
 
 const tests = 'tools/db/http.test.mjs';
 function requireMap(ok, reason) {
@@ -21,7 +20,6 @@ function read(path) {
   return readFileSync(full, 'utf8');
 }
 
-// IDs link approved examples to literal Node test titles, not to line numbers or test bodies.
 export function testSites(content) {
   const source = ts.createSourceFile(tests, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const hits = new Map();
@@ -40,7 +38,6 @@ export function testSites(content) {
       const key = /^([A-Z][A-Z0-9]{1,11}-\d{2,4}) [^\r\n]+$/u.exec(title)?.[1];
       if (key) {
         requireMap(!hits.has(key), 'Duplicate test ID ' + key + ' in ' + tests + '.');
-        // Node reports the position of the property name in t.test(), one-based.
         const position = source.getLineAndCharacterOfPosition(node.expression.name.getStart(source));
         hits.set(key, { title, line: position.line + 1, column: position.character + 1 });
       }
@@ -51,7 +48,6 @@ export function testSites(content) {
   return hits;
 }
 
-// Static titles only prove a test exists. A full run must also pass each card ID exactly once.
 export function unprovenScenarios(ids, cases, sites = testSites(read(tests))) {
   return ids.filter((id) => {
     const site = sites.get(id);
@@ -77,7 +73,7 @@ function resolvePort(step, modules) {
 
 function sources() {
   return {
-    modules: modulePolicies(),
+    modules: Object.fromEntries(readModules(root).map((module) => [module.name, module])),
     routes: JSON.parse(read('tools/routes/public.json')),
     sites: testSites(read(tests)),
     read,
@@ -90,7 +86,6 @@ export function operationCard(flow, data = sources()) {
     flow.problems.length === 0,
     'Partial flow for ' + endpoint + '. Inspect pnpm flow ' + endpoint + '.',
   );
-  requireMap(flow.graph?.state !== 'invalid', 'Invalid Graphify snapshot. Inspect pnpm graph:status.');
   const ports = new Map(
     flow.steps.filter((step) => step.kind === 'port').map((step) => [step, resolvePort(step, data.modules)]),
   );
@@ -151,16 +146,6 @@ export function operationCard(flow, data = sources()) {
     const { line, title } = data.sites.get(id);
     lines.push('- ' + tests + ':' + line + ' | ' + title);
   }
-  if (flow.graph) {
-    lines.push(
-      '',
-      'Graphify ' +
-        flow.graph.state +
-        ' | potwierdzone miejsca wywołań AST ' +
-        flow.graph.nativeCalls.length +
-        '.',
-    );
-  }
   return { owner, operation: method, ids, path, text: lines.join('\n') };
 }
 
@@ -182,13 +167,11 @@ function coverage(flows, data) {
 
 export function checkCards(flows, data = sources()) {
   const covered = coverage(flows, data);
-  // List every one: during CASES the Proof IDs are expected here, another ID is not.
   const missing = [...data.sites.keys()].filter((id) => !covered.has(id));
   requireMap(!missing.length, 'Missing map for test ID ' + missing.join(', ') + '.');
   return covered.size;
 }
 
-// Literal titles of HTTP tests whose scenario ID has no card row yet. Every other card error throws.
 export function unmappedTitles(flows, data = sources()) {
   const covered = coverage(flows, data);
   return data.sites.entries().filter(([id]) => !covered.has(id)).map(([, site]) => site.title).toArray();

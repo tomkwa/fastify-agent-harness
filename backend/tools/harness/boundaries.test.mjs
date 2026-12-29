@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { readModules } from '../architecture/modules.ts';
 
-// Change only an isolated copy. The dependency store is read-only to the tests.
 const root = resolve(import.meta.dirname, '../..');
 const dir = mkdtempSync(join(tmpdir(), 'module boundary '));
 const raw = (f) => readFileSync(join(dir, f), 'utf8');
@@ -51,7 +50,6 @@ before(() => {
     '.agents',
     '.claude',
     'AGENTS.md',
-    '.cursor',
     '.codex',
     'package.json',
     'pnpm-workspace.yaml',
@@ -62,7 +60,6 @@ before(() => {
     'tsconfig.json',
     'knip.json',
     '.gitignore',
-    'lefthook.yml',
     'vitest.config.ts',
     'stryker.config.json',
     'oxlint.config.ts',
@@ -86,7 +83,6 @@ before(() => {
       symlinkSync(target, link, 'dir');
     }
   }
-  // Keep the copied TS test project's build cache out of the linked dependencies.
   put('tsconfig.tests.json', raw('tsconfig.tests.json').replace('./node_modules/.cache/', './'));
   exec(['--run', 'build']);
 });
@@ -466,12 +462,14 @@ probe(
   'check:duplicates',
   /clone|duplicat/i,
 );
+probe('a comment', src, 'export const price = 1; // in cents', 'check:comments', /QUALITY-005[\s\S]*probe\/execute\.ts:1/);
+probe('a comment in SQL', 'db/migrations/orders/001-orders.sql', (s) => s + '-- why\n', 'check:comments', /QUALITY-005[\s\S]*001-orders\.sql/);
 probe(
   'skill drift',
-  '.claude/skills/refactor/SKILL.md',
+  '.claude/skills/factory/SKILL.md',
   (s) => s + 'changed\n',
   'check:skills',
-  /Outdated Claude Code copy/,
+  /Outdated copy/,
 );
 
 void test('helper used only by tests must fail production scan', () => {
@@ -541,7 +539,6 @@ void test('a weak test of a file constant fails also after a run in which nothin
   const rule = 'packages/orders/src/domain/probe.ts';
   put(rule, "const free: readonly string[] = ['staff', 'gift'];\nexport const fee = (cents: number, kind: string) => (free.includes(kind) ? 0 : cents);\n");
   try {
-    // A second, tested file, because Stryker leaves early when it finds no test at all.
     const scope = ['--run', 'test:mutation', '--', '--mutate', rule + ',packages/orders/src/domain/validatePrice.ts'];
     spawnSync(process.execPath, scope, { cwd: dir, env: clean });
     put(spec, "import { expect, it } from 'vitest';\nimport { fee } from '../src/domain/probe.js';\nit('is free for a gift', () => { expect(fee(5, 'gift')).toBe(0); expect(fee(5, 'x')).toBe(5); });\n");

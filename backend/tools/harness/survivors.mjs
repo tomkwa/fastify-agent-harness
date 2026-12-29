@@ -1,5 +1,3 @@
-// The global mutation score hides a single untested branch, so no logic mutant may survive at all.
-// The wording of an Error message is not logic, any other text is. NoCoverage is only reported: HTTP tests are invisible to Stryker.
 import { readFileSync } from 'node:fs';
 
 const { files } = JSON.parse(readFileSync('reports/mutation/mutation.json', 'utf8'));
@@ -16,7 +14,6 @@ const uncovered = list('NoCoverage');
 if (uncovered.length) {
   process.stdout.write('NOTE no unit test runs this code. Name the HTTP test that does:\n' + uncovered.join('\n') + '\n');
 }
-// HTTP tests cannot stand in for all unit tests of a package: its rules would never be measured.
 const packages = Map.groupBy(Object.entries(files), ([file]) => file.split('/').slice(0, 2).join('/'));
 const untested = [...packages].filter(([, group]) => {
   const mutants = group.flatMap(([, { mutants }]) => mutants);

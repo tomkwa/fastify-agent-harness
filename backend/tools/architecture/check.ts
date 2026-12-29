@@ -49,7 +49,6 @@ const fail = (id: string, file: string, fix: string) => {
 const sameSet = (left: Array<string>, right: Array<string>) =>
   [...left].sort().join('\0') === [...right].sort().join('\0');
 
-// Reject bidirectional dependencies even if different files are involved.
 function checkDAG(graph: Map<string, Set<string>>, label: string) {
   const done = new Set<string>();
   function visit(name: string, path: Array<string>) {
@@ -99,7 +98,6 @@ for (const [name, spec] of Object.entries(modules)) {
 }
 checkDAG(new Map(names.map((n) => [n, new Set(getPolicy(n).dependsOn)])), manifest);
 
-// The SQL preflight enforces this starter's transaction convention. Real privileges are tested separately.
 const migrations = 'db/migrations';
 for (const name of only(directoryNames(migrations), names)) {
   fail('DB-002', migrations + '/' + name, 'Migration directory ' + name + ' has no registered module.');
@@ -145,13 +143,10 @@ for (const name of names) {
   }
 }
 
-// Tools derive every module from the registry, so a half-connected module must fail here by name
-// instead of being skipped by the database, route or test tooling.
 const text = (file: string) =>
   existsSync(file)
     ? readFileSync(file, 'utf8').replaceAll(/--[^\n]*|\/\*[\s\S]*?\*\/|(?:^|\s)#[^\n]*/g, ' ')
     : '';
-// Identifiers in code, and the callee of each call, never comments or strings.
 function identifiers(file: string) {
   const names = new Set<string>();
   const calls = new Set<string>();
@@ -171,7 +166,6 @@ function identifiers(file: string) {
 }
 const app = identifiers('apps/api/src/app.ts');
 const entries = ['apps/api/src/server.ts', 'apps/api/src/demo.ts'].map((file) => [file, identifiers(file)] as const);
-// Statements hold only keywords and validated identifiers, so they need no escaping.
 const has = (source: string, statement: string) =>
   new RegExp(String.raw`(?:^|\W)` + statement.split(' ').join(String.raw`\s+`) + String.raw`(?!\w)`, 'i').test(source);
 const roles = text('db/00-roles.sql');
@@ -248,8 +242,6 @@ for (const name of valid) {
   }
 }
 
-// Compare normalized local paths, including type-only dependencies. A SQL
-// adapter may share types with its operation but must not run a business rule.
 function internalEdge(file: string, target: string, operation: RegExpExecArray | null, typeOnly: boolean) {
   const layer = file.split('/')[0];
   if (layer === 'contracts') {
@@ -307,8 +299,6 @@ function isPublicContract(node: ts.Node, target: string) {
   );
 }
 
-// Neither the instance nor the request/reply wrappers may escape into a
-// handler helper. In particular, app.inject() would bypass the port boundary.
 function checkHandler(call: ts.CallExpression, at: (node: ts.Node) => string) {
   const member = call.expression;
   const handler = call.arguments[2];
@@ -392,7 +382,6 @@ function inspect(file: string, owner: string, base: string) {
     fail('TS-004', file, 'Remove suppression. Fix the type, rule or test at its source.');
   }
   if (facade) {
-    // Match exact name, origin and type/value. Prevent disguising a repository via "as".
     const exposed: Array<string> = [];
     for (const st of source.statements) {
       if (
@@ -491,7 +480,6 @@ function inspect(file: string, owner: string, base: string) {
         }
       } else if (!api && !test) {
         observed.get(owner)?.add(target);
-        // Keep construction and credentials at the composition root.
         if (!isPublicContract(node, target)) {
           fail(
             'ARCH-002',

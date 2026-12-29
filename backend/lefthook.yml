@@ -1,9 +1,0 @@
-pre-commit:
-  jobs:
-    - name: lint-staged
-      run: node tools/hooks/staged.mjs
-pre-push:
-  jobs:
-    - name: verify-project
-      run: node tools/hooks/pre-push.mjs
-      use_stdin: true

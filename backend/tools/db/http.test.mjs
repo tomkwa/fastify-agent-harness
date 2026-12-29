@@ -5,8 +5,6 @@ import pg, { Client } from 'pg';
 import { buildApi } from '../../apps/api/dist/app.js';
 import { temporaryDatabase } from './cluster.mjs';
 
-// Disposable cluster only. The probe observes committed INSERTs without granting
-// the application logins access to the audit schema or the other module's data.
 const audit = `
   CREATE SCHEMA probe;
   CREATE TABLE probe.writes (
@@ -128,13 +126,11 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
             ...sample,
             discountPct,
           })),
-          // Raw tokens: JSON.stringify would round these before the request is sent.
           '{"orderId":"frac","amountCents":2147483647.0000001}',
           '{"orderId":"discount","amountCents":101,"discountPct":50.000000000000001}',
           '{"orderId":"tiny","amountCents":101,"discountPct":1e-500}',
           '\uFEFF{"orderId":"bom-tiny","amountCents":101,"discountPct":1E-500}',
           String.raw`{"orderId":"escaped","amount\u0043ents":1.0000000000000000001}`,
-          // One byte per letter, as an old till sends it. Decoding with U+FFFD would merge ZAM-ó and ZAM-é.
           Buffer.from('{"orderId":"ZAM-ó","amountCents":1000}', 'latin1'),
         ];
         for (const data of invalid) {
@@ -162,14 +158,12 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
           { orderId: 'spelled', amountCents: 32, status: 'invoiced' });
         await post('{"orderId":"spelled","amountCents":45,"discountPct":3e1}', 200,
           { orderId: 'spelled', amountCents: 32, status: 'invoiced' });
-        // Fastify's JSON parser drops a leading byte-order mark; the raw-number check must too.
         await post('\uFEFF{"orderId":"spelled","amountCents":45,"discountPct":3E1}', 200,
           { orderId: 'spelled', amountCents: 32, status: 'invoiced' });
         await checkWrites(order);
       });
 
       for (const [amountCents, discountPct, due] of [
-        // Opposite parities distinguish half-up from half-even at either discount cap.
         [2, 25, 2],
         [6, 25, 5],
         [101, 50, 51],
@@ -319,7 +313,6 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
             const client = await connect.call(this);
             if (client.user === login) {
               cut.mock.restore();
-              // Not events.once. It would listen for the error itself and hide a missing listener.
               const ended = new Promise((resolve) => {
                 client.once('end', resolve);
               });
@@ -334,8 +327,6 @@ void test('Fastify POST /orders over TCP and both PostgreSQL logins', async (t) 
         await checkWrites(input);
       });
 
-      // Observe all rows, including writes under a newly generated ID. The test
-      // administrator uses a dedicated Client, independent from the two app pools.
       const state = async () => ({
         orders: (await admin.query('SELECT * FROM orders.orders ORDER BY id')).rows,
         invoices: (await admin.query('SELECT * FROM billing.invoices ORDER BY order_id')).rows,

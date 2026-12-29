@@ -1,4 +1,3 @@
-// Reviewed invariant of the example endpoint. The analyzer itself has no route map.
 import { analyze } from './analyze.ts';
 const flows = analyze();
 const seen = new Set();

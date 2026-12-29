@@ -33,6 +33,6 @@ W osobnej kopii testowej główny agent dostał zadanie obniżenia limitu rabatu
 
 ## Testy powtarzalne
 
-- W tamtym wydaniu `pnpm factory:demo` odtwarzało siedem etapów dodawania rabatów. Używało dziewięciu zapisanych odpowiedzi i dwóch symulowanych decyzji produktowych. [Obecne demo](../backend/examples/order-discounts/REPORT.md) ma dodatkowy etap recenzji testów.
+- W tamtym wydaniu `pnpm factory:demo` odtwarzało siedem etapów dodawania rabatów. Używało dziewięciu zapisanych odpowiedzi i dwóch symulowanych decyzji produktowych. [Obecne demo](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/examples/order-discounts/REPORT.md) ma dodatkowy etap recenzji testów.
 - `pnpm test:factory` używa lokalnego Git i kontrolowanych odpowiedzi. Obejmuje spóźnioną zgodę, błędną rolę, podmieniony pakiet recenzji, zmianę specyfikacji, brakujący identyfikator uwagi, symulację autoryzacji publikacji, porażkę i sukces testu oraz ponowne sprawdzenie CI na commicie. Nie tworzy zdalnego PR.
 - [Log weryfikacji](native-verify.txt) pochodzi z rozpakowanej kopii projektu z instalacją z zamrożonym lockfile i aktywnym Lefthook. Ścieżki lokalne znormalizowano. Weryfikacja obejmuje oddzielne wykonanie testów aplikacji Fastify i PostgreSQL.

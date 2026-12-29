@@ -1,8 +1,15 @@
-# Fastify Agent Harness · historia wydania v2
+# Fastify Agent Harness · historia wydań
 
-Zacznij od [README.md](README.md). Znajdziesz tam pełny opis działania harnessu, porównanie z `gstack`/`tstack`/`pstack`, listę skilli, warstw anty-slop oraz szybki start.
+Zacznij od [README.md](README.md). Tam jest opis dzisiejszego procesu, wyniki porównania i szybki start. Tutaj jest historia. Linki do plików, których już nie ma, prowadzą do ostatniej wersji, w której były.
 
-## Najnowsze zmiany (po `2e9eef0`)
+## 2026-12-29: jedna krótka procedura zamiast maszyny stanów
+
+- **Zostało:** jeden skill `factory`, jedna strona `SPEC.md`, dwóch recenzentów (`reviewer-shape`, `reviewer-behavior`), wszystkie kontrole kodu, bazy, HTTP i mutacji.
+- **Doszło:** dwa niezależne projekty przed trudną zmianą, krok „zmniejszanie”, zakaz komentarzy w kodzie (`check:comments`, `QUALITY-005`), sprawdzanie zgodności kopii procesu dla Claude Code i Codex.
+- **Zniknęło:** `pnpm factory` z biletami i plikami stanu, 13 osobnych procedur, `sol-reviewer`, `sol-arbiter`, `sol-simplifier`, hooki klientów i Git, `pnpm brief`, `pnpm impact`, Graphify z serwerem MCP, job `factory` w CI. W 26 próbach krótkiego procesu nikt ich nie potrzebował.
+- **Skutek:** `backend/` ma około 10 300 linii zamiast 25 200.
+
+## Zmiany po `2e9eef0`
 
 - `d18bd6a` — **Drogowskaz i podzielona dokumentacja:** `AGENTS.md` kieruje wiadomości wprost do właściwego pliku bez powielania zasad, `CONSTRAINTS.md` oraz reguła i komenda Cursora zostały usunięte, a dokumentację rozdzielono na 5 krótkich stron po polsku w `backend/docs/` i 6 technicznych stron po angielsku w `backend/docs/agents/` (31% mniej słów czytanych przez agenta na zadanie).
 - `a150882` — **Domknięcie dwóch luk w testach:** Stryker zawsze mierzy wszystkie mutacje od zera (bez cache'u przyrostowego), nowy pakiet dostaje testy jednostkowe od razu w `BUILD`, a `check:survivors` odrzuca z kodem `TEST-002` każdy pakiet bez testów jednostkowych jego reguł.
@@ -14,8 +21,8 @@ Zacznij od [README.md](README.md). Znajdziesz tam pełny opis działania harness
 
 ## Wcześniejsze zmiany po wydaniu v2
 
-- `662f947` i `1ba9052` pozwalają [zaktualizować bazę funkcji](backend/docs/agents/verification.md#after-main-moved) i określają [wyjątek dla dokumentacji](backend/docs/agents/verification.md#a-pull-request-without-a-feature). Hook Stop rozpoznaje zapisane porażki testów akceptacyjnych, także HTTP. Narzędzia korzystają ze wspólnego [rejestru modułów](backend/docs/agents/architecture.md#extend-the-project).
-- `024b0ff` rozszerza [weryfikację](backend/docs/agents/verification.md) o kontrolę mutacji, uprawnień, pominiętych testów HTTP i słabych asercji. Pre-push sprawdza wysyłany commit. W sesjach Claude Code z hookami zrealizowano trzy zadania od rozmowy do wysłania gałęzi.
+- `662f947` i `1ba9052` pozwalają [zaktualizować bazę funkcji](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/verification.md#after-main-moved) i określają [wyjątek dla dokumentacji](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/verification.md#a-pull-request-without-a-feature). Hook Stop rozpoznaje zapisane porażki testów akceptacyjnych, także HTTP. Narzędzia korzystają ze wspólnego [rejestru modułów](backend/docs/agents/architecture.md#extend-the-project).
+- `024b0ff` rozszerza [weryfikację](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/verification.md) o kontrolę mutacji, uprawnień, pominiętych testów HTTP i słabych asercji. Pre-push sprawdza wysyłany commit. W sesjach Claude Code z hookami zrealizowano trzy zadania od rozmowy do wysłania gałęzi.
 - `2e9eef0` wprowadza [otwarte kwestie w SPEC](backend/docs/rozmowa.md#jedna-decyzja) i wymaga wyprowadzania oczekiwań testów z zatwierdzonych kryteriów. W dwóch kolejnych sesjach Claude Code przygotowano lokalne szkice PR. Testy wykryły każdą z ośmiu wprowadzonych usterek. Sesje obejmowały jeden model. W osobnym porównaniu 96 przebiegów nowa instrukcja `write-tests` dała taką samą wykrywalność błędów przy mniejszej liczbie testów. Nie wykazano poprawy jakości testów.
 
 ### Wyniki lokalne po czterech zmianach (`2e9eef0`, odświeżona migawka)
@@ -26,7 +33,7 @@ Zacznij od [README.md](README.md). Znajdziesz tam pełny opis działania harness
 | `pnpm test:mutation --force` | 90 testów Vitest, 177/177 wykrytych mutacji w [wybranych plikach](backend/stryker.config.json) |
 | `pnpm test:factory` | 51/51, wchodzą również do `verify` |
 | `pnpm factory:demo` | 8 etapów, 10 symulowanych recenzji, dwie symulowane zgody, lokalny szkic PR |
-| `pnpm test:graph:live` | 6/6. Odświeżona [migawka](backend/docs/agents/flow.md#the-graph-is-optional) zawiera 125 węzłów i 243 krawędzie |
+| `pnpm test:graph:live` | 6/6. Odświeżona [migawka](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/flow.md#the-graph-is-optional) zawiera 125 węzłów i 243 krawędzie |
 
 ## Co zawierało pierwotne wydanie v2 (`9cf66f2`)
 
@@ -35,7 +42,7 @@ Zacznij od [README.md](README.md). Znajdziesz tam pełny opis działania harness
 - Pełny przebieg HTTP potwierdza wykonanie każdego scenariusza z kart, łącznie z położeniem deklaracji. Pominięcie lub TODO z pustym komunikatem nie zalicza testu. Nieudana ponowna próba `prove` unieważnia stary wynik.
 - Factory zachowuje siedem etapów dla standard i osiem dla high. Obie ścieżki wymagają oddzielnych zgód w czacie na SPEC i PLAN. W high dochodzi niezależne review testów w CASES. Automatyczna delegacja wymaga klienta, który obsługuje subagentów.
 - Domyślne high wymaga osobnego dowodu HTTP dla każdego zadania. Przykłady w instrukcjach dla Codex i Claude Code przechodzą parser planu. Wysokie ryzyko bez testu HTTP wymaga jawnego trybu legacy.
-- Migawka Graphify 0.9.131 zawiera 125 węzłów i 243 krawędzie. Jej odczyt przez narzędzia TypeScript działa z paczki po instalacji zależności Node. Natywne zapytania i regeneracja wymagają [konfiguracji ekstraktora](backend/docs/agents/flow.md#the-graph-is-optional). Znacznik ostatniego zapytania nie blokuje już rozpoczęcia zadania.
+- Migawka Graphify 0.9.131 zawiera 125 węzłów i 243 krawędzie. Jej odczyt przez narzędzia TypeScript działa z paczki po instalacji zależności Node. Natywne zapytania i regeneracja wymagają [konfiguracji ekstraktora](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/flow.md#the-graph-is-optional). Znacznik ostatniego zapytania nie blokuje już rozpoczęcia zadania.
 
 ## Przykład na pierwszą rozmowę
 

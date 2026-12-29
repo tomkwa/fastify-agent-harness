@@ -1,6 +1,6 @@
 # Weryfikacja pierwszego startera
 
-Zapis pochodzi z pierwszego startera Fastify sprzed rabatów i /factory. Ścieżki i wyniki dotyczą tamtej wersji. Linki do kodu prowadzą do dzisiejszych odpowiedników. Dziś obowiązuje [ta strona](../backend/docs/agents/verification.md).
+Zapis pochodzi z pierwszego startera Fastify sprzed rabatów i /factory. Ścieżki i wyniki dotyczą tamtej wersji. Linki do kodu prowadzą do dzisiejszych odpowiedników. Dziś obowiązuje [ta strona](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/verification.md).
 
 Weryfikacja obejmowała rozpakowanie archiwum do nowego katalogu, utworzenie repozytorium Git oraz instalację z zamrożonym lockfile. Wykonano demo z bazą, generowanie kontekstu dla trasy, testy jednostkowe i pełne sprawdzenie przez `pnpm verify` oraz oddzielne testy `pnpm test:graph:live`. Lista testów oraz ich czasy są w [zapisie przebiegu](test-run.txt).
 
@@ -46,7 +46,7 @@ Odebranie INSERT roli orders_app dało HTTP 500 i brak obu rekordów. Odebranie 
 
 Przed instalacją narzędzi Pythona `pnpm flow POST /orders` zadziałało bez `dist` i odczytało graf startowy. Po `pnpm graph:setup` i kolejnym `pnpm graph:refresh` plik lokalny był identyczny bajt po bajcie z kopią w ZIP-ie na testowanej platformie. Graf zawierał 15 plików TS, 64 węzły i 112 relacji. Natywne polecenie `path` znalazło obie drogi do SQL. Przez stdio MCP przetestowano negocjację protokołu, listę narzędzi, `graph_stats`, `affected`, `shortest_path` do faktury oraz `query_graph` dla całej trasy. Start ze starym indeksem został odrzucony.
 
-W niezależnej kopii podmieniono ścieżkę endpointu i nazwę tabeli. Kompilator wskazał zmienione źródła i odrzucił stary graf. Po podstawieniu obiektu o tej samej nazwie metody bez prawidłowej fabryki zwrócił niepełny ślad. Usunięcie wywołania fakturowania uruchomiło błąd `FLOW-004`. [Zakres analizatora](../backend/docs/agents/flow.md).
+W niezależnej kopii podmieniono ścieżkę endpointu i nazwę tabeli. Kompilator wskazał zmienione źródła i odrzucił stary graf. Po podstawieniu obiektu o tej samej nazwie metody bez prawidłowej fabryki zwrócił niepełny ślad. Usunięcie wywołania fakturowania uruchomiło błąd `FLOW-004`. [Zakres analizatora](https://github.com/tomkwa/fastify-agent-harness/blob/f3eaff46f2db111cc41aa86d65aa8750fe1b22c5/backend/docs/agents/flow.md).
 
 ## Próby obejścia zabezpieczeń
 

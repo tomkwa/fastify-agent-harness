@@ -10,7 +10,6 @@ function requireRule(value, fix) {
   }
 }
 
-// Install before any plugin. Treat HEAD just like other routes (automatic HEAD is off).
 export async function observed(buildApi) {
   const keys = [];
   const init = channel('fastify.initialization');
@@ -26,7 +25,6 @@ export async function observed(buildApi) {
   init.subscribe(attach);
   let api;
   try {
-    // One unreachable URL per registered module. Building the app opens no connection.
     api = buildApi(Object.fromEntries(readModules().map(({ name }) => [name, 'postgresql://127.0.0.1:1/' + name])));
   } finally {
     init.unsubscribe(attach);
@@ -58,7 +56,6 @@ export function verifyProjection(source, operation, label) {
     label + ' is pure. Its factory must forward only the input, e.g. (input) => compute(input).');
 }
 
-// Compare multisets. A renamed public address can pass runtime parity while breaking clients.
 export function compare(routes, policy, flows, actual, read = (file) => readFileSync(file, 'utf8')) {
   const keys = routes.map((r) => r.key).sort();
   const statics = flows.map((f) => f.method + ' ' + f.path).sort();

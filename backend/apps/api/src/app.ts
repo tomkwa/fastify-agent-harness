@@ -5,7 +5,6 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { assertIntegerTokens } from './integer-json.js';
 import { registerRoutes } from './routes.generated.js';
 
-// Decoding invalid bytes as U+FFFD would let two different IDs become one. The JSON parser strips a BOM itself.
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 function decode(bytes: Buffer): string {
   try {
@@ -41,7 +40,6 @@ export function buildApi(urls: { orders: string; billing: string }): FastifyInst
     return value;
   });
 
-  // The driver discards a disconnected idle client. Report without logging the pg error or its connection.
   const disconnected = () => {
     if (api.server.listening) {
       process.stderr.write('Idle PostgreSQL connection lost.\n');

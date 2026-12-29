@@ -1,9 +1,8 @@
-// The one derived view of the modules. Tools take names, folders, roles and URLs from here and never
-// name a module. check.ts (pnpm check:policy) proves on disk that each registered module is fully connected.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 
+export const root = realpathSync(join(import.meta.dirname, '../..'));
 export const registry = 'tools/architecture/modules.json';
 const policy = z.strictObject({
   schema: z.string(),
@@ -11,10 +10,8 @@ const policy = z.strictObject({
   exports: z.array(z.string()),
 });
 export const registrySchema = z.strictObject({ modules: z.record(z.string(), policy) });
-// At most 57 characters: PostgreSQL cuts identifiers at 63 bytes, so longer <name>_owner and <name>_app could collide.
 export const validName = (name: string) => /^[a-z][a-z0-9_]{0,56}$/.test(name);
 
-// Names are validated before use, so they are safe as SQL identifiers and path segments.
 export function modulePaths(name: string) {
   const base = 'packages/' + name;
   return {
@@ -32,9 +29,8 @@ export function modulePaths(name: string) {
   };
 }
 
-// Dependencies first, so a module's migrations may rely on the modules it depends on.
-export function readModules(root = '.') {
-  const { modules } = registrySchema.parse(JSON.parse(readFileSync(join(root, registry), 'utf8')));
+export function readModules(base = '.') {
+  const { modules } = registrySchema.parse(JSON.parse(readFileSync(join(base, registry), 'utf8')));
   const ordered = new Map<string, z.infer<typeof policy>>();
   const visit = (name: string, path: Array<string>) => {
     const spec = modules[name];

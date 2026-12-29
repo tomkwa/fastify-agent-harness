@@ -17,7 +17,6 @@ export async function placeOrder(
   const order = { orderId, originalAmountCents, discountPct, payableCents };
   const existing = await save(order);
   verifyReplay(order, existing);
-  // A retry can complete a missing invoice only after checking the original inputs.
   await issue({ orderId, payableCents });
   return { orderId, amountCents: payableCents, status: 'invoiced' };
 }

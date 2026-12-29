@@ -8,6 +8,8 @@ import { saveOrder } from '../operations/place/postgres.js';
 import type { OrdersDatabase } from '../operations/place/postgres.js';
 import { quoteOrder } from '../operations/quote/execute.js';
 
+const surviveLostConnection = () => {};
+
 export function createOrders(
   connectionString: string,
   billing: Pick<Billing, 'issue'>,
@@ -15,8 +17,7 @@ export function createOrders(
 ): Orders {
   const pool = new pg.Pool({ connectionString, max: 3 });
   pool.on('error', onIdleError);
-  // The pool listens only to idle clients. Without this, losing a connection in use would stop the process.
-  pool.on('connect', (client) => client.on('error', () => {}));
+  pool.on('connect', (client) => client.on('error', surviveLostConnection));
   const client = new Kysely<OrdersDatabase>({ dialect: new PostgresDialect({ pool }) });
   const db = client.withSchema('orders');
   const save: SaveOrder = (order) => saveOrder(db, order);

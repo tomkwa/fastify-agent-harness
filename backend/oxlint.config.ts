@@ -9,7 +9,6 @@ export default defineConfig({
   overrides: [
     { files: ['.dependency-cruiser.cjs'], rules: { 'typescript/no-require-imports': 'off' } },
     {
-      // A test must be able to fail. Node's HTTP tests are checked by tools/context/scenarios.mjs.
       files: ['packages/*/tests/**/*.test.ts', 'apps/*/tests/**/*.test.ts'],
       rules: {
         'vitest/expect-expect': ['error', { assertFunctionNames: ['expect*', 'assert*', 'assert.*'] }],
